@@ -23,6 +23,21 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, "index.html"));
+
+  const ssIdx = process.argv.indexOf("--screenshot");
+  if (ssIdx !== -1 && process.argv[ssIdx + 1]) {
+    const outPath = process.argv[ssIdx + 1];
+    mainWindow.webContents.once("did-finish-load", () => {
+      setTimeout(async () => {
+        try {
+          const img = await mainWindow.webContents.capturePage();
+          fs.writeFileSync(outPath, img.toPNG());
+        } finally {
+          app.quit();
+        }
+      }, 1200);
+    });
+  }
 }
 
 function readTraceFile(filePath) {

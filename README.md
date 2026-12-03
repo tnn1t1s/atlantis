@@ -2,6 +2,8 @@
 
 A headless, agent-driven **Akai S950** sampler engine, **Spotify Pedalboard VST3/AU plugin**, and **Electron 3D-flipping Front/Back Panel & FFT Visualizer** built for automated jungle breakbeat science and parallel chord sampling (e.g., sampling JD-990 pads into the S950).
 
+![Atlantis — Agentic Akai S950 Front-Panel Visualizer & FFT Analyzer](docs/atlantis-visualizer.png)
+
 ## Architecture
 
 - **`Headless/`** — Zero-JUCE, zero-UI pure C++17 S950 core (`libs950_headless.dylib` + `s950_render` CLI + `s950_test`):
