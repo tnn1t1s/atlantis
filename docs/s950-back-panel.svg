@@ -1,0 +1,511 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1400 440"
+     width="1400"
+     height="440"
+     role="img"
+     aria-label="Akai S950 Back Panel and Expanded Large LCD View Technical Mockup">
+  <title>Akai S950 MIDI Digital Sampler — Expanded Back Panel &amp; Large LCD View</title>
+
+  <defs>
+    <style>
+      .sans { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'SF Mono', Menlo, Consolas, 'Courier New', monospace; }
+
+      /* Header and hardware labels */
+      .hdr-title { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800; font-size: 8.5px; fill: #aeb6c4; letter-spacing: 0.7px; }
+      .tab-active { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 8.8px; fill: #74ffd8; text-anchor: middle; letter-spacing: 0.45px; }
+      .tab-idle { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 8.8px; fill: #9aa4b2; text-anchor: middle; letter-spacing: 0.45px; }
+      .flip-btn-txt { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800; font-size: 9px; fill: #111111; text-anchor: middle; letter-spacing: 0.45px; }
+      .kg-pill-txt { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 700; font-size: 10px; fill: #74ffd8; text-anchor: middle; letter-spacing: 0.3px; }
+      .kg-arrow { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 10px; fill: #74ffd8; text-anchor: middle; }
+
+      /* LCD typography */
+      .lcd-hdr { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 700; font-size: 9.2px; fill: #74ffd8; letter-spacing: 0.4px; }
+      .lcd-hdr-right { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 700; font-size: 8.8px; fill: #29a089; text-anchor: end; letter-spacing: 0.3px; }
+      .lcd-micro { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 700; font-size: 7.4px; fill: #4fd4b4; letter-spacing: 0.35px; }
+      .lcd-axis { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 600; font-size: 6.8px; fill: #3fa88e; text-anchor: middle; }
+      .lcd-tag { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 700; font-size: 7.2px; fill: #10352d; text-anchor: middle; }
+
+      /* LCD parameter cells */
+      .cell-pg { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 700; font-size: 7.5px; fill: #10352d; text-anchor: middle; }
+      .cell-name { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.6px; fill: #62d9bc; letter-spacing: 0.35px; }
+      .cell-val { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 700; font-size: 11px; fill: #74ffd8; letter-spacing: 0.2px; }
+      .cell-sub { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 600; font-size: 7.8px; fill: #38b59a; }
+
+      /* Right hardware trim strip */
+      .strip-hdr { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 8.2px; fill: #ffffff; text-anchor: middle; letter-spacing: 0.5px; }
+      .knob-lbl { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.8px; fill: #111111; text-anchor: middle; letter-spacing: 0.3px; }
+      .knob-val { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 700; font-size: 8px; fill: #10352d; text-anchor: middle; }
+      .aud-btn-txt { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 8px; fill: #111111; text-anchor: middle; letter-spacing: 0.3px; }
+      .render-main { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800; font-size: 11.5px; fill: #74ffd8; text-anchor: middle; letter-spacing: 0.7px; }
+      .render-sub { font-family: 'SF Mono', Menlo, Consolas, monospace; font-weight: 600; font-size: 7.6px; fill: #58d6b8; text-anchor: middle; }
+    </style>
+
+    <!-- Reusable compact 11-tick rotary dial scale (radius 17.5 to 21.5) -->
+    <g id="dial-ticks-compact">
+      <line x1="0" y1="-17.5" x2="0" y2="-21.5" stroke="#111111" stroke-width="1.3" transform="rotate(-135)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#111111" stroke-width="1.0" transform="rotate(-108)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#111111" stroke-width="1.0" transform="rotate(-81)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#111111" stroke-width="1.0" transform="rotate(-54)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#111111" stroke-width="1.0" transform="rotate(-27)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-22.0" stroke="#111111" stroke-width="1.4" transform="rotate(0)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#111111" stroke-width="1.0" transform="rotate(27)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#111111" stroke-width="1.0" transform="rotate(54)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#111111" stroke-width="1.0" transform="rotate(81)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#111111" stroke-width="1.0" transform="rotate(108)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-21.5" stroke="#111111" stroke-width="1.3" transform="rotate(135)"/>
+    </g>
+
+    <!-- Subtle LCD EL-backlight gradient -->
+    <linearGradient id="lcd-bg-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#123d34"/>
+      <stop offset="50%" stop-color="#10352d"/>
+      <stop offset="100%" stop-color="#0d2c25"/>
+    </linearGradient>
+
+    <!-- Filter response area fill -->
+    <linearGradient id="vcf-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#29a089" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#10352d" stop-opacity="0.02"/>
+    </linearGradient>
+
+    <!-- Subtle LCD scanline pattern -->
+    <pattern id="lcd-scanlines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="4" y2="0" stroke="#09211c" stroke-width="0.6" stroke-opacity="0.35"/>
+    </pattern>
+  </defs>
+
+  <!-- Clean white background (matches front panel canvas) -->
+  <rect x="0" y="0" width="1400" height="440" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- 1. MATCHING 2U RACK EARS & MOUNTING SLOTS                             -->
+  <!-- ===================================================================== -->
+  <g id="rack-ears">
+    <!-- Left rack ear -->
+    <rect x="30" y="40" width="72" height="360" fill="#ffffff" stroke="#111111" stroke-width="6"/>
+    <rect x="52" y="126" width="26" height="12" rx="6" ry="6" fill="#111111"/>
+    <rect x="52" y="294" width="26" height="12" rx="6" ry="6" fill="#111111"/>
+
+    <!-- Right rack ear -->
+    <rect x="1298" y="40" width="72" height="360" fill="#ffffff" stroke="#111111" stroke-width="6"/>
+    <rect x="1322" y="126" width="26" height="12" rx="6" ry="6" fill="#111111"/>
+    <rect x="1322" y="294" width="26" height="12" rx="6" ry="6" fill="#111111"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN EXPANDED / REAR RACK BEZEL                                    -->
+  <!-- ===================================================================== -->
+  <g id="bezel">
+    <rect x="102" y="40" width="1196" height="360" fill="#f7f8f9" stroke="#111111" stroke-width="6"/>
+    <rect x="108" y="46" width="1184" height="348" fill="none" stroke="#d0d3d6" stroke-width="0.9"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 3. TOP BAR: BRANDING, MODE TABS, KEYGROUP SELECTOR, FLIP TOGGLE       -->
+  <!-- ===================================================================== -->
+  <g id="top-bar">
+    <!-- Dark anodized top control strip -->
+    <rect x="118" y="54" width="1164" height="40" fill="#141414" stroke="#111111" stroke-width="1.5"/>
+
+    <!-- Compact geometric S950 logo (scaled down in teal/white) -->
+    <g id="s950-logo-mini" transform="translate(132, 66) scale(0.72)" fill="none" stroke="#74ffd8" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M 22,1.5 H 1.5 V 8 H 20.5 V 14.5 H 0"/>
+      <path d="M 28,14.5 H 48.5 V 1.5 H 29.5 V 8 H 48.5"/>
+      <path d="M 78,1.5 H 57.5 V 8 H 76.5 V 14.5 H 56"/>
+      <path d="M 85.5,1.5 H 104.5 V 14.5 H 85.5 Z"/>
+    </g>
+    <text x="214" y="71" class="hdr-title">EXPANDED</text>
+    <text x="214" y="81" class="hdr-title" fill="#29a089">LCD VIEW</text>
+
+    <!-- Mode Tab 1: EDIT SAMPLE (active in split preview) -->
+    <g id="tab-edit-sample">
+      <rect x="278" y="61" width="116" height="26" rx="2" fill="#10352d" stroke="#29a089" stroke-width="1.5"/>
+      <circle cx="290" cy="74" r="3" fill="#74ffd8"/>
+      <text x="341" y="77" class="tab-active">EDIT SAMPLE</text>
+    </g>
+
+    <!-- Mode Tab 2: EDIT PROGRAM (active in split preview) -->
+    <g id="tab-edit-program">
+      <rect x="402" y="61" width="124" height="26" rx="2" fill="#10352d" stroke="#29a089" stroke-width="1.5"/>
+      <circle cx="414" cy="74" r="3" fill="#74ffd8"/>
+      <text x="469" y="77" class="tab-active">EDIT PROGRAM</text>
+    </g>
+
+    <!-- Mode Tab 3: INPUT / DAC -->
+    <g id="tab-input-dac">
+      <rect x="534" y="61" width="106" height="26" rx="2" fill="#1e232b" stroke="#454e5c" stroke-width="1.2"/>
+      <circle cx="546" cy="74" r="2.8" fill="#454e5c"/>
+      <text x="592" y="77" class="tab-idle">INPUT / DAC</text>
+    </g>
+
+    <!-- Active Keygroup / Sample Selector Pill -->
+    <g id="kg-selector">
+      <rect x="656" y="61" width="402" height="26" rx="2" fill="#0b2620" stroke="#29a089" stroke-width="1.3"/>
+      <!-- Prev button -->
+      <rect x="659" y="64" width="24" height="20" rx="1.5" fill="#15443a" stroke="#29a089" stroke-width="0.9"/>
+      <text x="671" y="77.5" class="kg-arrow">&#x25C4;</text>
+      <!-- Readout -->
+      <text x="857" y="77.5" class="kg-pill-txt">KG 01/08  &#x00B7;  AMEN_168_S01  [C3&#x2013;C3]  26.0kHz</text>
+      <!-- Next button -->
+      <rect x="1031" y="64" width="24" height="20" rx="1.5" fill="#15443a" stroke="#29a089" stroke-width="0.9"/>
+      <text x="1043" y="77.5" class="kg-arrow">&#x25BA;</text>
+    </g>
+
+    <!-- Prominent FLIP TO FRONT PANEL hardware toggle -->
+    <g id="btn-flip-front">
+      <rect x="1074" y="59" width="196" height="30" rx="3" fill="#ffffff" stroke="#29a089" stroke-width="2"/>
+      <rect x="1077" y="62" width="190" height="24" rx="1.5" fill="none" stroke="#d0d3d6" stroke-width="0.8"/>
+      <!-- Flip indicator LED -->
+      <rect x="1084" y="70" width="8" height="8" rx="1" fill="#29a089" stroke="#111111" stroke-width="1"/>
+      <text x="1180" y="77.5" class="flip-btn-txt">&#x21BB;  FLIP TO FRONT PANEL</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 4. EXPANDED LARGE BACKLIT LCD SCREEN (SPLIT-STATE ILLUSTRATION)       -->
+  <!--    Left Half: EDIT SAMPLE | Right Half: EDIT PROGRAM                  -->
+  <!-- ===================================================================== -->
+  <g id="expanded-lcd">
+    <!-- Outer recessed LCD bezel -->
+    <rect x="118" y="104" width="922" height="282" fill="#181c22" stroke="#111111" stroke-width="2.4"/>
+    <!-- Inner teal-green EL backlit glass -->
+    <rect x="126" y="112" width="906" height="266" fill="url(#lcd-bg-grad)" stroke="#29a089" stroke-width="1.5"/>
+    <!-- Scanline overlay -->
+    <rect x="126" y="112" width="906" height="266" fill="url(#lcd-scanlines)"/>
+
+    <!-- Center split-state dashed divider -->
+    <line x1="579" y1="118" x2="579" y2="372" stroke="#29a089" stroke-width="1.2" stroke-dasharray="4 3" stroke-opacity="0.75"/>
+
+    <!-- =================================================================== -->
+    <!-- LEFT HALF: EDIT SAMPLE (Pages 01–14 + Input Stage)                  -->
+    <!-- =================================================================== -->
+    <g id="lcd-edit-sample">
+      <!-- Sub-header bar -->
+      <rect x="134" y="118" width="436" height="20" fill="#174a3f" stroke="#29a089" stroke-width="0.8"/>
+      <text x="142" y="131" class="lcd-hdr">EDIT SAMPLE  &#x00B7;  PAGES 01&#x2013;14</text>
+      <text x="562" y="131" class="lcd-hdr-right">12-BIT ADC &#x00B7; 26.0 kHz</text>
+
+      <!-- Mini Slice Waveform Region -->
+      <g id="sample-waveform-box">
+        <rect x="134" y="144" width="436" height="92" fill="#0b2620" stroke="#29a089" stroke-width="1"/>
+
+        <!-- Vertical time grid -->
+        <line x1="206" y1="145" x2="206" y2="224" stroke="#16463b" stroke-width="0.7"/>
+        <line x1="278" y1="145" x2="278" y2="224" stroke="#16463b" stroke-width="0.7"/>
+        <line x1="350" y1="145" x2="350" y2="224" stroke="#16463b" stroke-width="0.7"/>
+        <line x1="422" y1="145" x2="422" y2="224" stroke="#16463b" stroke-width="0.7"/>
+        <line x1="494" y1="145" x2="494" y2="224" stroke="#16463b" stroke-width="0.7"/>
+
+        <!-- Active slice shaded window (START x=176 to END x=506) -->
+        <rect x="176" y="145" width="330" height="79" fill="#29a089" fill-opacity="0.11"/>
+        <!-- Loop shaded sub-window (LOOP x=392 to END x=506) -->
+        <rect x="392" y="145" width="114" height="79" fill="#f5b942" fill-opacity="0.08"/>
+
+        <!-- Center zero-crossing axis -->
+        <line x1="135" y1="185" x2="569" y2="185" stroke="#1e5e50" stroke-width="0.8"/>
+
+        <!-- Muted pre-START waveform -->
+        <polyline fill="none" stroke="#236657" stroke-width="1.1"
+                  points="136,185 142,182 146,188 151,180 156,191 162,183 168,187 174,185"/>
+
+        <!-- Active slice drum-break waveform (crisp phosphor #74ffd8) -->
+        <polyline fill="none" stroke="#74ffd8" stroke-width="1.3" stroke-linejoin="round"
+                  points="176,185 180,156 184,214 188,159 192,208 196,166 200,203 204,171 208,198 212,174 216,195 221,177 226,192 231,179 236,190 242,181 248,189 254,182 260,188 266,183 272,187 278,162 282,209 286,165 290,204 294,170 298,199 303,174 308,196 313,177 318,193 324,179 330,191 336,181 342,189 348,183 354,187 360,183 366,188 372,182 378,189 384,183 392,167 396,204 400,170 404,200 409,174 414,196 419,177 424,193 430,179 436,191 442,180 448,190 454,181 460,189 466,182 472,188 478,183 484,187 490,183 496,186 502,184 506,185"/>
+
+        <!-- Muted post-END waveform -->
+        <polyline fill="none" stroke="#236657" stroke-width="1.1"
+                  points="506,185 512,183 518,188 524,182 532,187 540,184 550,186 566,185"/>
+
+        <!-- START marker (x=176) -->
+        <line x1="176" y1="145" x2="176" y2="224" stroke="#74ffd8" stroke-width="1.6"/>
+        <rect x="176" y="145" width="54" height="12" fill="#74ffd8"/>
+        <text x="203" y="153.5" class="lcd-tag">S: 004120</text>
+
+        <!-- LOOP marker (x=392) -->
+        <line x1="392" y1="145" x2="392" y2="224" stroke="#f5b942" stroke-width="1.4" stroke-dasharray="3 2"/>
+        <rect x="392" y="145" width="54" height="12" fill="#f5b942"/>
+        <text x="419" y="153.5" class="lcd-tag">L: 018400</text>
+
+        <!-- END marker (x=506) -->
+        <line x1="506" y1="145" x2="506" y2="224" stroke="#ff6b6b" stroke-width="1.6"/>
+        <rect x="506" y="145" width="54" height="12" fill="#ff6b6b"/>
+        <text x="533" y="153.5" class="lcd-tag">E: 028960</text>
+
+        <!-- Bottom ruler bar inside waveform box -->
+        <rect x="135" y="224" width="434" height="11" fill="#0d2f27"/>
+        <text x="150" y="232" class="lcd-axis">0 ms</text>
+        <text x="220" y="232" class="lcd-axis">120 ms</text>
+        <text x="292" y="232" class="lcd-axis">240 ms</text>
+        <text x="364" y="232" class="lcd-axis">360 ms</text>
+        <text x="436" y="232" class="lcd-axis">480 ms</text>
+        <text x="508" y="232" class="lcd-axis">600 ms</text>
+      </g>
+
+      <!-- EDIT SAMPLE Page-Numbered Parameter Cells (2x3 Grid) -->
+      <!-- Row 1: PG 01, PG 06 (selected cursor), PG 07 -->
+      <g id="cell-es-01">
+        <rect x="134" y="244" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="138" y="248" width="26" height="12" rx="1" fill="#29a089"/>
+        <text x="151" y="256.8" class="cell-pg">01</text>
+        <text x="169" y="257" class="cell-name">SELECT SAMPLE</text>
+        <text x="140" y="278" class="cell-val">AMEN_168_S01</text>
+        <text x="140" y="294" class="cell-sub">ROOT: C3 (60) &#x00B7; MONO</text>
+      </g>
+
+      <g id="cell-es-06">
+        <!-- Active / Focused parameter cell highlight -->
+        <rect x="282" y="244" width="140" height="58" rx="2" fill="#164b40" stroke="#74ffd8" stroke-width="1.6"/>
+        <rect x="286" y="248" width="26" height="12" rx="1" fill="#74ffd8"/>
+        <text x="299" y="256.8" class="cell-pg">06</text>
+        <text x="317" y="257" class="cell-name" fill="#74ffd8">START POINT</text>
+        <text x="288" y="278" class="cell-val">004120 smp</text>
+        <text x="288" y="294" class="cell-sub">93.4 ms &#x00B7; ZERO-X</text>
+      </g>
+
+      <g id="cell-es-07">
+        <rect x="430" y="244" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="434" y="248" width="26" height="12" rx="1" fill="#29a089"/>
+        <text x="447" y="256.8" class="cell-pg">07</text>
+        <text x="465" y="257" class="cell-name">END POINT</text>
+        <text x="436" y="278" class="cell-val">028960 smp</text>
+        <text x="436" y="294" class="cell-sub">LEN: 563.3 ms</text>
+      </g>
+
+      <!-- Row 2: PG 08, PG 14, ADC INPUT -->
+      <g id="cell-es-08">
+        <rect x="134" y="310" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="138" y="314" width="26" height="12" rx="1" fill="#29a089"/>
+        <text x="151" y="322.8" class="cell-pg">08</text>
+        <text x="169" y="323" class="cell-name">LOOP LENGTH</text>
+        <text x="140" y="344" class="cell-val">010560 [FWD]</text>
+        <text x="140" y="360" class="cell-sub">ALT: OFF &#x00B7; XFD: 0</text>
+      </g>
+
+      <g id="cell-es-14">
+        <rect x="282" y="310" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="286" y="314" width="26" height="12" rx="1" fill="#29a089"/>
+        <text x="299" y="322.8" class="cell-pg">14</text>
+        <text x="317" y="323" class="cell-name">TIME STRETCH</text>
+        <text x="288" y="344" class="cell-val">1.12x CYCLIC</text>
+        <text x="288" y="360" class="cell-sub">CYC: 256 &#x00B7; W:4 Q:2</text>
+      </g>
+
+      <g id="cell-es-adc">
+        <rect x="430" y="310" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="434" y="314" width="28" height="12" rx="1" fill="#29a089"/>
+        <text x="448" y="322.8" class="cell-pg">ADC</text>
+        <text x="467" y="323" class="cell-name">INPUT STAGE</text>
+        <text x="436" y="344" class="cell-val">26.0k  12-BIT</text>
+        <text x="436" y="360" class="cell-sub">DRV:+4.2dB AA:ON</text>
+      </g>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- RIGHT HALF: EDIT PROGRAM (Pages 03–09 + Global MF6 / ZOH DAC)       -->
+    <!-- =================================================================== -->
+    <g id="lcd-edit-program">
+      <!-- Sub-header bar -->
+      <rect x="588" y="118" width="436" height="20" fill="#174a3f" stroke="#29a089" stroke-width="0.8"/>
+      <text x="596" y="131" class="lcd-hdr">EDIT PROGRAM  &#x00B7;  PAGES 03&#x2013;09</text>
+      <text x="1016" y="131" class="lcd-hdr-right">MF6 VCF &#x00B7; ZOH DAC</text>
+
+      <!-- Dual Visual Curve Region: ADSR Envelopes (left) + 36 dB/oct Filter (right) -->
+      <g id="program-curves">
+        <!-- Left Plot: VCA & VCF ADSR Envelopes -->
+        <rect x="588" y="144" width="214" height="92" fill="#0b2620" stroke="#29a089" stroke-width="1"/>
+        <text x="594" y="154" class="lcd-micro">VCA (SOLID) / VCF (DASH) ADSR</text>
+        <!-- Subtle grid -->
+        <line x1="590" y1="176" x2="800" y2="176" stroke="#16463b" stroke-width="0.6"/>
+        <line x1="590" y1="198" x2="800" y2="198" stroke="#16463b" stroke-width="0.6"/>
+        <line x1="590" y1="220" x2="800" y2="220" stroke="#1e5e50" stroke-width="0.8"/>
+
+        <!-- VCA ADSR curve (teal phosphor) -->
+        <polyline fill="none" stroke="#74ffd8" stroke-width="1.8" stroke-linejoin="round"
+                  points="596,220 604,162 652,175 744,175 786,220"/>
+        <!-- VCA nodes -->
+        <circle cx="604" cy="162" r="2.4" fill="#74ffd8"/>
+        <circle cx="652" cy="175" r="2.4" fill="#74ffd8"/>
+        <circle cx="744" cy="175" r="2.4" fill="#74ffd8"/>
+
+        <!-- VCF ADSR curve (amber dashed) -->
+        <polyline fill="none" stroke="#f5b942" stroke-width="1.5" stroke-dasharray="4 2.5" stroke-linejoin="round"
+                  points="596,220 618,166 672,199 744,199 794,220"/>
+
+        <!-- Axis labels -->
+        <rect x="589" y="224" width="212" height="11" fill="#0d2f27"/>
+        <text x="612" y="232" class="lcd-axis">ATK</text>
+        <text x="658" y="232" class="lcd-axis">DEC</text>
+        <text x="710" y="232" class="lcd-axis">SUS</text>
+        <text x="772" y="232" class="lcd-axis">REL</text>
+
+        <!-- Right Plot: MF6 36 dB/oct Low-Pass Filter Curve -->
+        <rect x="810" y="144" width="214" height="92" fill="#0b2620" stroke="#29a089" stroke-width="1"/>
+        <text x="816" y="154" class="lcd-micro">MF6 6-POLE LPF &#x00B7; 36 dB/OCT</text>
+        <!-- Frequency grid lines -->
+        <line x1="850" y1="158" x2="850" y2="224" stroke="#16463b" stroke-width="0.6"/>
+        <line x1="900" y1="158" x2="900" y2="224" stroke="#16463b" stroke-width="0.6"/>
+        <line x1="950" y1="158" x2="950" y2="224" stroke="#16463b" stroke-width="0.6"/>
+        <line x1="992" y1="158" x2="992" y2="224" stroke="#16463b" stroke-width="0.6"/>
+        <line x1="811" y1="176" x2="1023" y2="176" stroke="#16463b" stroke-width="0.6"/>
+        <line x1="811" y1="200" x2="1023" y2="200" stroke="#16463b" stroke-width="0.6"/>
+
+        <!-- Shaded filter passband -->
+        <path d="M 814,174 L 916,174 C 930,174 937,168 942,172 C 948,178 955,204 966,223 L 814,223 Z"
+              fill="url(#vcf-fill)"/>
+        <!-- 36 dB/oct filter response curve -->
+        <path d="M 814,174 L 916,174 C 930,174 937,168 942,172 C 948,178 955,204 966,223"
+              fill="none" stroke="#74ffd8" stroke-width="1.9" stroke-linecap="round"/>
+        <!-- Cutoff vertical marker -->
+        <line x1="942" y1="159" x2="942" y2="224" stroke="#74ffd8" stroke-width="1" stroke-dasharray="2.5 2"/>
+        <circle cx="942" cy="172" r="2.8" fill="#74ffd8"/>
+        <text x="979" y="169" class="lcd-micro" fill="#74ffd8">fc 6.8k</text>
+
+        <!-- Axis labels -->
+        <rect x="811" y="224" width="212" height="11" fill="#0d2f27"/>
+        <text x="850" y="232" class="lcd-axis">100Hz</text>
+        <text x="900" y="232" class="lcd-axis">1kHz</text>
+        <text x="950" y="232" class="lcd-axis">6.8k</text>
+        <text x="995" y="232" class="lcd-axis">16k</text>
+      </g>
+
+      <!-- EDIT PROGRAM Page-Numbered Parameter Cells (2x3 Grid) -->
+      <!-- Row 1: PG 03, PG 06 Cutoff (selected), PG 06 ADSR -->
+      <g id="cell-ep-03">
+        <rect x="588" y="244" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="592" y="248" width="26" height="12" rx="1" fill="#29a089"/>
+        <text x="605" y="256.8" class="cell-pg">03</text>
+        <text x="623" y="257" class="cell-name">KEYGROUP / RNG</text>
+        <text x="594" y="278" class="cell-val">C3&#x2013;C3  TR:+0.0</text>
+        <text x="594" y="294" class="cell-sub">CHK: 1 &#x00B7; ONE-SHOT</text>
+      </g>
+
+      <g id="cell-ep-06-vcf">
+        <!-- Active / Focused parameter cell highlight -->
+        <rect x="736" y="244" width="140" height="58" rx="2" fill="#164b40" stroke="#74ffd8" stroke-width="1.6"/>
+        <rect x="740" y="248" width="26" height="12" rx="1" fill="#74ffd8"/>
+        <text x="753" y="256.8" class="cell-pg">06</text>
+        <text x="771" y="257" class="cell-name" fill="#74ffd8">VCF / MF6 SAT</text>
+        <text x="742" y="278" class="cell-val">CUT:64  AMT:+18</text>
+        <text x="742" y="294" class="cell-sub">SAT: 0.25 &#x00B7; RES: 0</text>
+      </g>
+
+      <g id="cell-ep-06-adsr">
+        <rect x="884" y="244" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="888" y="248" width="26" height="12" rx="1" fill="#29a089"/>
+        <text x="901" y="256.8" class="cell-pg">06</text>
+        <text x="919" y="257" class="cell-name">VCA / VCF ADSR</text>
+        <text x="890" y="278" class="cell-val">A00 D42 S84 R18</text>
+        <text x="890" y="294" class="cell-sub">VCF: 04/28/35/22</text>
+      </g>
+
+      <!-- Row 2: PG 09 LFO/VEL, DAC ZOH, VOICE/OUT -->
+      <g id="cell-ep-09">
+        <rect x="588" y="310" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="592" y="314" width="26" height="12" rx="1" fill="#29a089"/>
+        <text x="605" y="322.8" class="cell-pg">09</text>
+        <text x="623" y="323" class="cell-name">LFO &amp; VELOCITY</text>
+        <text x="594" y="344" class="cell-val">R32  D08  DL:00</text>
+        <text x="594" y="360" class="cell-sub">V&gt;F:+24 &#x00B7; V&gt;L:+12</text>
+      </g>
+
+      <g id="cell-ep-dac">
+        <rect x="736" y="310" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="740" y="314" width="28" height="12" rx="1" fill="#29a089"/>
+        <text x="754" y="322.8" class="cell-pg">DAC</text>
+        <text x="773" y="323" class="cell-name">ZOH / OUTPUT</text>
+        <text x="742" y="344" class="cell-val">ZOH [2X]  +1.8dB</text>
+        <text x="742" y="360" class="cell-sub">OUT DRV &#x00B7; GAIN .72</text>
+      </g>
+
+      <g id="cell-ep-out">
+        <rect x="884" y="310" width="140" height="58" rx="2" fill="#0d2c25" stroke="#226e5e" stroke-width="1"/>
+        <rect x="888" y="314" width="28" height="12" rx="1" fill="#29a089"/>
+        <text x="902" y="322.8" class="cell-pg">OUT</text>
+        <text x="921" y="323" class="cell-name">VOICE / BEND</text>
+        <text x="890" y="344" class="cell-val">POLY: 8  &#x00B1;2 ST</text>
+        <text x="890" y="360" class="cell-sub">PORT: MIX &#x00B7; XFD:0</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 5. RIGHT HARDWARE TRIM STRIP & LIVE RE-RENDER TRIGGER                 -->
+  <!-- ===================================================================== -->
+  <g id="trim-strip">
+    <!-- Outer hardware strip frame -->
+    <rect x="1054" y="104" width="228" height="282" fill="#ffffff" stroke="#111111" stroke-width="2.2"/>
+    <!-- Dark header bar -->
+    <rect x="1054" y="104" width="228" height="20" fill="#141414"/>
+    <text x="1168" y="117" class="strip-hdr">HARDWARE TRIM &amp; LIVE ENGINE</text>
+
+    <!-- 2x2 Rotary / Stepped Hardware Knobs -->
+    <!-- Knob 1: CUTOFF TRIM -->
+    <g id="knob-cutoff" transform="translate(1111, 162)">
+      <text x="0" y="-26" class="knob-lbl">CUTOFF TRIM</text>
+      <use href="#dial-ticks-compact"/>
+      <circle cx="0" cy="0" r="14.5" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+      <circle cx="0" cy="0" r="10.8" fill="none" stroke="#b8bcc0" stroke-width="0.8"/>
+      <line x1="0" y1="0" x2="5.5" y2="-10.5" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+      <rect x="-24" y="21" width="48" height="12" rx="2" fill="#e6f5f0" stroke="#29a089" stroke-width="0.9"/>
+      <text x="0" y="29.8" class="knob-val">64 (+0)</text>
+    </g>
+
+    <!-- Knob 2: INPUT DRIVE -->
+    <g id="knob-drive" transform="translate(1225, 162)">
+      <text x="0" y="-26" class="knob-lbl">INPUT DRIVE</text>
+      <use href="#dial-ticks-compact"/>
+      <circle cx="0" cy="0" r="14.5" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+      <circle cx="0" cy="0" r="10.8" fill="none" stroke="#b8bcc0" stroke-width="0.8"/>
+      <line x1="0" y1="0" x2="9.5" y2="-6.5" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+      <rect x="-24" y="21" width="48" height="12" rx="2" fill="#e6f5f0" stroke="#29a089" stroke-width="0.9"/>
+      <text x="0" y="29.8" class="knob-val">+4.2 dB</text>
+    </g>
+
+    <!-- Knob 3: SAMPLE RATE (stepped) -->
+    <g id="knob-srate" transform="translate(1111, 240)">
+      <text x="0" y="-26" class="knob-lbl">SAMPLE RATE</text>
+      <use href="#dial-ticks-compact"/>
+      <circle cx="0" cy="0" r="14.5" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+      <circle cx="0" cy="0" r="10.8" fill="none" stroke="#b8bcc0" stroke-width="0.8"/>
+      <line x1="0" y1="0" x2="-4.5" y2="-11" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+      <rect x="-26" y="21" width="52" height="12" rx="2" fill="#e6f5f0" stroke="#29a089" stroke-width="0.9"/>
+      <text x="0" y="29.8" class="knob-val">26.0 kHz</text>
+    </g>
+
+    <!-- Knob 4: MF6 SAT / ZOH -->
+    <g id="knob-sat" transform="translate(1225, 240)">
+      <text x="0" y="-26" class="knob-lbl">MF6 SAT / DRV</text>
+      <use href="#dial-ticks-compact"/>
+      <circle cx="0" cy="0" r="14.5" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+      <circle cx="0" cy="0" r="10.8" fill="none" stroke="#b8bcc0" stroke-width="0.8"/>
+      <line x1="0" y1="0" x2="-8" y2="-8.5" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+      <rect x="-24" y="21" width="48" height="12" rx="2" fill="#e6f5f0" stroke="#29a089" stroke-width="0.9"/>
+      <text x="0" y="29.8" class="knob-val">0.25</text>
+    </g>
+
+    <!-- Divider line -->
+    <line x1="1066" y1="281" x2="1270" y2="281" stroke="#d0d3d6" stroke-width="1"/>
+
+    <!-- Quick Audition Hardware Buttons -->
+    <g id="btn-audition-kg">
+      <rect x="1066" y="290" width="98" height="24" rx="2" fill="#f2f4f6" stroke="#111111" stroke-width="1.6"/>
+      <text x="1115" y="305" class="aud-btn-txt">&#x25B6; AUDITION KG</text>
+    </g>
+    <g id="btn-ab-compare">
+      <rect x="1172" y="290" width="98" height="24" rx="2" fill="#f2f4f6" stroke="#111111" stroke-width="1.6"/>
+      <text x="1221" y="305" class="aud-btn-txt">A/B TARGET</text>
+    </g>
+
+    <!-- Prominent RE-RENDER S950 Trigger Button -->
+    <g id="btn-rerender-s950">
+      <rect x="1066" y="324" width="204" height="50" rx="4" fill="#10352d" stroke="#29a089" stroke-width="2.2"/>
+      <rect x="1070" y="328" width="196" height="42" rx="2" fill="none" stroke="#29a089" stroke-width="0.7" stroke-opacity="0.5"/>
+      <!-- Live status LED -->
+      <circle cx="1084" cy="349" r="4.2" fill="#74ffd8" stroke="#0b2620" stroke-width="1"/>
+      <text x="1175" y="346" class="render-main">RE-RENDER S950</text>
+      <text x="1175" y="361" class="render-sub">libs950_headless.dylib &#x00B7; ~3.1 ms</text>
+    </g>
+  </g>
+</svg>

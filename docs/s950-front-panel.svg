@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1400 440"
+     width="1400"
+     height="440"
+     role="img"
+     aria-label="Akai S950 MIDI Digital Sampler Front Panel Technical Diagram">
+  <title>Akai S950 MIDI Digital Sampler — Front Panel Diagram</title>
+
+  <defs>
+    <style>
+      .sans { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+      .brand-akai { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 900; letter-spacing: 0.5px; fill: #111111; }
+      .brand-pro { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 600; font-style: italic; fill: #111111; }
+      .brand-sub { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: 0.4px; fill: #111111; }
+      .label-panel { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; fill: #111111; text-anchor: middle; letter-spacing: 0.3px; }
+      .label-mode { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.4px; fill: #111111; text-anchor: middle; letter-spacing: 0.15px; }
+      .label-minmax { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7px; fill: #111111; text-anchor: middle; }
+      .label-jack { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 8px; fill: #111111; text-anchor: middle; letter-spacing: 0.25px; }
+      .chart-hdr { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 8.2px; fill: #ffffff; text-anchor: middle; letter-spacing: 0.35px; }
+      .chart-item { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 600; font-size: 7.4px; fill: #111111; text-anchor: start; }
+      .chart-num { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.4px; fill: #111111; text-anchor: end; }
+      .kp-hdr { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.2px; fill: #ffffff; text-anchor: middle; letter-spacing: 0.3px; }
+      .kp-lbl { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 6.5px; fill: #ffffff; text-anchor: middle; letter-spacing: 0.15px; }
+      .kp-num { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 8px; fill: #ffffff; text-anchor: middle; }
+    </style>
+
+    <!-- Reusable 11-tick rotary dial scale (radius 22 to 26) -->
+    <g id="dial-ticks-sm">
+      <line x1="0" y1="-21" x2="0" y2="-25" stroke="#111111" stroke-width="1.3" transform="rotate(-135)"/>
+      <line x1="0" y1="-21" x2="0" y2="-24.5" stroke="#111111" stroke-width="1.1" transform="rotate(-108)"/>
+      <line x1="0" y1="-21" x2="0" y2="-24.5" stroke="#111111" stroke-width="1.1" transform="rotate(-81)"/>
+      <line x1="0" y1="-21" x2="0" y2="-24.5" stroke="#111111" stroke-width="1.1" transform="rotate(-54)"/>
+      <line x1="0" y1="-21" x2="0" y2="-24.5" stroke="#111111" stroke-width="1.1" transform="rotate(-27)"/>
+      <line x1="0" y1="-21" x2="0" y2="-25.5" stroke="#111111" stroke-width="1.4" transform="rotate(0)"/>
+      <line x1="0" y1="-21" x2="0" y2="-24.5" stroke="#111111" stroke-width="1.1" transform="rotate(27)"/>
+      <line x1="0" y1="-21" x2="0" y2="-24.5" stroke="#111111" stroke-width="1.1" transform="rotate(54)"/>
+      <line x1="0" y1="-21" x2="0" y2="-24.5" stroke="#111111" stroke-width="1.1" transform="rotate(81)"/>
+      <line x1="0" y1="-21" x2="0" y2="-24.5" stroke="#111111" stroke-width="1.1" transform="rotate(108)"/>
+      <line x1="0" y1="-21" x2="0" y2="-25" stroke="#111111" stroke-width="1.3" transform="rotate(135)"/>
+    </g>
+
+    <!-- Reusable 1/4-inch phone jack symbol -->
+    <g id="phone-jack">
+      <circle cx="0" cy="0" r="14" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+      <circle cx="0" cy="0" r="10.2" fill="#f2f2f2" stroke="#111111" stroke-width="1.1"/>
+      <circle cx="0" cy="0" r="5.8" fill="#111111"/>
+    </g>
+  </defs>
+
+  <!-- Clean white background -->
+  <rect x="0" y="0" width="1400" height="440" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- 1. RACK EARS & MOUNTING SLOTS                                         -->
+  <!-- ===================================================================== -->
+  <g id="rack-ears">
+    <!-- Left rack ear -->
+    <rect x="30" y="40" width="72" height="360" fill="#ffffff" stroke="#111111" stroke-width="6"/>
+    <!-- Left slotted mounting holes -->
+    <rect x="52" y="126" width="26" height="12" rx="6" ry="6" fill="#111111"/>
+    <rect x="52" y="294" width="26" height="12" rx="6" ry="6" fill="#111111"/>
+
+    <!-- Right rack ear -->
+    <rect x="1298" y="40" width="72" height="360" fill="#ffffff" stroke="#111111" stroke-width="6"/>
+    <!-- Right slotted mounting holes -->
+    <rect x="1322" y="126" width="26" height="12" rx="6" ry="6" fill="#111111"/>
+    <rect x="1322" y="294" width="26" height="12" rx="6" ry="6" fill="#111111"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN FRONT PANEL BEZEL, BRANDING, POWER & CONTRAST                 -->
+  <!-- ===================================================================== -->
+  <g id="bezel">
+    <!-- Main faceplate outer frame -->
+    <rect x="102" y="40" width="1196" height="360" fill="#ffffff" stroke="#111111" stroke-width="6"/>
+    <!-- Subtle inner hairline chamfer -->
+    <rect x="108" y="46" width="1184" height="348" fill="none" stroke="#d0d3d6" stroke-width="0.9"/>
+
+    <!-- Top-left branding: AKAI professional / MIDI DIGITAL SAMPLER -->
+    <g id="branding">
+      <text x="136" y="77" class="brand-akai" font-size="20">AKAI</text>
+      <text x="193" y="77" class="brand-pro" font-size="9.5">professional</text>
+      <text x="262" y="68" class="brand-sub" font-size="7.5">MIDI</text>
+      <text x="262" y="77" class="brand-sub" font-size="7.5">DIGITAL SAMPLER</text>
+
+      <!-- Iconic squared-off geometric S950 model badge above LCD left edge -->
+      <g id="s950-logo" transform="translate(434, 62)" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter">
+        <!-- S -->
+        <path d="M 22,1.5 H 1.5 V 8 H 20.5 V 14.5 H 0"/>
+        <!-- 9 -->
+        <path d="M 28,14.5 H 48.5 V 1.5 H 29.5 V 8 H 48.5"/>
+        <!-- 5 -->
+        <path d="M 78,1.5 H 57.5 V 8 H 76.5 V 14.5 H 56"/>
+        <!-- 0 -->
+        <path d="M 85.5,1.5 H 104.5 V 14.5 H 85.5 Z"/>
+      </g>
+    </g>
+
+    <!-- POWER rectangular push-button -->
+    <g id="power-switch">
+      <rect x="136" y="92" width="54" height="68" fill="#f7f8f9" stroke="#111111" stroke-width="2.5"/>
+      <rect x="140" y="96" width="46" height="60" fill="#ffffff" stroke="#111111" stroke-width="0.9"/>
+      <text x="163" y="129" class="label-panel" font-size="9">POWER</text>
+    </g>
+
+    <!-- CONTRAST rotary knob with radial ticks -->
+    <g id="contrast-knob">
+      <text x="346" y="102" class="label-panel" font-size="8.5">CONTRAST</text>
+      <g transform="translate(346, 134)">
+        <use href="#dial-ticks-sm"/>
+        <circle cx="0" cy="0" r="17.5" fill="#ffffff" stroke="#111111" stroke-width="2.6"/>
+        <circle cx="0" cy="0" r="13.5" fill="none" stroke="#b8bcc0" stroke-width="0.8"/>
+        <!-- Pointer indicator -->
+        <line x1="0" y1="0" x2="8.5" y2="12" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 3. LCD BEZEL & MIDI RECEIVE INDICATOR                                 -->
+  <!-- ===================================================================== -->
+  <g id="lcd">
+    <!-- Outer LCD bezel -->
+    <rect x="434" y="92" width="530" height="68" fill="#f5f6f7" stroke="#111111" stroke-width="2.6"/>
+    <!-- Wide 40x2 LCD display window -->
+    <rect x="458" y="108" width="390" height="36" fill="#edf0ee" stroke="#111111" stroke-width="2.2"/>
+    <rect x="462" y="112" width="382" height="28" fill="none" stroke="#c7ccc8" stroke-width="0.8"/>
+    <!-- MIDI RECEIVE label and square LED -->
+    <text x="908" y="118" class="label-panel" font-size="8">MIDI RECEIVE</text>
+    <rect x="902" y="126" width="12" height="12" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 4. 8 MODE SELECT BUTTONS (7 WITH LEDs + MASTER TUNE)                  -->
+  <!-- ===================================================================== -->
+  <g id="mode-buttons">
+    <!-- 1: PLAY -->
+    <g transform="translate(447, 0)">
+      <text x="0" y="191" class="label-mode">PLAY</text>
+      <rect x="-5" y="198" width="10" height="7" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+      <rect x="-13" y="213" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+    </g>
+
+    <!-- 2: REC -->
+    <g transform="translate(488.4, 0)">
+      <text x="0" y="191" class="label-mode">REC</text>
+      <rect x="-5" y="198" width="10" height="7" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+      <rect x="-13" y="213" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+    </g>
+
+    <!-- 3: EDIT SAMPLE -->
+    <g transform="translate(529.8, 0)">
+      <text x="0" y="183" class="label-mode">EDIT</text>
+      <text x="0" y="191.5" class="label-mode">SAMPLE</text>
+      <rect x="-5" y="198" width="10" height="7" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+      <rect x="-13" y="213" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+    </g>
+
+    <!-- 4: EDIT PROGRAM -->
+    <g transform="translate(571.2, 0)">
+      <text x="0" y="183" class="label-mode">EDIT</text>
+      <text x="0" y="191.5" class="label-mode">PROGRAM</text>
+      <rect x="-5" y="198" width="10" height="7" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+      <rect x="-13" y="213" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+    </g>
+
+    <!-- 5: MIDI -->
+    <g transform="translate(612.6, 0)">
+      <text x="0" y="191" class="label-mode">MIDI</text>
+      <rect x="-5" y="198" width="10" height="7" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+      <rect x="-13" y="213" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+    </g>
+
+    <!-- 6: UTILITY -->
+    <g transform="translate(654.0, 0)">
+      <text x="0" y="191" class="label-mode">UTILITY</text>
+      <rect x="-5" y="198" width="10" height="7" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+      <rect x="-13" y="213" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+    </g>
+
+    <!-- 7: DISK -->
+    <g transform="translate(695.4, 0)">
+      <text x="0" y="191" class="label-mode">DISK</text>
+      <rect x="-5" y="198" width="10" height="7" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+      <rect x="-13" y="213" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+    </g>
+
+    <!-- 8: MASTER TUNE (no LED) -->
+    <g transform="translate(736.8, 0)">
+      <text x="0" y="183" class="label-mode">MASTER</text>
+      <text x="0" y="191.5" class="label-mode">TUNE</text>
+      <rect x="-13" y="213" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 5. FLOPPY DISK DRIVE (3.5")                                           -->
+  <!-- ===================================================================== -->
+  <g id="floppy-drive">
+    <text x="271" y="238" class="label-panel" font-size="9">FLOPPY DISK DRIVE</text>
+    <!-- Drive bezel outer frame -->
+    <rect x="136" y="250" width="270" height="104" fill="#f7f8f9" stroke="#111111" stroke-width="2.4"/>
+    <!-- Lower faceplate seam -->
+    <line x1="136" y1="336" x2="406" y2="336" stroke="#111111" stroke-width="1.4"/>
+
+    <!-- 3.5" horizontal disk insertion slot + central finger recess -->
+    <path d="M 150,268 H 204 V 257 H 338 V 268 H 392 V 282 H 338 V 295 H 204 V 282 H 150 Z"
+          fill="#ffffff" stroke="#111111" stroke-width="1.8" stroke-linejoin="miter"/>
+    <!-- Actual disk slot opening -->
+    <line x1="154" y1="275" x2="388" y2="275" stroke="#111111" stroke-width="2.4"/>
+
+    <!-- Bottom-center eject button -->
+    <rect x="218" y="320" width="106" height="16" fill="#ffffff" stroke="#111111" stroke-width="1.6"/>
+    <!-- Bottom-right drive activity LED -->
+    <rect x="372" y="324" width="18" height="8" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 6. QUICK-REFERENCE 3-COLUMN CHART                                     -->
+  <!-- ===================================================================== -->
+  <g id="quick-ref-chart">
+    <!-- Outer white box -->
+    <rect x="434" y="250" width="316" height="104" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+    <!-- Dark header bar -->
+    <rect x="434" y="250" width="316" height="16" fill="#141414"/>
+
+    <!-- Column headers -->
+    <text x="487" y="261" class="chart-hdr">EDIT SAMPLE</text>
+    <text x="593" y="261" class="chart-hdr">EDIT PROGRAM</text>
+    <text x="698" y="261" class="chart-hdr">DISK</text>
+
+    <!-- Subtle column dividers -->
+    <line x1="540" y1="266" x2="540" y2="354" stroke="#b0b4b8" stroke-width="0.9"/>
+    <line x1="646" y1="266" x2="646" y2="354" stroke="#b0b4b8" stroke-width="0.9"/>
+
+    <!-- Column 1: EDIT SAMPLE -->
+    <g>
+      <text x="439" y="279" class="chart-item">SELECT SAMPLE</text><text x="535" y="279" class="chart-num">01</text>
+      <text x="439" y="292.5" class="chart-item">START POINT</text><text x="535" y="292.5" class="chart-num">06</text>
+      <text x="439" y="306" class="chart-item">END POINT</text><text x="535" y="306" class="chart-num">07</text>
+      <text x="439" y="319.5" class="chart-item">LOOP LENGTH</text><text x="535" y="319.5" class="chart-num">08</text>
+      <text x="439" y="333" class="chart-item">X-FADE LOOP</text><text x="535" y="333" class="chart-num">13</text>
+      <text x="439" y="346.5" class="chart-item">TIME STRETCH</text><text x="535" y="346.5" class="chart-num">14</text>
+    </g>
+
+    <!-- Column 2: EDIT PROGRAM -->
+    <g>
+      <text x="545" y="279" class="chart-item">SELECT PROG</text><text x="641" y="279" class="chart-num">01</text>
+      <text x="545" y="292.5" class="chart-item">KEYGROUP SEL</text><text x="641" y="292.5" class="chart-num">03</text>
+      <text x="545" y="306" class="chart-item">VEL THRESHOLD</text><text x="641" y="306" class="chart-num">04</text>
+      <text x="545" y="319.5" class="chart-item">SOFT SAMPLE</text><text x="641" y="319.5" class="chart-num">05</text>
+      <text x="545" y="333" class="chart-item">LOUD SAMPLE</text><text x="641" y="333" class="chart-num">07</text>
+      <text x="545" y="346.5" class="chart-item">VCF / LFO</text><text x="641" y="346.5" class="chart-num">09</text>
+    </g>
+
+    <!-- Column 3: DISK -->
+    <g>
+      <text x="651" y="279" class="chart-item">LOAD / DIR</text><text x="745" y="279" class="chart-num">01</text>
+      <text x="651" y="292.5" class="chart-item">SAVE</text><text x="745" y="292.5" class="chart-num">02</text>
+      <text x="651" y="306" class="chart-item">DELETE</text><text x="745" y="306" class="chart-num">03</text>
+      <text x="651" y="319.5" class="chart-item">FORMAT DISK</text><text x="745" y="319.5" class="chart-num">04</text>
+      <text x="651" y="333" class="chart-item">DISK UTILITY</text><text x="745" y="333" class="chart-num">05</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 7. DARK KEYPAD BLOCK (3x4 PAGE/NUMBER + 2x4 CURSOR/ENTRY)             -->
+  <!-- ===================================================================== -->
+  <g id="keypad">
+    <!-- Dark keypad surround -->
+    <rect x="768" y="176" width="196" height="178" fill="#141414" stroke="#111111" stroke-width="1.5"/>
+
+    <!-- Section headers -->
+    <text x="829" y="191" class="kp-hdr">PAGE / NUMBER</text>
+    <text x="925" y="191" class="kp-hdr">CURSOR / ENTRY</text>
+
+    <!-- Subtle vertical divider between 3x4 and 2x4 blocks -->
+    <line x1="886" y1="183" x2="886" y2="346" stroke="#4a4d50" stroke-width="0.9"/>
+
+    <!-- Left 3x4 Numeric / Page Keypad (col centers: 793, 829, 865) -->
+    <!-- Row 1: 7 | 8 | 9 -->
+    <text x="793" y="207" class="kp-num">7</text>
+    <rect x="780" y="211" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="829" y="207" class="kp-num">8</text>
+    <rect x="816" y="211" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="865" y="207" class="kp-num">9</text>
+    <rect x="852" y="211" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+
+    <!-- Row 2: 4 | 5 | 6 -->
+    <text x="793" y="243" class="kp-num">4</text>
+    <rect x="780" y="247" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="829" y="243" class="kp-num">5</text>
+    <rect x="816" y="247" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="865" y="243" class="kp-num">6</text>
+    <rect x="852" y="247" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+
+    <!-- Row 3: 1 | 2 | 3 -->
+    <text x="793" y="279" class="kp-num">1</text>
+    <rect x="780" y="283" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="829" y="279" class="kp-num">2</text>
+    <rect x="816" y="283" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="865" y="279" class="kp-num">3</text>
+    <rect x="852" y="283" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+
+    <!-- Row 4: - | 0 | + -->
+    <text x="793" y="315" class="kp-num">&#x2212;</text>
+    <rect x="780" y="319" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="829" y="315" class="kp-num">0</text>
+    <rect x="816" y="319" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="865" y="315" class="kp-num">+</text>
+    <rect x="852" y="319" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+
+    <!-- Right 2x4 Cursor / Entry Keypad (col centers: 907, 943) -->
+    <!-- Row 1: PAGE ▲ | PAGE ▼ -->
+    <text x="907" y="207" class="kp-lbl">PAGE &#x25B2;</text>
+    <rect x="894" y="211" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="943" y="207" class="kp-lbl">PAGE &#x25BC;</text>
+    <rect x="930" y="211" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+
+    <!-- Row 2: ◄ | ► -->
+    <text x="907" y="243" class="kp-lbl">&#x25C4;</text>
+    <rect x="894" y="247" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="943" y="243" class="kp-lbl">&#x25BA;</text>
+    <rect x="930" y="247" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+
+    <!-- Row 3: LETTER | SPACE -->
+    <text x="907" y="279" class="kp-lbl">LETTER</text>
+    <rect x="894" y="283" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="943" y="279" class="kp-lbl">SPACE</text>
+    <rect x="930" y="283" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+
+    <!-- Row 4: CLEAR | ENT/PLAY -->
+    <text x="907" y="315" class="kp-lbl">CLEAR</text>
+    <rect x="894" y="319" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+    <text x="943" y="315" class="kp-lbl">ENT/PLAY</text>
+    <rect x="930" y="319" width="26" height="18" fill="#ffffff" stroke="#111111" stroke-width="1"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 8. LARGE JOG WHEEL ("CONTROL")                                        -->
+  <!-- ===================================================================== -->
+  <g id="control-wheel">
+    <text x="1138" y="84" class="label-panel" font-size="9">CONTROL</text>
+    <circle cx="1138" cy="144" r="47" fill="#ffffff" stroke="#111111" stroke-width="3.4"/>
+    <circle cx="1138" cy="144" r="40" fill="none" stroke="#c0c4c8" stroke-width="1"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 9. BOTTOM-RIGHT AUDIO I/O SECTION (3 KNOBS + 3 1/4" JACKS)            -->
+  <!-- ===================================================================== -->
+  <g id="audio-io">
+    <!-- Channel 1: REC LEVEL -> MIC -->
+    <g id="audio-rec-level">
+      <text x="1052" y="232" class="label-panel" font-size="8.2">REC LEVEL</text>
+      <g transform="translate(1052, 268)">
+        <use href="#dial-ticks-sm"/>
+        <circle cx="0" cy="0" r="16.5" fill="#ffffff" stroke="#111111" stroke-width="2.6"/>
+        <circle cx="0" cy="0" r="12.5" fill="none" stroke="#b8bcc0" stroke-width="0.8"/>
+        <line x1="0" y1="0" x2="0" y2="-13.5" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <text x="1030" y="297" class="label-minmax">MIN</text>
+      <text x="1074" y="297" class="label-minmax">MAX</text>
+
+      <text x="1052" y="314" class="label-jack">MIC</text>
+      <use href="#phone-jack" x="1052" y="336"/>
+    </g>
+
+    <!-- Spanning INPUT label between MIC & LINE -->
+    <text x="1095" y="314" class="label-jack">INPUT</text>
+
+    <!-- Channel 2: MONITOR -> LINE -->
+    <g id="audio-monitor">
+      <text x="1138" y="232" class="label-panel" font-size="8.2">MONITOR</text>
+      <g transform="translate(1138, 268)">
+        <use href="#dial-ticks-sm"/>
+        <circle cx="0" cy="0" r="16.5" fill="#ffffff" stroke="#111111" stroke-width="2.6"/>
+        <circle cx="0" cy="0" r="12.5" fill="none" stroke="#b8bcc0" stroke-width="0.8"/>
+        <line x1="0" y1="0" x2="0" y2="-13.5" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <text x="1116" y="297" class="label-minmax">MIN</text>
+      <text x="1160" y="297" class="label-minmax">MAX</text>
+
+      <text x="1138" y="314" class="label-jack">LINE</text>
+      <use href="#phone-jack" x="1138" y="336"/>
+    </g>
+
+    <!-- Channel 3: OUTPUT / MIX / PHONES -> HEADPHONES -->
+    <g id="audio-output">
+      <text x="1224" y="223" class="label-panel" font-size="8.2">OUTPUT</text>
+      <text x="1224" y="233" class="label-panel" font-size="7.2">MIX / PHONES</text>
+      <g transform="translate(1224, 268)">
+        <use href="#dial-ticks-sm"/>
+        <circle cx="0" cy="0" r="16.5" fill="#ffffff" stroke="#111111" stroke-width="2.6"/>
+        <circle cx="0" cy="0" r="12.5" fill="none" stroke="#b8bcc0" stroke-width="0.8"/>
+        <line x1="0" y1="0" x2="0" y2="-13.5" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <text x="1202" y="297" class="label-minmax">MIN</text>
+      <text x="1246" y="297" class="label-minmax">MAX</text>
+
+      <text x="1224" y="314" class="label-jack">HEADPHONES</text>
+      <use href="#phone-jack" x="1224" y="336"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' data: blob:;" />
+  <title>Mz950 — Agentic S950 Front-Panel &amp; FFT Analyzer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <span style="display:inline-flex;align-items:baseline;">
+        <h1>Mz950 Agentic Visualizer &amp; FFT Analyzer</h1>
+        <span id="trace-title" class="subtitle">Loading trace...</span>
+      </span>
+    </div>
+    <div class="controls">
+      <button id="btn-flip-top">Flip to Back LCD (F)</button>
+      <button id="btn-play" class="primary">Play Replay</button>
+      <button id="btn-open">Open Trace JSON...</button>
+    </div>
+  </header>
+
+  <section class="rack-stage">
+    <div id="rack-flipper" class="rack-flipper">
+      <div class="rack-face rack-front">
+        <div id="svg-mount"></div>
+      </div>
+
+      <div class="rack-face rack-back">
+        <div class="back-ear"><div class="rack-hole"></div><div class="rack-hole"></div></div>
+        <div class="back-body">
+          <div class="back-topbar">
+            <div class="back-tabs">
+              <button class="back-tab active" data-tab="sample">EDIT SAMPLE</button>
+              <button class="back-tab" data-tab="program">EDIT PROGRAM</button>
+              <button class="back-tab" data-tab="hardware">INPUT / DAC</button>
+            </div>
+            <div class="kg-nav">
+              <button id="btn-kg-prev">&lt;</button>
+              <span id="kg-label">KG 01/11 · S0_KICK</span>
+              <button id="btn-kg-next">&gt;</button>
+            </div>
+            <button id="btn-flip-back" class="btn-flip">FLIP TO FRONT PANEL (ESC)</button>
+          </div>
+          <div class="back-main">
+            <div id="back-lcd-body" class="back-lcd"></div>
+            <div class="back-strip">
+              <div class="strip-status" id="render-status">
+                Engine: Headless C++17<br/>
+                Click any parameter to live-render through S950.
+              </div>
+              <label style="font-size:11px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="chk-auto-render" checked /> Auto Re-Render on Edit
+              </label>
+              <button id="btn-rerender" class="btn-rerender">RE-RENDER S950</button>
+            </div>
+          </div>
+        </div>
+        <div class="back-ear right"><div class="rack-hole"></div><div class="rack-hole"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="deck">
+    <!-- Column 1: Waveform + Real-Time & Overlay FFT Spectrum Analyzer -->
+    <section class="card">
+      <div class="card-title">
+        <span>Audio Playback, Waveform &amp; FFT Spectrum (Log 40 Hz – 22 kHz)</span>
+        <div class="legend-row">
+          <label><input type="checkbox" id="chk-source" checked /><span class="swatch" style="background:#38bdf8;"></span>Source</label>
+          <label><input type="checkbox" id="chk-best" checked /><span class="swatch" style="background:#36d3b2;"></span>Candidate</label>
+          <label><input type="checkbox" id="chk-target" checked /><span class="swatch" style="background:#f5b942;"></span>Target</label>
+        </div>
+      </div>
+      <div class="fft-wrap">
+        <div class="transport-row">
+          <button id="btn-aud-source" class="audition">A: Source</button>
+          <button id="btn-aud-best" class="audition">B: Candidate</button>
+          <button id="btn-aud-target" class="audition">C: Target</button>
+          <button id="btn-aud-stop">Stop</button>
+          <label style="margin-left:auto;font-size:11px;color:#aeb6c4;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" id="chk-loop" checked /> Loop
+          </label>
+        </div>
+        <canvas id="waveform-canvas" class="viz-canvas" width="760" height="152"></canvas>
+        <canvas id="fft-canvas" class="viz-canvas" width="760" height="320"></canvas>
+      </div>
+    </section>
+
+    <!-- Column 2: Hill-Climbing Convergence & Band Diagnostics -->
+    <section class="card">
+      <div class="card-title">
+        <span>Convergence &amp; Loss Breakdown</span>
+        <span id="step-label">Step 0 / 0</span>
+      </div>
+      <div class="scrubber-row">
+        <input id="scrubber" type="range" min="0" max="0" value="0" />
+        <span id="loss-badge" style="font-size:11px;font-family:SF Mono,Menlo,monospace;color:#36d3b2;">Loss: --</span>
+      </div>
+      <svg id="loss-chart" viewBox="0 0 520 120" preserveAspectRatio="none" style="max-height:110px;margin-bottom:10px;"></svg>
+      <div class="band-list" id="band-list"></div>
+    </section>
+
+    <!-- Column 3: Active S950 Parameters -->
+    <section class="card">
+      <div class="card-title">
+        <span>Active S950 Parameters</span>
+        <span id="phase-badge">idle</span>
+      </div>
+      <div class="param-grid" id="param-grid"></div>
+    </section>
+  </main>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

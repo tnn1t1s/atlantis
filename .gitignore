@@ -1,0 +1,19 @@
+# Build outputs
+Headless/libs950_headless.dylib
+Headless/libs950_headless.so
+Headless/s950_render
+Headless/s950_test
+Plugin/build/
+
+# Electron dependencies & generated audio/traces
+Visualizer/node_modules/
+Visualizer/audio/
+Visualizer/sample-trace.json
+
+# Audio & OS files
+*.wav
+*.aif
+*.aiff
+.DS_Store
+__pycache__/
+*.pyc

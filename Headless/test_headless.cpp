@@ -1,0 +1,456 @@
+#include "S950Headless.h"
+#include "InputStage.h"
+#include "TimeStretch.h"
+#include "WavIO.h"
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace
+{
+    int failures = 0;
+
+    void check (bool cond, const char* msg)
+    {
+        if (! cond)
+        {
+            std::cerr << "FAIL: " << msg << "\n";
+            ++failures;
+        }
+        else
+        {
+            std::cout << "PASS: " << msg << "\n";
+        }
+    }
+
+    std::vector<float> makeSine (int frames, double freqHz, double sr, float amp = 0.8f)
+    {
+        std::vector<float> v (static_cast<size_t> (frames));
+        for (int i = 0; i < frames; ++i)
+            v[static_cast<size_t> (i)] = amp * static_cast<float> (std::sin (2.0 * 3.14159265358979323846 * freqHz * i / sr));
+        return v;
+    }
+
+    double rmsRange (const std::vector<float>& buf, int start, int end)
+    {
+        double sum = 0.0;
+        const int n = std::max (1, end - start);
+        for (int i = start; i < end; ++i)
+            sum += static_cast<double> (buf[static_cast<size_t> (i)]) * buf[static_cast<size_t> (i)];
+        return std::sqrt (sum / n);
+    }
+}
+
+int main()
+{
+    constexpr int sr = 44100;
+
+    // 1. Test WAV round-trip (16-bit PCM & 32-bit float) + WAV slicing via JSON
+    {
+        // First half: 220 Hz sine (kick-like); second half: 1760 Hz sine (hat-like)
+        std::vector<float> breakBuf (sr, 0.0f);
+        auto low  = makeSine (sr / 2, 220.0, sr, 0.8f);
+        auto high = makeSine (sr / 2, 1760.0, sr, 0.6f);
+        std::copy (low.begin(), low.end(), breakBuf.begin());
+        std::copy (high.begin(), high.end(), breakBuf.begin() + sr / 2);
+
+        const std::string wavPath = "/tmp/s950_headless_test_break.wav";
+        std::string err;
+        check (s950::headless::writeWav (wavPath, breakBuf.data(), nullptr, sr, sr, false, err),
+               "Write 16-bit test WAV");
+
+        const std::string progJson = R"({
+            "name": "SLICE_TEST",
+            "gain": 1.0,
+            "keygroups": [
+                { "sample": "/tmp/s950_headless_test_break.wav", "low_key": 36, "high_key": 36, "root_pitch": 36, "start_frame": 0, "end_frame": 22050, "one_shot": true, "constant_pitch": true, "choke_group": 1, "zone_filter": 99 },
+                { "sample": "/tmp/s950_headless_test_break.wav", "low_key": 38, "high_key": 38, "root_pitch": 38, "start_frame": 22050, "end_frame": 44100, "one_shot": true, "constant_pitch": true, "choke_group": 1, "zone_filter": 99 }
+            ],
+            "midi": [
+                { "type": "note_on", "note": 36, "velocity": 127, "sample": 100 },
+                { "type": "note_on", "note": 38, "velocity": 127, "sample": 5000 }
+            ]
+        })";
+
+        std::vector<float> l1 (10000, 0.0f), r1 (10000, 0.0f);
+        std::vector<float> l2 (10000, 0.0f), r2 (10000, 0.0f);
+        char errBuf[256] {};
+
+        const int rc1 = s950_render_json (progJson.c_str(), nullptr, l1.data(), r1.data(), 10000, sr, errBuf, 256);
+        const int rc2 = s950_render_json (progJson.c_str(), nullptr, l2.data(), r2.data(), 10000, sr, errBuf, 256);
+        check (rc1 == 0 && rc2 == 0, "s950_render_json succeeds");
+
+        // Bit-exact determinism
+        check (std::memcmp (l1.data(), l2.data(), l1.size() * sizeof (float)) == 0,
+               "Bit-exact determinism across repeated renders");
+
+        // Sample-accurate MIDI onset: silence before sample 100, audio right after
+        check (rmsRange (l1, 0, 100) == 0.0, "Sample-accurate silence before note_on at sample 100");
+        check (rmsRange (l1, 120, 4900) > 0.3, "Slice 1 sounds after sample 100");
+
+        // Verify choke group: replace slice 2 with silence and verify slice 1 is cut at sample 5000
+        std::vector<float> silence (sr / 2, 0.0f);
+        const float* bufs[2]   = { low.data(), silence.data() };
+        const int    lens[2]   = { static_cast<int> (low.size()), static_cast<int> (silence.size()) };
+        const int    rates[2]  = { sr, sr };
+        const char*  names[2]  = { "kick", "mute" };
+
+        const std::string chokeJson = R"({
+            "name": "CHOKE_TEST",
+            "gain": 1.0,
+            "keygroups": [
+                { "sample": "kick", "low_key": 36, "high_key": 36, "root_pitch": 36, "one_shot": true, "constant_pitch": true, "choke_group": 1, "zone_filter": 99 },
+                { "sample": "mute", "low_key": 38, "high_key": 38, "root_pitch": 38, "one_shot": true, "constant_pitch": true, "choke_group": 1, "zone_filter": 99 }
+            ],
+            "midi": [
+                { "type": "note_on", "note": 36, "velocity": 127, "sample": 0 },
+                { "type": "note_on", "note": 38, "velocity": 127, "sample": 4000 }
+            ]
+        })";
+
+        std::vector<float> cl (8000, 0.0f);
+        const int rc3 = s950_render_memory (chokeJson.c_str(), nullptr, bufs, lens, rates, names, 2,
+                                            cl.data(), nullptr, 8000, sr, errBuf, 256);
+        check (rc3 == 0, "s950_render_memory zero-disk-I/O succeeds");
+        check (rmsRange (cl, 100, 3900) > 0.3, "Choked voice plays before choke event");
+        check (rmsRange (cl, 4000, 8000) == 0.0, "Choke group cuts active voice immediately at sample 4000");
+
+        std::remove (wavPath.c_str());
+    }
+
+    // 2. Speed benchmark: 4-second break (176,400 samples) with 32 sliced 16th-note hits
+    {
+        const int breakFrames = sr * 4;
+        auto src = makeSine (sr * 2, 180.0, sr, 0.7f);
+        const float* bufs[1]  = { src.data() };
+        const int    lens[1]  = { static_cast<int> (src.size()) };
+        const int    rates[1] = { sr };
+        const char*  names[1] = { "amen" };
+
+        std::string midi = "[";
+        for (int i = 0; i < 32; ++i)
+        {
+            if (i > 0) midi += ",";
+            midi += "{\"type\":\"note_on\",\"note\":" + std::to_string (36 + (i % 8))
+                  + ",\"velocity\":110,\"sample\":" + std::to_string (i * (breakFrames / 32)) + "}";
+        }
+        midi += "]";
+
+        std::string prog = "{\"name\":\"BENCH\",\"gain\":0.7,\"keygroups\":[";
+        for (int k = 0; k < 8; ++k)
+        {
+            if (k > 0) prog += ",";
+            prog += "{\"sample\":\"amen\",\"low_key\":" + std::to_string (36 + k)
+                  + ",\"high_key\":" + std::to_string (36 + k)
+                  + ",\"root_pitch\":" + std::to_string (36 + k)
+                  + ",\"start_frame\":" + std::to_string (k * 8000)
+                  + ",\"end_frame\":" + std::to_string ((k + 1) * 8000)
+                  + ",\"one_shot\":true,\"constant_pitch\":true,\"choke_group\":1,\"zone_filter\":65}";
+        }
+        prog += "]}";
+
+        std::vector<float> outL (static_cast<size_t> (breakFrames), 0.0f);
+        std::vector<float> outR (static_cast<size_t> (breakFrames), 0.0f);
+        char errBuf[256] {};
+
+        // Warm-up
+        s950_render_memory (prog.c_str(), midi.c_str(), bufs, lens, rates, names, 1,
+                            outL.data(), outR.data(), breakFrames, sr, errBuf, 256);
+
+        constexpr int Runs = 20;
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int r = 0; r < Runs; ++r)
+            s950_render_memory (prog.c_str(), midi.c_str(), bufs, lens, rates, names, 1,
+                                outL.data(), outR.data(), breakFrames, sr, errBuf, 256);
+        const auto t1 = std::chrono::steady_clock::now();
+
+        const double avgMs = std::chrono::duration<double, std::milli> (t1 - t0).count() / Runs;
+        std::cout << "BENCH: 4.0s stereo 32-hit break rendered in " << avgMs << " ms/render ("
+                  << (4000.0 / avgMs) << "x realtime)\n";
+        check (avgMs < 5.0, "4-second break renders in under 5 ms");
+    }
+
+    // 3. Issue #2 tests: 12-bit ADC quantization, SNR, variable-bandwidth LPF, and hot drive
+    {
+        // 3a. 12-bit linear quantization & SNR (~72-74 dB for full-scale sine without clipping)
+        const auto sine1k = makeSine (sr / 2, 1000.0, sr, 0.7f);
+        s950::headless::InputStageConfig cfg12;
+        cfg12.enabled          = true;
+        cfg12.targetSampleRate = sr;
+        cfg12.inputGainDb      = 0.0;
+        cfg12.clipKnee         = 0.0; // strictly linear core for SNR measurement
+        cfg12.bitDepth         = 12;
+
+        std::vector<float> q12;
+        int outRate = 0;
+        s950::headless::processInputStage (sine1k.data(), static_cast<int> (sine1k.size()), sr, cfg12, q12, outRate);
+
+        bool allOnGrid = true;
+        double sigPow = 0.0, errPow = 0.0;
+        for (size_t i = 0; i < q12.size(); ++i)
+        {
+            const double scaled = static_cast<double> (q12[i]) * 2048.0;
+            if (std::abs (scaled - std::round (scaled)) > 1e-4)
+                allOnGrid = false;
+            const double s = sine1k[i];
+            const double e = q12[i] - s;
+            sigPow += s * s;
+            errPow += e * e;
+        }
+        const double snrDb = 10.0 * std::log10 (sigPow / std::max (1e-20, errPow));
+        std::cout << "INFO: 12-bit ADC measured SNR = " << snrDb << " dB\n";
+        check (allOnGrid, "12-bit ADC outputs land exactly on [-2048, 2047]/2048 grid");
+        check (snrDb > 69.0 && snrDb < 76.0, "12-bit ADC SNR matches theoretical ~71-74 dB");
+
+        // 3b. Variable-bandwidth anti-aliasing LPF at 10 kHz vs 20 kHz vs 44.1 kHz
+        const auto sine8k = makeSine (sr / 4, 8000.0, sr, 0.7f);
+        auto rmsAtRate = [&] (double targetSr)
+        {
+            s950::headless::InputStageConfig c;
+            c.enabled          = true;
+            c.targetSampleRate = targetSr;
+            c.antiAliasFilter  = true;
+            c.bitDepth         = 12;
+            std::vector<float> out;
+            int r = 0;
+            s950::headless::processInputStage (sine8k.data(), static_cast<int> (sine8k.size()), sr, c, out, r);
+            return rmsRange (out, static_cast<int> (out.size() / 4), static_cast<int> (out.size()));
+        };
+
+        const double rms10k = rmsAtRate (10000.0);
+        const double rms20k = rmsAtRate (20000.0);
+        const double rms44k = rmsAtRate (44100.0);
+        std::cout << "INFO: 8 kHz tone RMS -> 10kHz=" << rms10k << ", 20kHz=" << rms20k << ", 44.1kHz=" << rms44k << "\n";
+        check (rms10k < 0.08 && rms20k > 0.35 && rms44k > 0.45,
+               "Pre-ADC anti-aliasing filter rolls off 8 kHz at 10 kHz rate while preserving at 20/44.1 kHz");
+
+        // 3c. Hot analog drive (+18 dB) saturates cleanly within [-1, +1] and is deterministic via JSON
+        const auto drum = makeSine (sr / 4, 150.0, sr, 0.8f);
+        const float* bufs[1]  = { drum.data() };
+        const int    lens[1]  = { static_cast<int> (drum.size()) };
+        const int    rates[1] = { sr };
+        const char*  names[1] = { "kick" };
+
+        const std::string hotJson = R"({
+            "name": "HOT_ADC",
+            "gain": 1.0,
+            "input_stage": {
+                "enabled": true,
+                "sample_rate": 16000,
+                "input_gain_db": 18.0,
+                "clip_knee": 0.35,
+                "asymmetry": 0.08,
+                "anti_alias": true,
+                "bit_depth": 12
+            },
+            "keygroups": [
+                { "sample": "kick", "low_key": 36, "high_key": 36, "root_pitch": 36, "one_shot": true, "constant_pitch": true, "zone_filter": 99 }
+            ],
+            "midi": [
+                { "type": "note_on", "note": 36, "velocity": 127, "sample": 0 }
+            ]
+        })";
+
+        std::vector<float> h1 (4000, 0.0f), h2 (4000, 0.0f);
+        char errBuf[256] {};
+        check (s950_render_memory (hotJson.c_str(), nullptr, bufs, lens, rates, names, 1, h1.data(), nullptr, 4000, sr, errBuf, 256) == 0,
+               "Hot input_stage JSON render succeeds");
+        s950_render_memory (hotJson.c_str(), nullptr, bufs, lens, rates, names, 1, h2.data(), nullptr, 4000, sr, errBuf, 256);
+        check (std::memcmp (h1.data(), h2.data(), h1.size() * sizeof (float)) == 0,
+               "Hot input_stage render is bit-exact deterministic");
+
+        float maxAbs = 0.0f;
+        for (float v : h1) maxAbs = std::max (maxAbs, std::abs (v));
+        check (maxAbs > 0.7f && maxAbs <= 1.0f, "Hot +18 dB drive saturates cleanly within [-1, +1]");
+    }
+
+    // 4. Issue #3 tests: Variable-clock ZOH DAC imaging vs Linear interpolation
+    {
+        // A 22050 Hz sample holding an 8000 Hz sine, played back -24 semitones (1/4 rate = 5512.5 Hz).
+        // Fundamental moves to 2000 Hz; first DAC image sits at 5512.5 - 2000 = 3512.5 Hz (well below TopHz 16311 Hz).
+        // Hardware ZOH (sinc) produces ~7.4 dB stronger upper imaging at 3512.5 Hz than linear interpolation (sinc^2).
+        constexpr int srcSr = 22050;
+        const auto tone8k = makeSine (srcSr, 8000.0, srcSr, 0.8f);
+        const float* bufs[1]  = { tone8k.data() };
+        const int    lens[1]  = { static_cast<int> (tone8k.size()) };
+        const int    rates[1] = { srcSr };
+        const char*  names[1] = { "tone" };
+
+        auto makeDacJson = [] (const std::string& mode, int os)
+        {
+            return std::string ("{\"name\":\"DAC\",\"gain\":1.0,\"dac_mode\":\"") + mode
+                 + "\",\"dac_oversample\":" + std::to_string (os)
+                 + ",\"keygroups\":[{\"sample\":\"tone\",\"low_key\":0,\"high_key\":127,\"root_pitch\":60,\"zone_filter\":99}]"
+                 + ",\"midi\":[{\"type\":\"note_on\",\"note\":36,\"velocity\":127,\"sample\":0}]}";
+        };
+
+        auto dftMag = [] (const std::vector<float>& x, int start, int count, double freqHz, double fs)
+        {
+            double re = 0.0, im = 0.0;
+            const double w = 2.0 * 3.14159265358979323846 * freqHz / fs;
+            for (int i = 0; i < count; ++i)
+            {
+                const double s = x[static_cast<size_t> (start + i)];
+                re += s * std::cos (w * i);
+                im -= s * std::sin (w * i);
+            }
+            return 2.0 * std::sqrt (re * re + im * im) / count;
+        };
+
+        const int N = 16384;
+        std::vector<float> linOut (N, 0.0f), zohOut (N, 0.0f);
+        char errBuf[256] {};
+        check (s950_render_memory (makeDacJson ("linear", 1).c_str(), nullptr, bufs, lens, rates, names, 1, linOut.data(), nullptr, N, sr, errBuf, 256) == 0,
+               "DAC linear render succeeds");
+        check (s950_render_memory (makeDacJson ("zoh", 2).c_str(), nullptr, bufs, lens, rates, names, 1, zohOut.data(), nullptr, N, sr, errBuf, 256) == 0,
+               "DAC ZOH (2x oversampled) render succeeds");
+
+        const double linImg = dftMag (linOut, 2048, 8192, 3512.5, sr);
+        const double zohImg = dftMag (zohOut, 2048, 8192, 3512.5, sr);
+        const double diffDb = 20.0 * std::log10 (std::max (1e-12, zohImg) / std::max (1e-12, linImg));
+        std::cout << "INFO: -24st DAC image at 3512.5 Hz -> linear=" << linImg << ", zoh=" << zohImg
+                  << " (ZOH +" << diffDb << " dB stronger)\n";
+        check (diffDb > 5.0 && diffDb < 10.0, "ZOH produces authentic sinc imaging (+5 to +10 dB over linear sinc^2)");
+    }
+
+    // 5. Issue #4 tests: MF6CN-50 filter saturation & analog output stage
+    {
+        const auto sine400 = makeSine (sr / 2, 400.0, sr, 0.9f);
+        const float* bufs[1]  = { sine400.data() };
+        const int    lens[1]  = { static_cast<int> (sine400.size()) };
+        const int    rates[1] = { sr };
+        const char*  names[1] = { "s400" };
+
+        auto dftMag = [] (const std::vector<float>& x, int start, int count, double freqHz, double fs)
+        {
+            double re = 0.0, im = 0.0;
+            const double w = 2.0 * 3.14159265358979323846 * freqHz / fs;
+            for (int i = 0; i < count; ++i)
+            {
+                const double s = x[static_cast<size_t> (start + i)];
+                re += s * std::cos (w * i);
+                im -= s * std::sin (w * i);
+            }
+            return 2.0 * std::sqrt (re * re + im * im) / count;
+        };
+
+        auto makeSatJson = [] (double fsat, double odrv, int cutoff, int vcfAmt)
+        {
+            return std::string ("{\"name\":\"SAT\",\"gain\":1.0,\"filter_saturation\":") + std::to_string (fsat)
+                 + ",\"output_drive\":" + std::to_string (odrv)
+                 + ",\"keygroups\":[{\"sample\":\"s400\",\"low_key\":0,\"high_key\":127,\"root_pitch\":60"
+                 + ",\"zone_filter\":" + std::to_string (cutoff)
+                 + ",\"vcf_attack\":20,\"vcf_decay\":40,\"vcf_sustain\":0,\"vcf_amount\":" + std::to_string (vcfAmt)
+                 + "}]"
+                 + ",\"midi\":[{\"type\":\"note_on\",\"note\":60,\"velocity\":127,\"sample\":0}]}";
+        };
+
+        const int N = 12000;
+        std::vector<float> cleanOut (N, 0.0f), zeroSatOut (N, 0.0f), satOut (N, 0.0f), sweepOut (N, 0.0f);
+        char errBuf[256] {};
+
+        const std::string baseJson = "{\"name\":\"SAT\",\"gain\":1.0,\"keygroups\":[{\"sample\":\"s400\",\"low_key\":0,\"high_key\":127,\"root_pitch\":60,\"zone_filter\":99,\"vcf_attack\":20,\"vcf_decay\":40,\"vcf_sustain\":0,\"vcf_amount\":0}],\"midi\":[{\"type\":\"note_on\",\"note\":60,\"velocity\":127,\"sample\":0}]}";
+        s950_render_memory (baseJson.c_str(), nullptr, bufs, lens, rates, names, 1, cleanOut.data(), nullptr, N, sr, errBuf, 256);
+        s950_render_memory (makeSatJson (0.0, 0.0, 99, 0).c_str(), nullptr, bufs, lens, rates, names, 1, zeroSatOut.data(), nullptr, N, sr, errBuf, 256);
+        check (std::memcmp (cleanOut.data(), zeroSatOut.data(), N * sizeof (float)) == 0,
+               "Zero filter_saturation and output_drive is bit-exact with linear upstream");
+
+        s950_render_memory (makeSatJson (0.7, 0.5, 99, 0).c_str(), nullptr, bufs, lens, rates, names, 1, satOut.data(), nullptr, N, sr, errBuf, 256);
+        const double cleanH3 = dftMag (cleanOut, 2000, 8192, 1200.0, sr);
+        const double satH3   = dftMag (satOut,   2000, 8192, 1200.0, sr);
+        std::cout << "INFO: 400 Hz 3rd harmonic (1200 Hz) -> clean=" << cleanH3 << ", saturated=" << satH3 << "\n";
+        check (satH3 > cleanH3 * 10.0 && satH3 > 0.01, "Filter + output saturation produces smooth 3rd harmonic warmth");
+
+        // Stability under fast full-range cutoff sweep (311 Hz -> 16311 Hz)
+        s950_render_memory (makeSatJson (1.0, 1.0, 10, 50).c_str(), nullptr, bufs, lens, rates, names, 1, sweepOut.data(), nullptr, N, sr, errBuf, 256);
+        bool finiteAndBounded = true;
+        for (float v : sweepOut)
+            if (! std::isfinite (v) || std::abs (v) > 1.0001f) finiteAndBounded = false;
+        check (finiteAndBounded, "Filter saturation remains unconditionally stable across full cutoff sweep");
+    }
+
+    // 6. Issue #5 tests: Akai S950/S1000 CYCLIC & INTELL jungle timestretch
+    {
+        const auto tone440 = makeSine (sr, 440.0, sr, 0.8f); // 1.0 s = 44100 samples
+
+        auto testStretch = [&] (double ratio, bool intell, const char* label)
+        {
+            s950::headless::TimeStretchConfig ts;
+            ts.enabled      = true;
+            ts.intelligent  = intell;
+            ts.ratio        = ratio;
+            ts.cycleSamples = 1000;
+            ts.width        = 1;
+            ts.qual         = 30;
+
+            std::vector<float> out;
+            const auto t0 = std::chrono::steady_clock::now();
+            s950::headless::processTimeStretch (tone440, sr, ts, out);
+            const auto t1 = std::chrono::steady_clock::now();
+            const double ms = std::chrono::duration<double, std::milli> (t1 - t0).count();
+
+            const int expected = static_cast<int> (std::llround (sr * ratio));
+            const bool lenOk = std::abs (static_cast<int> (out.size()) - expected) <= 1;
+
+            // Verify fundamental pitch is preserved at 440 Hz (not shifted by ratio)
+            double re = 0.0, im = 0.0;
+            const int win = 8192;
+            const int st  = std::max (0, static_cast<int> (out.size()) / 2 - win / 2);
+            const double w440 = 2.0 * 3.14159265358979323846 * 440.0 / sr;
+            for (int i = 0; i < win && st + i < static_cast<int> (out.size()); ++i)
+            {
+                re += out[static_cast<size_t> (st + i)] * std::cos (w440 * i);
+                im -= out[static_cast<size_t> (st + i)] * std::sin (w440 * i);
+            }
+            const double mag440 = 2.0 * std::sqrt (re * re + im * im) / win;
+            std::cout << "INFO: " << label << " (" << ratio << "x) -> len=" << out.size()
+                      << ", mag440=" << mag440 << ", time=" << ms << " ms\n";
+            check (lenOk && mag440 > 0.35, label);
+        };
+
+        testStretch (0.75, false, "CYCLIC 0.75x compression preserves duration and pitch");
+        testStretch (1.25, false, "CYCLIC 1.25x expansion preserves duration and pitch");
+        testStretch (1.50, false, "CYCLIC 1.50x expansion preserves duration and pitch");
+        testStretch (1.50, true,  "INTELL 1.50x Akai ROM lag search preserves duration and pitch");
+
+        // End-to-end JSON timestretch determinism
+        const float* bufs[1]  = { tone440.data() };
+        const int    lens[1]  = { static_cast<int> (tone440.size()) };
+        const int    rates[1] = { sr };
+        const char*  names[1] = { "brk" };
+        const std::string tsJson = R"({
+            "name": "JUNGLE_STRETCH",
+            "gain": 0.9,
+            "dac_mode": "zoh",
+            "timestretch": { "enabled": true, "mode": "cyclic", "ratio": 1.35, "cycle_samples": 1200, "width": 1 },
+            "keygroups": [
+                { "sample": "brk", "low_key": 36, "high_key": 36, "root_pitch": 36, "one_shot": true, "constant_pitch": true, "zone_filter": 85 }
+            ],
+            "midi": [
+                { "type": "note_on", "note": 36, "velocity": 127, "sample": 0 }
+            ]
+        })";
+
+        std::vector<float> t1 (16000, 0.0f), t2 (16000, 0.0f);
+        char errBuf[256] {};
+        check (s950_render_memory (tsJson.c_str(), nullptr, bufs, lens, rates, names, 1, t1.data(), nullptr, 16000, sr, errBuf, 256) == 0,
+               "JSON timestretch + ZOH render succeeds");
+        s950_render_memory (tsJson.c_str(), nullptr, bufs, lens, rates, names, 1, t2.data(), nullptr, 16000, sr, errBuf, 256);
+        check (std::memcmp (t1.data(), t2.data(), t1.size() * sizeof (float)) == 0,
+               "JSON timestretch render is bit-exact deterministic");
+    }
+
+    if (failures > 0)
+    {
+        std::cerr << failures << " test(s) failed.\n";
+        return 1;
+    }
+
+    std::cout << "ALL HEADLESS TESTS PASSED\n";
+    return 0;
+}

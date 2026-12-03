@@ -1,0 +1,12 @@
+{
+  "name": "mz950-agent-visualizer",
+  "version": "0.1.0",
+  "description": "Minimal Electron front-panel visualizer for headless agentic Akai S950 hill-climbing",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}

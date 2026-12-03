@@ -1,0 +1,262 @@
+{
+  "name": "UNTOUCHABLES_168",
+  "sample_rate": 44100,
+  "gain": 0.95,
+  "dac_mode": "zoh",
+  "dac_oversample": 2,
+  "filter_saturation": 0.25,
+  "output_drive": 0.2,
+  "input_stage": {
+    "enabled": true,
+    "sample_rate": 22050.0,
+    "input_gain_db": 4.0,
+    "clip_knee": 0.3,
+    "asymmetry": 0.05,
+    "anti_alias": true,
+    "bit_depth": 12
+  },
+  "keygroups": [
+    {
+      "name": "SLICE_01",
+      "sample": "break",
+      "low_key": 36,
+      "high_key": 36,
+      "root_pitch": 36,
+      "start_frame": 0,
+      "end_frame": 13803,
+      "one_shot": true,
+      "constant_pitch": true,
+      "choke_group": 1,
+      "zone_filter": 88,
+      "zone_transpose": 0.0,
+      "vca_attack": 0,
+      "vca_decay": 0,
+      "vca_sustain": 99,
+      "vca_release": 15
+    },
+    {
+      "name": "SLICE_02",
+      "sample": "break",
+      "low_key": 37,
+      "high_key": 37,
+      "root_pitch": 37,
+      "start_frame": 13803,
+      "end_frame": 27605,
+      "one_shot": true,
+      "constant_pitch": true,
+      "choke_group": 1,
+      "zone_filter": 88,
+      "zone_transpose": 0.0,
+      "vca_attack": 0,
+      "vca_decay": 0,
+      "vca_sustain": 99,
+      "vca_release": 15
+    },
+    {
+      "name": "SLICE_03",
+      "sample": "break",
+      "low_key": 38,
+      "high_key": 38,
+      "root_pitch": 38,
+      "start_frame": 27605,
+      "end_frame": 41408,
+      "one_shot": true,
+      "constant_pitch": true,
+      "choke_group": 1,
+      "zone_filter": 88,
+      "zone_transpose": 0.0,
+      "vca_attack": 0,
+      "vca_decay": 0,
+      "vca_sustain": 99,
+      "vca_release": 15
+    },
+    {
+      "name": "SLICE_04",
+      "sample": "break",
+      "low_key": 39,
+      "high_key": 39,
+      "root_pitch": 39,
+      "start_frame": 41408,
+      "end_frame": 55210,
+      "one_shot": true,
+      "constant_pitch": true,
+      "choke_group": 1,
+      "zone_filter": 88,
+      "zone_transpose": 0.0,
+      "vca_attack": 0,
+      "vca_decay": 0,
+      "vca_sustain": 99,
+      "vca_release": 15
+    },
+    {
+      "name": "SLICE_05",
+      "sample": "break",
+      "low_key": 40,
+      "high_key": 40,
+      "root_pitch": 40,
+      "start_frame": 55210,
+      "end_frame": 69013,
+      "one_shot": true,
+      "constant_pitch": true,
+      "choke_group": 1,
+      "zone_filter": 88,
+      "zone_transpose": 0.0,
+      "vca_attack": 0,
+      "vca_decay": 0,
+      "vca_sustain": 99,
+      "vca_release": 15
+    },
+    {
+      "name": "SLICE_06",
+      "sample": "break",
+      "low_key": 41,
+      "high_key": 41,
+      "root_pitch": 41,
+      "start_frame": 69013,
+      "end_frame": 82816,
+      "one_shot": true,
+      "constant_pitch": true,
+      "choke_group": 1,
+      "zone_filter": 88,
+      "zone_transpose": 0.0,
+      "vca_attack": 0,
+      "vca_decay": 0,
+      "vca_sustain": 99,
+      "vca_release": 15
+    },
+    {
+      "name": "SLICE_07",
+      "sample": "break",
+      "low_key": 42,
+      "high_key": 42,
+      "root_pitch": 42,
+      "start_frame": 82816,
+      "end_frame": 96618,
+      "one_shot": true,
+      "constant_pitch": true,
+      "choke_group": 1,
+      "zone_filter": 88,
+      "zone_transpose": 0.0,
+      "vca_attack": 0,
+      "vca_decay": 0,
+      "vca_sustain": 99,
+      "vca_release": 15
+    },
+    {
+      "name": "SLICE_08",
+      "sample": "break",
+      "low_key": 43,
+      "high_key": 43,
+      "root_pitch": 43,
+      "start_frame": 96618,
+      "end_frame": 110421,
+      "one_shot": true,
+      "constant_pitch": true,
+      "choke_group": 1,
+      "zone_filter": 88,
+      "zone_transpose": 0.0,
+      "vca_attack": 0,
+      "vca_decay": 0,
+      "vca_sustain": 99,
+      "vca_release": 15
+    }
+  ],
+  "midi": [
+    {
+      "type": "note_on",
+      "note": 36,
+      "velocity": 120,
+      "sample": 0
+    },
+    {
+      "type": "note_on",
+      "note": 37,
+      "velocity": 120,
+      "sample": 7875
+    },
+    {
+      "type": "note_on",
+      "note": 38,
+      "velocity": 120,
+      "sample": 15750
+    },
+    {
+      "type": "note_on",
+      "note": 39,
+      "velocity": 120,
+      "sample": 23625
+    },
+    {
+      "type": "note_on",
+      "note": 40,
+      "velocity": 120,
+      "sample": 31500
+    },
+    {
+      "type": "note_on",
+      "note": 41,
+      "velocity": 120,
+      "sample": 39375
+    },
+    {
+      "type": "note_on",
+      "note": 42,
+      "velocity": 120,
+      "sample": 47250
+    },
+    {
+      "type": "note_on",
+      "note": 43,
+      "velocity": 120,
+      "sample": 55125
+    },
+    {
+      "type": "note_on",
+      "note": 36,
+      "velocity": 120,
+      "sample": 63000
+    },
+    {
+      "type": "note_on",
+      "note": 37,
+      "velocity": 120,
+      "sample": 70875
+    },
+    {
+      "type": "note_on",
+      "note": 38,
+      "velocity": 120,
+      "sample": 78750
+    },
+    {
+      "type": "note_on",
+      "note": 39,
+      "velocity": 120,
+      "sample": 86625
+    },
+    {
+      "type": "note_on",
+      "note": 40,
+      "velocity": 120,
+      "sample": 94500
+    },
+    {
+      "type": "note_on",
+      "note": 41,
+      "velocity": 120,
+      "sample": 102375
+    },
+    {
+      "type": "note_on",
+      "note": 42,
+      "velocity": 120,
+      "sample": 110250
+    },
+    {
+      "type": "note_on",
+      "note": 43,
+      "velocity": 120,
+      "sample": 118125
+    }
+  ]
+}
