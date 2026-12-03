@@ -10,8 +10,9 @@ Visualizer/node_modules/
 Visualizer/audio/
 Visualizer/sample-trace.json
 
-# Audio & OS files
+# Audio & OS files (allow committed example WAVs)
 *.wav
+!examples/**/*.wav
 *.aif
 *.aiff
 .DS_Store
