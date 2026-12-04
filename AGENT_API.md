@@ -1,24 +1,25 @@
-# Mz950 Headless — Agent Integration Guide (JD-990 + S950 Jungle Workflow)
+# Atlantis: Agent Integration Guide (JD-990 + S950 Jungle Workflow)
 
-This document is the exact contract for external agents (such as the **JD-990 agent**) to load, program, and render **Mz950 Headless** via **Spotify Pedalboard** (VST3/AU) or the direct C++ C ABI.
+This document is the exact contract for external agents (such as the **JD-990 agent**) to load, program, and render **Atlantis** via **Spotify Pedalboard** (VST3/AU) or the direct C++ C ABI.
 
 ## 1. Installed Plugin Paths (macOS)
 
-- **VST3 (recommended for Pedalboard):** `~/Library/Audio/Plug-Ins/VST3/Mz950 Headless.vst3`
-- **Audio Unit (AU, `auval` validated `aumu M950 Tnn1`):** `~/Library/Audio/Plug-Ins/Components/Mz950 Headless.component`
+- **VST3 (recommended for Pedalboard):** `~/Library/Audio/Plug-Ins/VST3/Atlantis.vst3`
+- **Audio Unit (AU, `auval` validated `aumu At95 Tnn1`):** `~/Library/Audio/Plug-Ins/Components/Atlantis.component`
 - **Direct Headless C ABI (1,200x realtime, zero JUCE):** `Headless/libs950_headless.dylib`
 - **Python Pedalboard Helper:** `Headless/s950_pedalboard.py`
 
 ## 2. Pedalboard Interface (`raw_state` = Plain UTF-8 JSON)
 
-Unlike commercial samplers with opaque binary state chunks, `Mz950 Headless` accepts **plain UTF-8 JSON** in `plugin.raw_state` (`setStateInformation` / `getStateInformation`):
+Unlike commercial samplers with opaque binary state chunks, `Atlantis` accepts **plain UTF-8 JSON** in `plugin.raw_state` (`setStateInformation` / `getStateInformation`):
 
 ```python
 import json
+from pathlib import Path
 from pedalboard import load_plugin
 from mido import Message
 
-s950 = load_plugin("/Users/davidpalaitis/Library/Audio/Plug-Ins/VST3/Mz950 Headless.vst3")
+s950 = load_plugin(str(Path.home() / "Library/Audio/Plug-Ins/VST3/Atlantis.vst3"))
 s950.raw_state = json.dumps(program_dict).encode("utf-8")
 audio = s950(midi_messages, duration=5.714, sample_rate=44100, num_channels=2)
 ```

@@ -807,8 +807,8 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
     // Nothing here checks for updates by itself - the plugin never goes online unasked. It
     // takes no keyboard focus, or a host's space bar could open it rather than play.
     //
-    projectLink.setButtonText ("v" JucePlugin_VersionString "  -  github.com/simozzer/Mz950");
-    projectLink.setURL (juce::URL ("https://github.com/simozzer/Mz950"));
+    projectLink.setButtonText ("v" JucePlugin_VersionString "  -  github.com/tnn1t1s/atlantis");
+    projectLink.setURL (juce::URL ("https://github.com/tnn1t1s/atlantis"));
     projectLink.setFont (look::font (10.5f).withStyle (juce::Font::underlined), false,
                          juce::Justification::centredLeft);   // straight on from the notice
     projectLink.setColour (juce::HyperlinkButton::textColourId, juce::Colour (0xff6ab0ff));   // a link's blue
@@ -1171,7 +1171,7 @@ void VirtualS950Editor::paint (juce::Graphics& g)
 
     g.setColour (look::text);
     g.setFont (look::bold (24.0f));
-    g.drawText ("Mz950", 16, 12, getWidth() - 32, 28,
+    g.drawText ("Atlantis", 16, 12, getWidth() - 32, 28,
                 juce::Justification::centredLeft, true);
 
     /*
@@ -1192,7 +1192,7 @@ void VirtualS950Editor::paint (juce::Graphics& g)
 
     // The licence asks an interactive program to say so where it can be seen - and where the
     // licence and the source are, which is the project's page, the link beside it.
-    g.drawText (juce::CharPointer_UTF8 ("\xc2\xa9 2026 Simon Moscrop  -  AGPLv3, no warranty  -  "),
+    g.drawText (juce::CharPointer_UTF8 ("\xc2\xa9 2026 Simon Moscrop / tnn1t1s  -  AGPLv3, no warranty  -  "),
                 16, getHeight() - 22, projectLink.getX() - 16, 16,
                 juce::Justification::centredRight, true);
 
@@ -1205,8 +1205,8 @@ void VirtualS950Editor::paint (juce::Graphics& g)
      */
     g.setColour (look::dim);
     g.setFont (look::font (11.0f));
-    g.drawText ("plays Akai S900/S950 disks  -  independent, not affiliated with Akai or inMusic",
-                100, 22, getWidth() - 100 - 16 - 126, 16,
+    g.drawText ("Akai S900/S950 engine  -  independent, not affiliated with Akai or inMusic",
+                122, 22, getWidth() - 122 - 16 - 126, 16,
                 juce::Justification::centredLeft, true);
 
     const auto disk = processor.getDiskName();

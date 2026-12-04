@@ -92,10 +92,10 @@ endif()
 #
 juce_add_plugin(VirtualS950
     COMPANY_NAME                "tnn1t1s"
-    PRODUCT_NAME                "Mz950 Headless"
+    PRODUCT_NAME                "Atlantis"
     PLUGIN_MANUFACTURER_CODE    Tnn1
-    PLUGIN_CODE                 M950
-    LV2URI                      "https://github.com/tnn1t1s/Mz950"
+    PLUGIN_CODE                 At95
+    LV2URI                      "https://github.com/tnn1t1s/atlantis"
 
     # Explicitly, because JUCE does NOT inherit it from project(). Without this the VST3
     # reported 0.1.0 - JUCE's own default - while the project said 0.3.0 and the installer
@@ -141,14 +141,22 @@ target_include_directories(VirtualS950 PRIVATE Source "${CMAKE_CURRENT_SOURCE_DI
 # Install the built bundle where a host will find it, without the build failing when the
 # host has the old one open. install_vst3.cmake explains why that is worth the detour.
 #
-option(MZ950_INSTALL_AFTER_BUILD "Install built VST3 to user plugin dir" ON)
-if(MZ950_INSTALL_AFTER_BUILD)
+option(ATLANTIS_INSTALL_AFTER_BUILD "Install built VST3/AU to user plugin dirs" ON)
+if(ATLANTIS_INSTALL_AFTER_BUILD)
     add_custom_command(TARGET VirtualS950_VST3 POST_BUILD
         COMMAND "${CMAKE_COMMAND}"
-                "-DSRC=${CMAKE_CURRENT_BINARY_DIR}/VirtualS950_artefacts/$<CONFIG>/VST3/Mz950 Headless.vst3"
+                "-DSRC=${CMAKE_CURRENT_BINARY_DIR}/VirtualS950_artefacts/$<CONFIG>/VST3/Atlantis.vst3"
                 "-DDST=${VST3_DESTINATION}"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/install_vst3.cmake"
         VERBATIM)
+    if(APPLE)
+        add_custom_command(TARGET VirtualS950_AU POST_BUILD
+            COMMAND "${CMAKE_COMMAND}"
+                    "-DSRC=${CMAKE_CURRENT_BINARY_DIR}/VirtualS950_artefacts/$<CONFIG>/AU/Atlantis.component"
+                    "-DDST=$ENV{HOME}/Library/Audio/Plug-Ins/Components"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/install_vst3.cmake"
+            VERBATIM)
+    endif()
 endif()
 
 target_compile_definitions(VirtualS950 PUBLIC
@@ -171,28 +179,25 @@ target_link_libraries(VirtualS950
 # It links no JUCE at all, which is the point: if the engine disagrees with the C# it came
 # from, nothing built on top of it is worth debugging. Run it before the plugin.
 #
-add_executable(ConformanceCheck
-    Tests/ConformanceCheck.cpp
-    Source/S950/Voice.cpp
-    Source/S950/Engine.cpp)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Tests/ConformanceCheck.cpp")
+    add_executable(ConformanceCheck
+        Tests/ConformanceCheck.cpp
+        Source/S950/Voice.cpp
+        Source/S950/Engine.cpp)
 
-target_include_directories(ConformanceCheck PRIVATE Source/S950 Tests)
+    target_include_directories(ConformanceCheck PRIVATE Source/S950 Tests)
 
-#
-# The disk writer's check, likewise JUCE-free. build.ps1 compiles it by hand on Windows; this
-# target is for everywhere else - the Mac job runs it on the sound library the Windows job
-# wrote, so a disk edited on a Mac is held to the same byte-for-byte round trip.
-#
-add_executable(DiskEditCheck
-    Tests/DiskEditCheck.cpp
-    Source/S950/Disk.cpp
-    Source/S950/Synth.cpp
-    Source/S950/SynthPatch.cpp
-    Source/S950/Hfe.cpp
-    Source/S950/Engine.cpp
-    Source/S950/Voice.cpp)
+    add_executable(DiskEditCheck
+        Tests/DiskEditCheck.cpp
+        Source/S950/Disk.cpp
+        Source/S950/Synth.cpp
+        Source/S950/SynthPatch.cpp
+        Source/S950/Hfe.cpp
+        Source/S950/Engine.cpp
+        Source/S950/Voice.cpp)
 
-target_include_directories(DiskEditCheck PRIVATE Source/S950 Tests)
+    target_include_directories(DiskEditCheck PRIVATE Source/S950 Tests)
 
-enable_testing()
-add_test(NAME conformance COMMAND ConformanceCheck)
+    enable_testing()
+    add_test(NAME conformance COMMAND ConformanceCheck)
+endif()

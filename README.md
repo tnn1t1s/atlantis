@@ -14,7 +14,7 @@ A headless, agent-driven **Akai S950** sampler engine, **Spotify Pedalboard VST3
   - Akai S1000/S950 ROM `CYCLIC` and `INTELL` jungle timestretch (`TimeStretch.h`)
   - Pure-C++ radix-2 FFT multi-resolution STFT / onset / per-band audio scorer (`AudioMetrics.h`)
   - Zero-dependency Python hill-climbing harness (`s950_hillclimb.py`) & Pedalboard helper (`s950_pedalboard.py`)
-- **`Plugin/`** — JUCE 8 CMake **VST3 + Audio Unit (AU)** (`Mz950 Headless.vst3` / `.component`, Apple `auval` verified) accepting **plain UTF-8 JSON** in `raw_state` for unified Spotify Pedalboard workflows alongside external synths like a JD-990 clone.
+- **`Plugin/`**: JUCE 8 CMake **VST3 + Audio Unit (AU)** (`Atlantis.vst3` / `Atlantis.component`, Apple `auval` verified `aumu At95 Tnn1`) accepting **plain UTF-8 JSON** in `raw_state` for unified Spotify Pedalboard workflows alongside external synths like a JD-990 clone.
 - **`Visualizer/`** — Minimal Electron desktop app embedding vector S950 front & back panels (`docs/s950-front-panel.svg`, `docs/s950-back-panel.svg`) with live C++ re-rendering, A/B/C looping playback, waveform, and real-time + static overlay FFT spectrum analysis.
 
 ## Quick Start

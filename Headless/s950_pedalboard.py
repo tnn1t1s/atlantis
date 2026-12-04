@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Reusable Spotify Pedalboard helper for external agents (e.g., the JD-990 agent)
-driving Mz950 Headless.vst3 via plain UTF-8 JSON raw_state.
+driving Atlantis.vst3 / Atlantis.component via plain UTF-8 JSON raw_state.
 """
 
 import json
@@ -11,17 +11,17 @@ from pathlib import Path
 
 from pedalboard import load_plugin
 
-DEFAULT_VST3 = Path.home() / "Library/Audio/Plug-Ins/VST3/Mz950 Headless.vst3"
-DEFAULT_AU = Path.home() / "Library/Audio/Plug-Ins/Components/Mz950 Headless.component"
+DEFAULT_VST3 = Path.home() / "Library/Audio/Plug-Ins/VST3/Atlantis.vst3"
+DEFAULT_AU = Path.home() / "Library/Audio/Plug-Ins/Components/Atlantis.component"
 
 
 def load_s950_vst3(plugin_path=None):
-    """Load Mz950 Headless VST3 (or AU fallback) in Spotify Pedalboard."""
+    """Load Atlantis VST3 (or AU fallback) in Spotify Pedalboard."""
     path = Path(plugin_path) if plugin_path else DEFAULT_VST3
     if not path.exists() and plugin_path is None and DEFAULT_AU.exists():
         path = DEFAULT_AU
     if not path.exists():
-        raise FileNotFoundError(f"Mz950 Headless plugin not found at {path}")
+        raise FileNotFoundError(f"Atlantis plugin not found at {path}")
     return load_plugin(str(path))
 
 
@@ -180,6 +180,6 @@ def make_sliced_break_program(
 
 
 def render_midi(s950_plugin, program_dict, midi_messages, duration, sample_rate=44100, num_channels=2):
-    """Push JSON program state into Mz950 Headless VST3/AU and render MIDI to numpy audio."""
+    """Push JSON program state into Atlantis VST3/AU and render MIDI to numpy audio."""
     s950_plugin.raw_state = json.dumps(program_dict).encode("utf-8")
     return s950_plugin(midi_messages, duration=duration, sample_rate=sample_rate, num_channels=num_channels)
