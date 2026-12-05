@@ -606,7 +606,7 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
     const int count = buffer.getNumSamples();
     buffer.clear();
 
-    if (engine == nullptr || count <= 0)
+    if (engine == nullptr || count <= 0 || ! poweredOn.load (std::memory_order_relaxed))
         return;
 
     // Demo mode only (see Demo.h): the script's notes, at their samples, among the host's.
@@ -1174,7 +1174,7 @@ void VirtualS950Processor::setActiveKeygroupValue (int keygroup, s950::KeygroupP
 
 void VirtualS950Processor::triggerPreviewNote (int note, int velocity)
 {
-    if (engine != nullptr)
+    if (engine != nullptr && poweredOn.load (std::memory_order_relaxed))
     {
         engine->noteOn (juce::jlimit (0, 127, note), juce::jlimit (1, 127, velocity), 0);
         holdNote (note, true);
@@ -1188,6 +1188,17 @@ void VirtualS950Processor::releasePreviewNote (int note)
     {
         engine->noteOff (juce::jlimit (0, 127, note), 0);
         holdNote (note, false);
+    }
+}
+
+void VirtualS950Processor::setPoweredOn (bool on)
+{
+    poweredOn.store (on, std::memory_order_relaxed);
+    if (! on && engine != nullptr)
+    {
+        engine->allNotesOff (0);
+        heldNotes[0].store (0, std::memory_order_relaxed);
+        heldNotes[1].store (0, std::memory_order_relaxed);
     }
 }
 

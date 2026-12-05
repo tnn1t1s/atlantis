@@ -12,6 +12,22 @@ namespace
         note = juce::jlimit (0, 127, note);
         return juce::String (names[note % 12]) + juce::String ((note / 12) - 2);
     }
+
+    // Fixed-width S950 LCD number formatters (prevents horizontal jitter when scrolling values)
+    juce::String fmtSigned2 (int v)
+    {
+        return (v >= 0 ? "+" : "-") + juce::String (std::abs (v)).paddedLeft ('0', 2);
+    }
+
+    juce::String fmtUnsigned2 (int v)
+    {
+        return juce::String (juce::jmax (0, v)).paddedLeft ('0', 2);
+    }
+
+    juce::String fmtUnsigned3 (int v)
+    {
+        return juce::String (juce::jmax (0, v)).paddedLeft ('0', 3);
+    }
 }
 
 VirtualS950Editor::Palette VirtualS950Editor::activePalette() const
@@ -419,7 +435,7 @@ void VirtualS950Editor::updateLcdText()
                                     : "PLACEHOLDER";
     const juce::String kgTag = editAllScope
                                  ? "ALL "
-                                 : ("KG" + juce::String (selectedKeygroup + 1) + " ");
+                                 : ("KG" + fmtUnsigned2 (selectedKeygroup + 1));
     const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
 
     switch (activeMode)
@@ -428,41 +444,48 @@ void VirtualS950Editor::updateLcdText()
             if (activePage == 9)
             {
                 lcdLine1 = ">09 VCF  Attack  Decay  Sust  Rel  Amt";
-                lcdLine2 = kgTag + "      " + juce::String (kg.vcfAttack).paddedLeft ('0', 2)
-                         + "      " + juce::String (kg.vcfDecay).paddedLeft ('0', 2)
-                         + "     " + juce::String (kg.vcfSustain).paddedLeft ('0', 2)
-                         + "   " + juce::String (kg.vcfRelease).paddedLeft ('0', 2)
-                         + "  " + (kg.vcfAmount >= 0 ? "+" : "") + juce::String (kg.vcfAmount);
+                lcdLine2 = kgTag + "      " + fmtUnsigned2 (kg.vcfAttack)
+                         + "      " + fmtUnsigned2 (kg.vcfDecay)
+                         + "     " + fmtUnsigned2 (kg.vcfSustain)
+                         + "   " + fmtUnsigned2 (kg.vcfRelease)
+                         + "  " + fmtSigned2 (kg.vcfAmount);
             }
             else if (activePage == 10)
             {
                 lcdLine1 = ">10 VCA  Attack  Decay  Sust  Release";
-                lcdLine2 = kgTag + "      " + juce::String (kg.vcaAttack).paddedLeft ('0', 2)
-                         + "      " + juce::String (kg.vcaDecay).paddedLeft ('0', 2)
-                         + "     " + juce::String (kg.vcaSustain).paddedLeft ('0', 2)
-                         + "     " + juce::String (kg.vcaRelease).paddedLeft ('0', 2);
+                lcdLine2 = kgTag + "      " + fmtUnsigned2 (kg.vcaAttack)
+                         + "      " + fmtUnsigned2 (kg.vcaDecay)
+                         + "     " + fmtUnsigned2 (kg.vcaSustain)
+                         + "     " + fmtUnsigned2 (kg.vcaRelease);
+            }
+            else if (activePage == 11)
+            {
+                lcdLine1 = ">11 VEL  VelLd   VelFlt  KeyFlt";
+                lcdLine2 = kgTag + "     " + fmtSigned2 (kg.velToLoudness)
+                         + "     " + fmtSigned2 (kg.velToFilter)
+                         + "     " + fmtSigned2 (kg.keyToFilter);
             }
             else if (activePage == 13)
             {
                 lcdLine1 = ">13 LFO  Rate   Depth  Delay  Desync";
-                lcdLine2 = kgTag + "     " + juce::String (kg.lfoRate).paddedLeft ('0', 2)
-                         + "     " + juce::String (kg.lfoDepth).paddedLeft ('0', 2)
-                         + "     " + juce::String (kg.lfoDelay).paddedLeft ('0', 2)
-                         + "     " + (kg.lfoDesync ? "ON" : "OFF");
+                lcdLine2 = kgTag + "     " + fmtUnsigned2 (kg.lfoRate)
+                         + "     " + fmtUnsigned2 (kg.lfoDepth)
+                         + "     " + fmtUnsigned2 (kg.lfoDelay)
+                         + "     " + (kg.lfoDesync ? "ON " : "OFF");
             }
             else if (activePage == 5)
             {
                 lcdLine1 = ">05 S Name:" + (kg.sound != nullptr ? juce::String (kg.sound->name).toUpperCase().substring (0, 12) : "EMPTY");
-                lcdLine2 = kgTag + " Key:" + midiNoteName (kg.lowKey) + "-" + midiNoteName (kg.highKey)
-                         + "  Vel:" + juce::String (kg.velocityFrom) + "-" + juce::String (kg.velocityTo);
+                lcdLine2 = kgTag + " Key:" + midiNoteName (kg.lowKey).paddedRight (' ', 3) + "-" + midiNoteName (kg.highKey).paddedRight (' ', 3)
+                         + " Vel:" + fmtUnsigned3 (kg.velocityFrom) + "-" + fmtUnsigned3 (kg.velocityTo);
             }
             else
             {
                 lcdLine1 = ">06 S Loudness  Filter  VcfAmt  KeyFlt";
-                lcdLine2 = kgTag + "   " + (kg.zoneLoudness >= 0 ? "+" : "") + juce::String (kg.zoneLoudness).paddedLeft ('0', 2)
-                         + "       " + juce::String (kg.zoneFilter).paddedLeft ('0', 2)
-                         + "      " + (kg.vcfAmount >= 0 ? "+" : "") + juce::String (kg.vcfAmount)
-                         + "     " + (kg.keyToFilter >= 0 ? "+" : "") + juce::String (kg.keyToFilter);
+                lcdLine2 = kgTag + "    " + fmtSigned2 (kg.zoneLoudness)
+                         + "       " + fmtUnsigned2 (kg.zoneFilter)
+                         + "      " + fmtSigned2 (kg.vcfAmount)
+                         + "     " + fmtSigned2 (kg.keyToFilter);
             }
             break;
 
@@ -708,9 +731,11 @@ void VirtualS950Editor::drawTopBar (juce::Graphics& g, const Palette& pal, juce:
                                   : (processor.getDacOversample() >= 4 ? "DAC: ZOH 4x" : "DAC: ZOH 2x");
     drawPill (dacPillRect, dacTxt.toRawUTF8(), false);
 
-    const juce::String rightInfo = (processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase() : "PLACEHOLDER")
-                                 + "   [IR v" + processor.getActiveSchemaVersion() + "]   VOICES "
-                                 + juce::String (processor.getActiveVoices()) + "/8";
+    const juce::String rightInfo = processor.isPoweredOn()
+                                 ? ((processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase() : "PLACEHOLDER")
+                                    + "   [IR v" + processor.getActiveSchemaVersion() + "]   VOICES "
+                                    + juce::String (processor.getActiveVoices()) + "/8")
+                                 : "POWER: OFF (BYPASSED)";
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
     g.drawText (rightInfo, area.getWidth() - 420, 0, 400, area.getHeight(), juce::Justification::centredRight);
@@ -852,18 +877,27 @@ void VirtualS950Editor::drawFaceplate (juce::Graphics& g, const Palette& pal, ju
     // Squared S950 geometric logo
     drawS950Logo (g, pal, 342.0f, static_cast<float> (oy + 24));
 
-    // POWER rocker switch (flat)
+    const bool isOn = processor.isPoweredOn();
+
+    // POWER rocker switch (flat — visibly flips ON/OFF and bypasses the unit!)
     g.setColour (pal.isManualPrint ? pal.plate : juce::Colour (0xff191c1f));
     g.fillRect (powerRect);
     g.setColour (pal.ink);
     g.drawRect (powerRect, 1.5f);
-    g.setColour (pal.isManualPrint ? pal.plate : juce::Colour (0xff2e3237));
-    g.fillRect (powerRect.reduced (6, 6));
+    auto rocker = powerRect.reduced (6, 6);
+    g.setColour (pal.isManualPrint
+                     ? (isOn ? pal.plate : juce::Colour (0xffe5e4de))
+                     : (isOn ? juce::Colour (0xff2e3237) : juce::Colour (0xff1a1d20)));
+    g.fillRect (rocker);
     g.setColour (pal.ink);
-    g.drawRect (powerRect.reduced (6, 6), 1.0f);
-    g.setColour (pal.isManualPrint ? pal.inkMuted : pal.brandRed);
+    g.drawRect (rocker, 1.0f);
+    // Flat horizontal crease showing top/bottom rocker tilt
+    g.drawHorizontalLine (isOn ? rocker.getY() + 14 : rocker.getBottom() - 14,
+                          static_cast<float> (rocker.getX() + 4),
+                          static_cast<float> (rocker.getRight() - 4));
+    g.setColour (isOn ? (pal.isManualPrint ? pal.ink : pal.brandRed) : pal.inkMuted);
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-    g.drawText ("POWER", powerRect, juce::Justification::centred);
+    g.drawText (isOn ? "POWER" : "OFF", powerRect, juce::Justification::centred);
 
     // DISPLAY CONTRAST flat knob
     drawFlatKnob (g, pal, contrastRect.getCentre().toFloat(), 19.0f, lcdContrast,
@@ -899,16 +933,19 @@ void VirtualS950Editor::drawFaceplate (juce::Graphics& g, const Palette& pal, ju
     g.drawRect (lcdRect, 1.5f);
 
     juce::Rectangle<int> screen (lcdRect.getX() + 26, lcdRect.getY() + 18, 412, 46);
-    g.setColour (pal.lcdScreen);
+    g.setColour (isOn ? pal.lcdScreen : (pal.isManualPrint ? juce::Colour (0xffe8e7e1) : juce::Colour (0xff0c1412)));
     g.fillRect (screen);
     g.setColour (pal.isManualPrint ? pal.ink : juce::Colour (0xff234c40));
     g.drawRect (screen, 1.2f);
 
-    const float alpha = pal.isManualPrint ? 1.0f : juce::jlimit (0.45f, 1.0f, 0.45f + 0.55f * lcdContrast);
-    g.setColour (pal.lcdText.withAlpha (alpha));
-    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 15.0f, juce::Font::bold));
-    g.drawText (lcdLine1, screen.reduced (10, 4).removeFromTop (19), juce::Justification::centredLeft, false);
-    g.drawText (lcdLine2, screen.reduced (10, 4).removeFromBottom (19), juce::Justification::centredLeft, false);
+    if (isOn)
+    {
+        const float alpha = pal.isManualPrint ? 1.0f : juce::jlimit (0.45f, 1.0f, 0.45f + 0.55f * lcdContrast);
+        g.setColour (pal.lcdText.withAlpha (alpha));
+        g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 15.0f, juce::Font::bold));
+        g.drawText (lcdLine1, screen.reduced (10, 4).removeFromTop (19), juce::Justification::centredLeft, false);
+        g.drawText (lcdLine2, screen.reduced (10, 4).removeFromBottom (19), juce::Justification::centredLeft, false);
+    }
 
     // MIDI RECEIVE indicator
     const int midiX = lcdRect.getRight() - 60;
@@ -917,7 +954,7 @@ void VirtualS950Editor::drawFaceplate (juce::Graphics& g, const Palette& pal, ju
     g.drawText ("MIDI RECEIVE", midiX - 36, lcdRect.getY() + 18, 72, 11, juce::Justification::centred);
     g.drawVerticalLine (midiX, static_cast<float> (lcdRect.getY() + 31), static_cast<float> (lcdRect.getY() + 40));
     juce::Rectangle<int> ledBox (midiX - 5, lcdRect.getY() + 43, 10, 10);
-    g.setColour (midiLedTicks > 0 ? pal.ledOn : (pal.isManualPrint ? pal.plate : juce::Colour (0xff3c1e1e)));
+    g.setColour ((isOn && midiLedTicks > 0) ? pal.ledOn : (pal.isManualPrint ? pal.plate : juce::Colour (0xff3c1e1e)));
     g.fillRect (ledBox);
     g.setColour (pal.isManualPrint ? pal.ink : juce::Colour (0xff5c5f64));
     g.drawRect (ledBox, 1.0f);
@@ -925,7 +962,7 @@ void VirtualS950Editor::drawFaceplate (juce::Graphics& g, const Palette& pal, ju
     // 8 Hardware Mode Buttons + 7 LED bars
     for (const auto& mk : modeKeys)
     {
-        const bool isAct = (mk.mode == activeMode);
+        const bool isAct = isOn && (mk.mode == activeMode);
         g.setColour (mk.omitted ? pal.inkMuted : pal.ink);
         g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
         if (mk.line2[0] != '\0')
@@ -1151,6 +1188,18 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
     if (themeV1Rect.contains (pt)) { theme = Theme::V1FlatHardware; repaint(); return; }
     if (themeV2Rect.contains (pt)) { theme = Theme::V2ManualPrint;  repaint(); return; }
     if (dacPillRect.contains (pt) || lineJackRect.contains (pt)) { cycleDacMode(); return; }
+
+    // Hardware POWER switch -> bypasses/silences unit and shuts off LCD & LEDs
+    if (powerRect.contains (pt))
+    {
+        processor.setPoweredOn (! processor.isPoweredOn());
+        repaint();
+        return;
+    }
+
+    // Ignore front-panel interactions while powered OFF
+    if (! processor.isPoweredOn())
+        return;
 
     // Floppy Drive -> DISK 02 Load!
     if (floppyRect.contains (pt)) { triggerDiskLoad(); return; }

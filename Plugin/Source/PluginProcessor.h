@@ -267,6 +267,9 @@ public:
     void releasePreviewNote (int note);
     unsigned getMidiActivityCount() const { return midiActivityCounter.load (std::memory_order_relaxed); }
 
+    bool isPoweredOn() const { return poweredOn.load (std::memory_order_relaxed); }
+    void setPoweredOn (bool on);
+
 private:
     /// The directory entry of the programme that is playing, or nullptr.
     const s950::Disk::Entry* selectedEntry() const;
@@ -453,6 +456,7 @@ private:
     std::atomic<float>   jsonFilterSaturation { 0.0f };
     std::atomic<float>   jsonOutputDrive      { 0.0f };
     std::atomic<unsigned> midiActivityCounter { 0 };
+    std::atomic<bool>    poweredOn            { true };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VirtualS950Processor)
 };
