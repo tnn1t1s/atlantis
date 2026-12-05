@@ -540,7 +540,7 @@ void VirtualS950Editor::triggerDiskLoad()
         *this,
         "DISK 02: Load Atlantis IR JSON, WAV Sample, or S950 Disk",
         startDir,
-        { "S950 / Atlantis Files", "*.json;*.wav;*.img;*.hfe" },
+        { "S950 / Atlantis Files", "*.json;*.wav;*.img;*.hfe;*.akai" },
         [this] (const juce::File& chosen)
         {
             if (! chosen.existsAsFile()) return;

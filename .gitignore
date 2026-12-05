@@ -2,8 +2,18 @@
 Headless/libs950_headless.dylib
 Headless/libs950_headless.so
 Headless/s950_render
+Headless/s950_disk_inspect
 Headless/s950_test
 Plugin/build/
+
+# Non-git-managed legacy Akai disk validation corpus (README.md & inventory.json remain tracked)
+test_disks/images/
+test_disks/*.wav
+test_disks/*.json
+!test_disks/inventory.json
+
+# Manual raw OCR dump
+docs/manual/*_djvu.txt
 
 # Electron dependencies & generated audio/traces
 Visualizer/node_modules/

@@ -1,0 +1,3735 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Pinned non-git-managed legacy Akai S900/S950 floppy disk validation corpus for Atlantis",
+  "storage_directory": "test_disks/images/ (gitignored)",
+  "summary": {
+    "total_disks": 86,
+    "passed": 86,
+    "failed": 0,
+    "total_programs": 362,
+    "total_keygroups": 1902,
+    "total_samples": 1243,
+    "compressed_samples": 0,
+    "audible_program_renders": 84
+  },
+  "disks": [
+    {
+      "filename": "DSKA0000.HFE",
+      "relative_path": "images/DSKA0000.HFE",
+      "source_collection": "Internet Archive: GOTEK HxC - AKAI S900 OS v4.0 USB Dump",
+      "source_url": "https://archive.org/download/GOTEK_HxC_AKAI_S900_USB_Dump/DSKA0000.HFE",
+      "format": "HFE",
+      "size_bytes": 2008064,
+      "sha256": "5b004a462518b61f197427346d900144bf364145443b0ce177a894d25357d23e",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 0,
+      "sample_count": 0,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.0,
+      "validation_status": "PASS",
+      "programs": []
+    },
+    {
+      "filename": "808.img",
+      "relative_path": "images/polynominal/808.img",
+      "source_collection": "Polynominal Sound Club (Wayback Archive): Akai S900 Community Disks",
+      "source_url": "https://web.archive.org/web/20180310074024id_/http://www.polynominal.com/site/studio/gear/sampler/akai_s900/808.zip",
+      "format": "IMG",
+      "size_bytes": 819200,
+      "sha256": "c006ba08aa3fac7d583c6b98c1776c9f25ed477fd1bcdd6519c26a74ac6c2fe5",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 9,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.06985,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 9,
+          "name": "POLYNOMINA",
+          "chain_ok": true,
+          "keygroups": 10
+        }
+      ]
+    },
+    {
+      "filename": "sk1.img",
+      "relative_path": "images/polynominal/sk1.img",
+      "source_collection": "Polynominal Sound Club (Wayback Archive): Akai S900 Community Disks",
+      "source_url": "https://web.archive.org/web/20180310074024id_/http://www.polynominal.com/site/studio/gear/sampler/akai_s900/sk1.zip",
+      "format": "IMG",
+      "size_bytes": 819200,
+      "sha256": "0499486c7f7f1498c340c4ac9c687f5173891a6ace05a48ef1169835989f7ef0",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 7,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.05149,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 9,
+          "name": "POLYNOMINA",
+          "chain_ok": true,
+          "keygroups": 8
+        }
+      ]
+    },
+    {
+      "filename": "PSL9001_1.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9001_1.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "91aa515e21127c9ce22b75e30676906b3842367d24c4f1056b7762736c6e42a9",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 8,
+      "sample_count": 10,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.10201,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HI-STR ENS",
+          "chain_ok": true,
+          "keygroups": 14
+        },
+        {
+          "slot": 1,
+          "name": "HI-SLO ENS",
+          "chain_ok": true,
+          "keygroups": 14
+        },
+        {
+          "slot": 2,
+          "name": "HI RICH ST",
+          "chain_ok": true,
+          "keygroups": 15
+        },
+        {
+          "slot": 3,
+          "name": "SLORICH ST",
+          "chain_ok": true,
+          "keygroups": 15
+        },
+        {
+          "slot": 4,
+          "name": "ORCH BRASS",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 5,
+          "name": "OBOE",
+          "chain_ok": true,
+          "keygroups": 7
+        },
+        {
+          "slot": 6,
+          "name": "FLUTE",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 7,
+          "name": "STRING+BRA",
+          "chain_ok": true,
+          "keygroups": 16
+        }
+      ]
+    },
+    {
+      "filename": "PSL9001_2.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9001_2.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "eee94ee53b01334e39d5fd3b0e7a5b89cd166e75555aad81af2e939ee482d5d2",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 0,
+      "sample_count": 8,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.0,
+      "validation_status": "PASS",
+      "programs": []
+    },
+    {
+      "filename": "PSL9002.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9002.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "0882b146a9f843695790b4323cbb563a6f31b299d8de641b45b397efc9cbc513",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 6,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.24115,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "TONE PRGRM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 1,
+          "name": "HARPSICHOR",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 2,
+          "name": "HARPS VEL",
+          "chain_ok": true,
+          "keygroups": 5
+        }
+      ]
+    },
+    {
+      "filename": "PSL9003.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9003.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "5d468f41f9b2b2c879732c504e3abb0b9e7f051c602da7724d54b2dd839ab6a5",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 10,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.24115,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "TONE PRGRM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 1,
+          "name": "GRAND-PNO1",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9004_1.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9004_1.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "7c7ed0f7a59925d6b44334f362a729fbdab77289befc58bbf6a7d0f83b2c2f14",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 5,
+      "sample_count": 8,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.10047,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "GRAND1",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 1,
+          "name": "GRANDX",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 2,
+          "name": "STR GRAND1",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 3,
+          "name": "GRANDO",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 4,
+          "name": "DRIP GRAND",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9004_2.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9004_2.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "42e06f9106ed42ead54dedcbb05e13ba97ff2b54a1fd40cc66ded10800bd78a9",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 1,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.06278,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "PIANO-PLEX",
+          "chain_ok": true,
+          "keygroups": 3
+        }
+      ]
+    },
+    {
+      "filename": "PSL9006.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9006.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "d6477c725a31f90ad672665201f59b323038632bba187fb7b448afbefbfb0669",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 13,
+      "sample_count": 7,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.03327,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "GUITAR 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 2,
+          "name": "GUIT HARM1",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 3,
+          "name": "GUITAR 2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 4,
+          "name": "HARMONIC 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 5,
+          "name": "STACCATO 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 6,
+          "name": "STACC 5 TH",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 7,
+          "name": "GUIT PHA 1",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 8,
+          "name": "GUIT PHA 2",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 9,
+          "name": "HARMOPHASE",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 10,
+          "name": "STACCPHA 1",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 11,
+          "name": "STACCPHA 2",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 12,
+          "name": "GUIT HARM2",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 13,
+          "name": "GUITAR 3",
+          "chain_ok": true,
+          "keygroups": 1
+        }
+      ]
+    },
+    {
+      "filename": "PSL9007.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9007.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "5b3cc93adfa83cf9ca31eaaf44a222ac064760f4e7834b5e77a22ebecf0f50b0",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 9,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.03013,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "HORN SOLO",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 2,
+          "name": "HORN ENSBL",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 3,
+          "name": "HORN-TRMPT",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9008.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9008.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "e83711e2b1bff38f9746a2727203b277cc02f758e4c96a4af6c211962d054bd1",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 3,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.21394,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "FRETLESS",
+          "chain_ok": true,
+          "keygroups": 5
+        }
+      ]
+    },
+    {
+      "filename": "PSL9009.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9009.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "375effffe434df638dabb30991e1f0a307e25c44047f704ed8ddbdac0969be7a",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 4,
+      "sample_count": 4,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.0759,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "MIXED CHOR",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 9,
+          "name": "LONG",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 10,
+          "name": "SHORT",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 11,
+          "name": "FILTERLONG",
+          "chain_ok": true,
+          "keygroups": 4
+        }
+      ]
+    },
+    {
+      "filename": "PSL9010.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9010.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "498ec431255dd2892b02710d8c52ba13e3d3eedf242e51fbf19810d11c1f323d",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 7,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.05062,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "ACOUSTIC G",
+          "chain_ok": true,
+          "keygroups": 7
+        }
+      ]
+    },
+    {
+      "filename": "PSL9011.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9011.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "0a08b81f84c60bdcb35032e95e6b5925def135cf20f48343ea8aee5540bfd074",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 18,
+      "sample_count": 18,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.02087,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "BASS DRUM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 2,
+          "name": "SNARE 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 3,
+          "name": "TOM 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 4,
+          "name": "TOM 2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 5,
+          "name": "TOM 3",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 6,
+          "name": "TOM 4",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 7,
+          "name": "TOM 5",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 8,
+          "name": "TOM 6",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 9,
+          "name": "TOM 7",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 10,
+          "name": "TOM 8",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 11,
+          "name": "HI-HAT 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 12,
+          "name": "HI-HAT 2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 13,
+          "name": "CYMBAL 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 14,
+          "name": "CYMBAL 2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 15,
+          "name": "CYMBAL 3",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 16,
+          "name": "CYMBAL 4",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 17,
+          "name": "CYMBAL 5",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 18,
+          "name": "CYMBAL 6",
+          "chain_ok": true,
+          "keygroups": 1
+        }
+      ]
+    },
+    {
+      "filename": "PSL9012.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9012.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "49a9503231e29f2ba5e37c8f04a816dcc88d4f19f7333213ecb96e302a0289c8",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 21,
+      "sample_count": 21,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.01603,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "CRASHCYMBA",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 2,
+          "name": "RIDECYMBAL",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 3,
+          "name": "TOM NORMAL",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 4,
+          "name": "TOM  EMT",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 5,
+          "name": "TOM PLATE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 6,
+          "name": "TOM  FAT",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 7,
+          "name": "TOM DELAY",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 8,
+          "name": "TOM CONGA",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 9,
+          "name": "TOM SUPER",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 10,
+          "name": "TOM CONGO2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 11,
+          "name": "TOM NATURE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 12,
+          "name": "BASS DRUM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 13,
+          "name": "EMT SNARE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 14,
+          "name": "NOR SNARE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 15,
+          "name": "RIM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 16,
+          "name": "COWBELL",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 17,
+          "name": "KETTLEDRUM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 18,
+          "name": "SHAKER",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 19,
+          "name": "TAMBOURINE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 20,
+          "name": "MET DRUM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 21,
+          "name": "ORCHESTRA",
+          "chain_ok": true,
+          "keygroups": 1
+        }
+      ]
+    },
+    {
+      "filename": "PSL9013.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9013.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "51131df826af778c7ae1d232eed658398514db61bc9f541418aac60e4d44d6a7",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 10,
+      "sample_count": 13,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.24115,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "TONE PRGRM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 1,
+          "name": "DRUM-1",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 2,
+          "name": "DRUM-2",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 3,
+          "name": "DRUM-3",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 4,
+          "name": "DRUM-4",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 5,
+          "name": "DRUM-5",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 6,
+          "name": "DRUM-6",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 7,
+          "name": "DRUM-7",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 8,
+          "name": "DRUM-8",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 9,
+          "name": "DRUM-9",
+          "chain_ok": true,
+          "keygroups": 5
+        }
+      ]
+    },
+    {
+      "filename": "PSL9014.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9014.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "ca6dec7877a923474137e84fd9e8b9bc002de92efc26f1a1778665cedd91b53e",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 9,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.07679,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "CLARINET-1",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9015.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9015.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "cc50ed9c643a1350ec6442b080819bfd7ff0b1d70a63678b40d3a76633801a93",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 13,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.01939,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "LIVEDRUMS2",
+          "chain_ok": true,
+          "keygroups": 13
+        }
+      ]
+    },
+    {
+      "filename": "PSL9016.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9016.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "fd72a2047ccedd245d9f8eca221c07ef2464c397c9b3a4bf35840d5efc9a995a",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 5,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.06808,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "SP-STRING1",
+          "chain_ok": true,
+          "keygroups": 5
+        }
+      ]
+    },
+    {
+      "filename": "PSL9017.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9017.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "7fb4c52736737960bbc975fe115cce443be901413fa8dbe4fffcd4dfadd9403f",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 5,
+      "sample_count": 5,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.02308,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HIGH STR 1",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 1,
+          "name": "HIGH STR 2",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 2,
+          "name": "HIGH STR 3",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 3,
+          "name": "HIGH STR 4",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 4,
+          "name": "HIGH STR 5",
+          "chain_ok": true,
+          "keygroups": 5
+        }
+      ]
+    },
+    {
+      "filename": "PSL9018.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9018.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "3f6b7fe947b1a8fa4e0d9d30c596f36b4f953cf308c5c0ab0577824dcd80fe51",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 6,
+      "sample_count": 13,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.05886,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "WAL BASS",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 1,
+          "name": "ACC GUITAR",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 2,
+          "name": "STRINGS",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 3,
+          "name": "ACC BASS",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 4,
+          "name": "DRUM-1",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 5,
+          "name": "MOOG BASS",
+          "chain_ok": true,
+          "keygroups": 1
+        }
+      ]
+    },
+    {
+      "filename": "PSL9019.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9019.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "ef1c7acc3367c195399d6ae04d1c35d3875d06eff773dc6b564ebc5b2e32d098",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 13,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.01529,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "DRUMS PERC",
+          "chain_ok": true,
+          "keygroups": 14
+        }
+      ]
+    },
+    {
+      "filename": "PSL9020.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9020.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "1ec27c74298fa1d5abaabccea8080ac456c8217ab779253fcdbf69cfd491e394",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 10,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.05195,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "BASS+VIOLN",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 1,
+          "name": "STRINGS",
+          "chain_ok": true,
+          "keygroups": 1
+        }
+      ]
+    },
+    {
+      "filename": "PSL9021.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9021.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "e1825fb7e22dcf3c52ecf33666dfe925bda42ec4193e8d026f029a2df817e6a4",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 13,
+      "sample_count": 12,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.08197,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "PANFLUTE",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 1,
+          "name": "HOHNER 1",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 2,
+          "name": "MOUTHORG",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 3,
+          "name": "RECORDER",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 4,
+          "name": "STEEL GIT",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 5,
+          "name": "HOHNER 2",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 6,
+          "name": "BOTTLE FLU",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 7,
+          "name": "HOHNER 3",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 8,
+          "name": "STRAT 1",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 9,
+          "name": "STRAT 2",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 10,
+          "name": "STRAT 3",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 11,
+          "name": "STRAT 4",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 12,
+          "name": "STRAT 5",
+          "chain_ok": true,
+          "keygroups": 2
+        }
+      ]
+    },
+    {
+      "filename": "PSL9022.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9022.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "f2f160ed679ed5f9ea7b08fc9aa3ce335e10e6e178c14928df7eae5a91d2fa28",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 6,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.07905,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "VIBRAPHONE",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 2,
+          "name": "VABRAPHONE",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 3,
+          "name": "VEBRAPHONE",
+          "chain_ok": true,
+          "keygroups": 6
+        }
+      ]
+    },
+    {
+      "filename": "PSL9023.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9023.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "8d08a5bb3ef3e5ce005fa5b4d2dd6a5a478e3ee5c65d261a4fad7c40d3b3843f",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 15,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.01229,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "LATIN PERC",
+          "chain_ok": true,
+          "keygroups": 15
+        }
+      ]
+    },
+    {
+      "filename": "PSL9024.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9024.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "2c3a33ea0e83f0244087dd08d37f6ee36c7eb78e5438667e20154a36679af4c3",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 5,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.09952,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "CLAVINET",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 2,
+          "name": "CLAVINET 2",
+          "chain_ok": true,
+          "keygroups": 5
+        }
+      ]
+    },
+    {
+      "filename": "PSL9025.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9025.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "60ab43d7a6dfb1598070b620d299dba2582e8d2365ac6f87fca5376b9e4aa2ab",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 19,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.10868,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "LINN 9000",
+          "chain_ok": true,
+          "keygroups": 28
+        }
+      ]
+    },
+    {
+      "filename": "PSL9026.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9026.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "9ab061d5eeedc951fb432d96317373a96fdd1a9a4f4d2c997f3470d83b321b5e",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 3,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.05797,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "PIANO-PLEX",
+          "chain_ok": true,
+          "keygroups": 3
+        }
+      ]
+    },
+    {
+      "filename": "PSL9027.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9027.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "652954d1efd98257b2dd23a781d2bed9643691ec4117a5299c505f67f924f82f",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 20,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.03116,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "TROMBONE",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 1,
+          "name": "ALTO-SAX",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 2,
+          "name": "GRR-SAX",
+          "chain_ok": true,
+          "keygroups": 6
+        }
+      ]
+    },
+    {
+      "filename": "PSL9028.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9028.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "dd8b1c15cbea8b0f2d5d66927181dbc9d430aa8da0ef12778e3f0d5866a1fa7d",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 4,
+      "sample_count": 22,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.13057,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "STRAIGHT",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 1,
+          "name": "TRPT-HARM",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 2,
+          "name": "TRPT-FALLS",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 3,
+          "name": "TENOR-SAX",
+          "chain_ok": true,
+          "keygroups": 7
+        }
+      ]
+    },
+    {
+      "filename": "PSL9029.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9029.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "4051525532dc2daa6fcfc62ba35a844def70bc4c46c5af9cbc2125df1f319c55",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 13,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.03179,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "BASSOON 1",
+          "chain_ok": true,
+          "keygroups": 13
+        }
+      ]
+    },
+    {
+      "filename": "PSL9030.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9030.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "3a64b32e969b0c2f88a99281bc25f76aff7dbecdf3ea46c2a8fc85a67531abcd",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 7,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.07293,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "CLARINET ~",
+          "chain_ok": true,
+          "keygroups": 7
+        }
+      ]
+    },
+    {
+      "filename": "PSL9031.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9031.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "a3e270a3e13329f9fe6689f5d1adc21259c19bd188154e99350070ce20d61781",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 20,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.0691,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "TRUMPET",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 1,
+          "name": "TRUMPET  ~",
+          "chain_ok": true,
+          "keygroups": 14
+        }
+      ]
+    },
+    {
+      "filename": "PSL9032.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9032.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "fdc1ac968f42417e7427e0085bf034d1e7249e26015546297f65660831eeb8bb",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 8,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.06683,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "FLUTE    ~",
+          "chain_ok": true,
+          "keygroups": 10
+        },
+        {
+          "slot": 1,
+          "name": "PICCOLO  ~",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 2,
+          "name": "PICCOLO+ ~",
+          "chain_ok": true,
+          "keygroups": 2
+        }
+      ]
+    },
+    {
+      "filename": "PSL9033.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9033.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "8d92d1f1db97dc584b3bf0842ec1fa4ed06d28df22cbfb7663409e2007588748",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 9,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.43791,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "STR-ORCH.~",
+          "chain_ok": true,
+          "keygroups": 10
+        }
+      ]
+    },
+    {
+      "filename": "PSL9034.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9034.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "9bb79987255e2627cc7fcceac7c47f122a20a3ae13ef4d0057b2e0e5bb2585ac",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 11,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.06047,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "CELLO    ~",
+          "chain_ok": true,
+          "keygroups": 14
+        }
+      ]
+    },
+    {
+      "filename": "PSL9035.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9035.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "3bf817c73db127bcde816facb915738a7436c18d81e0cbe1be3f6eb882438713",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 8,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.06464,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "BOWEDBASS~",
+          "chain_ok": true,
+          "keygroups": 8
+        }
+      ]
+    },
+    {
+      "filename": "PSL9036.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9036.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "81b024c03e0d8eb61af81b784f36f11323f2fc0bc7065a2a02f9eafb13eddb01",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 8,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.04464,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "AC.GTR-12~",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9037.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9037.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "5e69fb8a2169883b53e39c93712222d6a757e13121d684b2b498e8f5ba49ae0c",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 17,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.04469,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "AC.GTR-6 ~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 1,
+          "name": "&MUTE-VS ~",
+          "chain_ok": true,
+          "keygroups": 10
+        },
+        {
+          "slot": 2,
+          "name": "SLIDEGTR ~",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9039.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9039.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "e1138d75c4d7edec5c371b7e872f3247a9d3c926f1508c5f1733f97db63c4701",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 4,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.03985,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HACKBRETT~",
+          "chain_ok": true,
+          "keygroups": 4
+        }
+      ]
+    },
+    {
+      "filename": "PSL9040.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9040.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "fa11f0a61fcc00756682f8799908334330fdc536d0aef2a20c3eb9a1ffe2cb63",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 8,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.08072,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "ZITHER   ~",
+          "chain_ok": true,
+          "keygroups": 8
+        }
+      ]
+    },
+    {
+      "filename": "PSL9041.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9041.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "1c8f126213ca0e455e9aa5589ef02ab84d21f47c947eafd8971e4adaaad2597e",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 5,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.12423,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HARP     ~",
+          "chain_ok": true,
+          "keygroups": 4
+        }
+      ]
+    },
+    {
+      "filename": "PSL9042.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9042.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "8f8975737135e104fe06d7f08e4f256c3ef843e880612e7864fc8b4548323889",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 5,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.04166,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "GLASSHARP~",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 1,
+          "name": "GLASSPERC~",
+          "chain_ok": true,
+          "keygroups": 3
+        }
+      ]
+    },
+    {
+      "filename": "PSL9043.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9043.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "65db6e5763a2f612dca747c9f59f3c3e67043fe40b4e6c0aa141b08583dc2699",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 11,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.35155,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "CH-ORGAN1~",
+          "chain_ok": true,
+          "keygroups": 11
+        }
+      ]
+    },
+    {
+      "filename": "PSL9044.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9044.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "abf0bb23b28eb568e5b334dcda310a50c269a8b2f8124ffe4c76a44a88a974d9",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 7,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.06486,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "GR.CHOIR ~",
+          "chain_ok": true,
+          "keygroups": 7
+        }
+      ]
+    },
+    {
+      "filename": "PSL9045.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9045.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "5ed57544bc98abbda49bdaf32d0ba7471f9d03e44a556073dfda223c23c55414",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 22,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.06352,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 1,
+          "name": "BAHH     ~",
+          "chain_ok": true,
+          "keygroups": 11
+        },
+        {
+          "slot": 2,
+          "name": "DUHBAH-VS~",
+          "chain_ok": true,
+          "keygroups": 11
+        },
+        {
+          "slot": 3,
+          "name": "AHH      ~",
+          "chain_ok": true,
+          "keygroups": 11
+        }
+      ]
+    },
+    {
+      "filename": "PSL9046.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9046.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "f5f747d4039c1f358c661a85d6224d336466a0852b0d2bc45981fc95db0cd29d",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 9,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.48498,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HAMMOND 1~",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9047.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9047.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "50ab5cd98ec449762bb1e558165acf56beefb5cc11143c0f39d72d15313776eb",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 9,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.45118,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HAMMOND 2~",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9048.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9048.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "c19b4e029acf7d89a337285c303c755b9657330b4d60cf8471d35376cf5c1888",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 14,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.23453,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "E-GTR1-VS~",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9050.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9050.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "e8679e9bcac4e8de6043c6a5dfdb962c3e81bc173ceeb049eceadd666de74864",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 17,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.09758,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "AC-G-PICK~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 1,
+          "name": "PICK+MUTE~",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9051.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9051.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "29b48a87e6c5904513607190a68d8a625a392ca6501496dbda39bb8e414428b6",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 8,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.04314,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "SITAR1~",
+          "chain_ok": true,
+          "keygroups": 7
+        },
+        {
+          "slot": 1,
+          "name": "SITAR2~",
+          "chain_ok": true,
+          "keygroups": 7
+        }
+      ]
+    },
+    {
+      "filename": "PSL9052.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9052.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "775a53cb4154cb15230ae8c57a97ee5c0c2a2ce7af41693b33e382c66067c089",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 6,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.02943,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "BANJO~",
+          "chain_ok": true,
+          "keygroups": 6
+        }
+      ]
+    },
+    {
+      "filename": "PSL9053.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9053.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "948c958ffd67dff28fa152b6cfe1079f1f1ec521ef9cefcf773735e5d9a3b908",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 12,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.05407,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "CHOIR-MEN~",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 1,
+          "name": "MXD-CHOIR~",
+          "chain_ok": true,
+          "keygroups": 7
+        }
+      ]
+    },
+    {
+      "filename": "PSL9055.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9055.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "1fda80c2a49c77d6d51dd484cb9bad8a5a05bff5a8abd420327382e7646669c5",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 18,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.03949,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "TRUMPET2~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 1,
+          "name": "PLUNGE~",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9057.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9057.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "32f417a2510fa1476fb210d29a4065a64a89f988be1e1a8357e3fed20fb021b0",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 14,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.02892,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "MARIMBA~",
+          "chain_ok": true,
+          "keygroups": 13
+        },
+        {
+          "slot": 1,
+          "name": "GONG~",
+          "chain_ok": true,
+          "keygroups": 1
+        }
+      ]
+    },
+    {
+      "filename": "PSL9058.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9058.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "ef59b092a0f0a07e1e5fafae5e91421abae618d60eaf345eaeca18810431b59c",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 12,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.04992,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "UK HUMOUR",
+          "chain_ok": true,
+          "keygroups": 12
+        }
+      ]
+    },
+    {
+      "filename": "PSL9059.AKAI",
+      "relative_path": "images/psl9000_dd/Akai PSL9000 Factory Library DD/PSL9059.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (DD 800K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-DD.zip",
+      "format": "AKAI",
+      "size_bytes": 819200,
+      "sha256": "79de1a817d551b89a64316f12500245d72377a291f9adbf80e0914e8a445ecf9",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 1,
+      "sample_count": 8,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.08012,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "CLAS FLUTE",
+          "chain_ok": true,
+          "keygroups": 8
+        }
+      ]
+    },
+    {
+      "filename": "PSL9001.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9001.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "4a64bd926365a3f39d1283518f2231cd0c42f1751daec97176cfc54941f34a64",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 8,
+      "sample_count": 18,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.10201,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HI-STR ENS",
+          "chain_ok": true,
+          "keygroups": 14
+        },
+        {
+          "slot": 12,
+          "name": "HI-SLO ENS",
+          "chain_ok": true,
+          "keygroups": 14
+        },
+        {
+          "slot": 13,
+          "name": "HI RICH ST",
+          "chain_ok": true,
+          "keygroups": 15
+        },
+        {
+          "slot": 15,
+          "name": "SLORICH ST",
+          "chain_ok": true,
+          "keygroups": 15
+        },
+        {
+          "slot": 16,
+          "name": "ORCH BRASS",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 18,
+          "name": "OBOE",
+          "chain_ok": true,
+          "keygroups": 7
+        },
+        {
+          "slot": 23,
+          "name": "FLUTE",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 25,
+          "name": "STRING+BRA",
+          "chain_ok": true,
+          "keygroups": 16
+        }
+      ]
+    },
+    {
+      "filename": "PSL9002_0024_0043.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9002_0024_0043.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "acd7c02ecab1aaf8b641b3338608c6129a05cdd5c443958cbff896b6771ca446",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 5,
+      "sample_count": 21,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.02684,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HARPSICHOR",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 6,
+          "name": "HARPS VEL",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 7,
+          "name": "CLAVINET 2",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 13,
+          "name": "CLAVINET",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 14,
+          "name": "CH-ORGAN1~",
+          "chain_ok": true,
+          "keygroups": 11
+        }
+      ]
+    },
+    {
+      "filename": "PSL9003_0004.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9003_0004.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "6c091c50558bc8b5eb651a6cdb3f87f61f818285eb1e555011e03e3f142b11c6",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 7,
+      "sample_count": 18,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.10175,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "GRAND-PNO1",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 10,
+          "name": "GRAND1",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 19,
+          "name": "GRANDX",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 20,
+          "name": "STR GRAND1",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 21,
+          "name": "GRANDO",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 22,
+          "name": "DRIP GRAND",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 23,
+          "name": "PIANO-PLEX",
+          "chain_ok": true,
+          "keygroups": 3
+        }
+      ]
+    },
+    {
+      "filename": "PSL9006_0037.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9006_0037.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "69dc582b33f55f9e7366304cfb8996479aa154dab06ef2174ff1ea2f4487d267",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 16,
+      "sample_count": 25,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.03327,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "GUITAR 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 1,
+          "name": "GUIT HARM1",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 2,
+          "name": "GUITAR 2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 3,
+          "name": "HARMONIC 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 4,
+          "name": "STACCATO 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 5,
+          "name": "STACC 5 TH",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 6,
+          "name": "GUIT PHA 1",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 7,
+          "name": "GUIT PHA 2",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 8,
+          "name": "HARMOPHASE",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 9,
+          "name": "STACCPHA 1",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 10,
+          "name": "STACCPHA 2",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 11,
+          "name": "GUIT HARM2",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 12,
+          "name": "GUITAR 3",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 22,
+          "name": "AC.GTR-6 ~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 32,
+          "name": "SLIDEGTR ~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 33,
+          "name": "&MUTE-VS ~",
+          "chain_ok": true,
+          "keygroups": 10
+        }
+      ]
+    },
+    {
+      "filename": "PSL9007_0027.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9007_0027.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "50e9018cc4725bc6d29812e7609359a50a052a6e7679ab4f27f051b05fb8ccbc",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 6,
+      "sample_count": 29,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.03116,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "TROMBONE",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 9,
+          "name": "GRR-SAX",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 16,
+          "name": "ALTO-SAX",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 23,
+          "name": "HORN SOLO",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 32,
+          "name": "HORN ENSBL",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 34,
+          "name": "HORN-TRMPT",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9008_0020_0035.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9008_0020_0035.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "c88916f13185483d06bd35c1044962eec1d7b524835f37a92271a882e276d49e",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 5,
+      "sample_count": 20,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.21394,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "FRETLESS",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 4,
+          "name": "FRETL+WARP",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 5,
+          "name": "BOWEDBASS~",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 13,
+          "name": "BASS+VIOLN",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 23,
+          "name": "STRINGS",
+          "chain_ok": true,
+          "keygroups": 1
+        }
+      ]
+    },
+    {
+      "filename": "PSL9009_0053.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9009_0053.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "445b502f8acaf9c69b7c6c43ed5286a40e0dafb3dcf58585449ba0f26945b264",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 6,
+      "sample_count": 16,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.07365,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "LONG",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 1,
+          "name": "MIXED CHOR",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 5,
+          "name": "SHORT",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 6,
+          "name": "FILTERLONG",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 8,
+          "name": "CHOIR-MEN~",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 14,
+          "name": "MXD-CHOIR~",
+          "chain_ok": true,
+          "keygroups": 7
+        }
+      ]
+    },
+    {
+      "filename": "PSL9010_0050.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9010_0050.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "2142abbdd05a803f09e37a25e88319a864f61c85fb17057c374065b67b4a36d4",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 24,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.09758,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "AC-G-PICK~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 1,
+          "name": "PICK+MUTE~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 2,
+          "name": "ACOUSTIC G",
+          "chain_ok": true,
+          "keygroups": 7
+        }
+      ]
+    },
+    {
+      "filename": "PSL9011_0015.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9011_0015.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "342e6de5346db8be76657743287eea21363828061ef485d68b2a7533aff69d00",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 20,
+      "sample_count": 35,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.02087,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "BASS DRUM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 2,
+          "name": "SNARE 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 4,
+          "name": "TOM 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 6,
+          "name": "TOM 2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 8,
+          "name": "TOM 3",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 10,
+          "name": "TOM 4",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 12,
+          "name": "TOM 5",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 14,
+          "name": "TOM 6",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 16,
+          "name": "TOM 7",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 18,
+          "name": "TOM 8",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 20,
+          "name": "HI-HAT 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 22,
+          "name": "HI-HAT 2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 24,
+          "name": "CYMBAL 1",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 26,
+          "name": "CYMBAL 2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 28,
+          "name": "CYMBAL 3",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 30,
+          "name": "CYMBAL 4",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 32,
+          "name": "CYMBAL 5",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 34,
+          "name": "CYMBAL 6",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 36,
+          "name": "LIVEDRUMS2",
+          "chain_ok": true,
+          "keygroups": 13
+        },
+        {
+          "slot": 50,
+          "name": "DR KIT 5",
+          "chain_ok": true,
+          "keygroups": 14
+        }
+      ]
+    },
+    {
+      "filename": "PSL9012_0019.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9012_0019.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "aaf856e74413be0d86b9b3e9af12d71d1f527e9bfa6275f134f80cc8c1b6f6ad",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 22,
+      "sample_count": 39,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.01603,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "CRASHCYMBA",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 2,
+          "name": "RIDECYMBAL",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 4,
+          "name": "TOM NORMAL",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 6,
+          "name": "TOM  EMT",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 8,
+          "name": "TOM PLATE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 10,
+          "name": "TOM  FAT",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 12,
+          "name": "TOM DELAY",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 14,
+          "name": "TOM CONGA",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 16,
+          "name": "TOM SUPER",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 18,
+          "name": "TOM CONGO2",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 20,
+          "name": "TOM NATURE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 22,
+          "name": "BASS DRUM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 24,
+          "name": "EMT SNARE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 26,
+          "name": "NOR SNARE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 28,
+          "name": "RIM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 30,
+          "name": "COWBELL",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 32,
+          "name": "KETTLEDRUM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 34,
+          "name": "SHAKER",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 36,
+          "name": "TAMBOURINE",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 38,
+          "name": "MET DRUM",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 40,
+          "name": "ORCHESTRA",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 42,
+          "name": "DRUMS PERC",
+          "chain_ok": true,
+          "keygroups": 14
+        }
+      ]
+    },
+    {
+      "filename": "PSL9013_0023.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9013_0023.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "90e68cb06a0e3346f5a0900e486f8489ee25ce879161493b52db06f3caf70dc2",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 10,
+      "sample_count": 27,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.09111,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "DRUM-1",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 5,
+          "name": "DRUM-2",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 7,
+          "name": "DRUM-3",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 9,
+          "name": "DRUM-4",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 11,
+          "name": "DRUM-5",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 12,
+          "name": "DRUM-6",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 14,
+          "name": "DRUM-7",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 16,
+          "name": "DRUM-8",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 19,
+          "name": "DRUM-9",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 21,
+          "name": "LATIN PERC",
+          "chain_ok": true,
+          "keygroups": 15
+        }
+      ]
+    },
+    {
+      "filename": "PSL9014_0029.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9014_0029.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "acc8b7267ef4d33746cd6fd6190a44dc92fe451bd6156ece37e200e5a85d92ba",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 21,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.07679,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "CLARINET-1",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 10,
+          "name": "BASSOON 1",
+          "chain_ok": true,
+          "keygroups": 13
+        }
+      ]
+    },
+    {
+      "filename": "PSL9016_0017.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9016_0017.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "5e0017886bb1a25a78e9a7ae7458628a980d10f4a6fbb1dec741a60ffb7aa158",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 6,
+      "sample_count": 10,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.02308,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HIGH STR 1",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 1,
+          "name": "HIGH STR 2",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 2,
+          "name": "HIGH STR 3",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 3,
+          "name": "HIGH STR 4",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 4,
+          "name": "HIGH STR 5",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 5,
+          "name": "SP-STRING1",
+          "chain_ok": true,
+          "keygroups": 5
+        }
+      ]
+    },
+    {
+      "filename": "PSL9018_0039.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9018_0039.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "eac3c5e892f699579ed0f8c526d2e946cf1de58b6664a8deb673e810b288655c",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 9,
+      "sample_count": 23,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.05886,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "WAL BASS",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 2,
+          "name": "ACC GUITAR",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 4,
+          "name": "STRINGS",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 6,
+          "name": "ACC BASS",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 11,
+          "name": "DRUM-1",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 17,
+          "name": "MOOG BASS",
+          "chain_ok": true,
+          "keygroups": 1
+        },
+        {
+          "slot": 19,
+          "name": "HACKBRETT~",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 24,
+          "name": "PIZZ     ~",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 27,
+          "name": "DRUM KIT 6",
+          "chain_ok": true,
+          "keygroups": 8
+        }
+      ]
+    },
+    {
+      "filename": "PSL9021_0052.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9021_0052.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "68f77e2506a325783840636a838849bc5b6cdf790210be134a0dff42c255c578",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 14,
+      "sample_count": 18,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.08197,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "PANFLUTE",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 1,
+          "name": "HOHNER 1",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 2,
+          "name": "MOUTHORG",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 3,
+          "name": "RECORDER",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 4,
+          "name": "STEEL GIT",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 5,
+          "name": "HOHNER 2",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 6,
+          "name": "BOTTLE FLU",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 7,
+          "name": "HOHNER 3",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 8,
+          "name": "STRAT 1",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 9,
+          "name": "STRAT 2",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 10,
+          "name": "STRAT 3",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 11,
+          "name": "STRAT 4",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 12,
+          "name": "STRAT 5",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 13,
+          "name": "BANJO~",
+          "chain_ok": true,
+          "keygroups": 6
+        }
+      ]
+    },
+    {
+      "filename": "PSL9022_0057.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9022_0057.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "b6e0185ea0faf9189e3b9d2021d9cce79b8a1429c82dcf1302a012c6e285d5d2",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 5,
+      "sample_count": 20,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.07905,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "VIBRAPHONE",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 1,
+          "name": "VABRAPHONE",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 2,
+          "name": "VEBRAPHONE",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 3,
+          "name": "MARIMBA~",
+          "chain_ok": true,
+          "keygroups": 13
+        },
+        {
+          "slot": 4,
+          "name": "GONG~",
+          "chain_ok": true,
+          "keygroups": 1
+        }
+      ]
+    },
+    {
+      "filename": "PSL9025_plus user.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9025_plus user.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "3962495930f1c20b5661bb01864829eb594666264911d915dd8b440ca99537b6",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 30,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.10868,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "LINN 9000",
+          "chain_ok": true,
+          "keygroups": 28
+        },
+        {
+          "slot": 20,
+          "name": "DR KIT 5",
+          "chain_ok": true,
+          "keygroups": 14
+        },
+        {
+          "slot": 32,
+          "name": "DRUM KIT 6",
+          "chain_ok": true,
+          "keygroups": 5
+        }
+      ]
+    },
+    {
+      "filename": "PSL9026_plus Sedate Piano for S1000.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9026_plus Sedate Piano for S1000.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "f0c7d6de74be8ca771564efc2c5b6255c1a3b149a353590fe9e7e3d81bab8fd9",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 12,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.05797,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "PIANO-PLEX",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 4,
+          "name": "SEDATE PF",
+          "chain_ok": true,
+          "keygroups": 12
+        }
+      ]
+    },
+    {
+      "filename": "PSL9028_0031.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9028_0031.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "826c1462073d360e179a0cc7ad76eec26bb64ad2a9b985d44222401d9738122b",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 6,
+      "sample_count": 42,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.02335,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "TRUMPET  ~",
+          "chain_ok": true,
+          "keygroups": 14
+        },
+        {
+          "slot": 15,
+          "name": "TRUMPET",
+          "chain_ok": true,
+          "keygroups": 6
+        },
+        {
+          "slot": 22,
+          "name": "TENOR-SAX",
+          "chain_ok": true,
+          "keygroups": 7
+        },
+        {
+          "slot": 30,
+          "name": "TRPT-HARM",
+          "chain_ok": true,
+          "keygroups": 5
+        },
+        {
+          "slot": 36,
+          "name": "TRPT-FALLS",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 41,
+          "name": "STRAIGHT",
+          "chain_ok": true,
+          "keygroups": 6
+        }
+      ]
+    },
+    {
+      "filename": "PSL9030_0055.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9030_0055.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "8b41289e3480c9a4d5d63c92c44e8bcf3fb8fe4ffd4b55302a50548b66e80551",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 4,
+      "sample_count": 31,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.03949,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "TRUMPET2~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 10,
+          "name": "PLUNGE~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 20,
+          "name": "CLARINET ~",
+          "chain_ok": true,
+          "keygroups": 7
+        },
+        {
+          "slot": 27,
+          "name": "CLARINET-1",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9032_0059.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9032_0059.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "acbfd002a235280b26a359fc93d865112154cb9978e529cc2082012e6a684acf",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 4,
+      "sample_count": 27,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.08012,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "CLAS FLUTE",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 9,
+          "name": "PICCOLO+ ~",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 12,
+          "name": "PICCOLO  ~",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 13,
+          "name": "FLUTE    ~",
+          "chain_ok": true,
+          "keygroups": 10
+        }
+      ]
+    },
+    {
+      "filename": "PSL9033_0036_0037.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9033_0036_0037.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "a6fd7181282d207cf868b4387879d564a42a34f93912f163eb4048b1e6a98e5e",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 5,
+      "sample_count": 26,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.04469,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "AC.GTR-6 ~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 1,
+          "name": "&MUTE-VS ~",
+          "chain_ok": true,
+          "keygroups": 10
+        },
+        {
+          "slot": 2,
+          "name": "SLIDEGTR ~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 3,
+          "name": "AC.GTR-12~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 7,
+          "name": "STR-ORCH.~",
+          "chain_ok": true,
+          "keygroups": 10
+        }
+      ]
+    },
+    {
+      "filename": "PSL9034_0041_0042.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9034_0041_0042.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "eb65d8d9243cb3b04f5acf1ccd1d3d7038f7ae367bdb2da94a934e5afbc5af37",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 4,
+      "sample_count": 21,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.12423,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HARP     ~",
+          "chain_ok": true,
+          "keygroups": 4
+        },
+        {
+          "slot": 1,
+          "name": "GLASSHARP~",
+          "chain_ok": true,
+          "keygroups": 2
+        },
+        {
+          "slot": 2,
+          "name": "GLASSPERC~",
+          "chain_ok": true,
+          "keygroups": 3
+        },
+        {
+          "slot": 15,
+          "name": "CELLO    ~",
+          "chain_ok": true,
+          "keygroups": 14
+        }
+      ]
+    },
+    {
+      "filename": "PSL9040_0046.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9040_0046.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "857d09d1f6738f3f7177f60f9d721faa3f4dda2083d9ed97656ccf43ffd1d613",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 2,
+      "sample_count": 17,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.08072,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "ZITHER   ~",
+          "chain_ok": true,
+          "keygroups": 8
+        },
+        {
+          "slot": 11,
+          "name": "HAMMOND 1~",
+          "chain_ok": true,
+          "keygroups": 9
+        }
+      ]
+    },
+    {
+      "filename": "PSL9044_0045.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9044_0045.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "1c7b659e012b02e97dcad5c52e4fceb7414960bdf4d1170fbc7087b50a9a21c2",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 4,
+      "sample_count": 29,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.06486,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "GR.CHOIR ~",
+          "chain_ok": true,
+          "keygroups": 7
+        },
+        {
+          "slot": 1,
+          "name": "BAHH     ~",
+          "chain_ok": true,
+          "keygroups": 11
+        },
+        {
+          "slot": 2,
+          "name": "DUHBAH-VS~",
+          "chain_ok": true,
+          "keygroups": 11
+        },
+        {
+          "slot": 3,
+          "name": "AHH      ~",
+          "chain_ok": true,
+          "keygroups": 11
+        }
+      ]
+    },
+    {
+      "filename": "PSL9047_0048.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9047_0048.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "e9789a8cdac25e142958386ee0ceb80d4f9412c9aa3245b3586ece6f732a5aeb",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 3,
+      "sample_count": 20,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.45118,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "HAMMOND 2~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 12,
+          "name": "E-GTR1-VS~",
+          "chain_ok": true,
+          "keygroups": 9
+        },
+        {
+          "slot": 24,
+          "name": "S700-PRGRM",
+          "chain_ok": true,
+          "keygroups": 6
+        }
+      ]
+    },
+    {
+      "filename": "PSL9051_0058.AKAI",
+      "relative_path": "images/psl9000_hd/Akai PSL9000 Factory Library HD/PSL9051_0058.AKAI",
+      "source_collection": "Rutger Verberkmoes: Akai PSL9000 Factory Library (HD 1600K)",
+      "source_url": "https://rutgerverberkmoes.com/wp-content/uploads/Akai-PSL9000-Factory-Library-HD.zip",
+      "format": "AKAI",
+      "size_bytes": 1638400,
+      "sha256": "4b8b215a47b676889939aa2620feee833c2ce9afba8ff8bed752e4a6a54eb8d5",
+      "hfe_bad_crc_sectors": 0,
+      "hfe_missing_sectors": 0,
+      "program_count": 4,
+      "sample_count": 23,
+      "compressed_sample_count": 0,
+      "first_program_render_rms": 0.04314,
+      "validation_status": "PASS",
+      "programs": [
+        {
+          "slot": 0,
+          "name": "SITAR1~",
+          "chain_ok": true,
+          "keygroups": 7
+        },
+        {
+          "slot": 1,
+          "name": "SITAR2~",
+          "chain_ok": true,
+          "keygroups": 7
+        },
+        {
+          "slot": 12,
+          "name": "UK HUMOUR",
+          "chain_ok": true,
+          "keygroups": 12
+        },
+        {
+          "slot": 26,
+          "name": "SIT#TABLA",
+          "chain_ok": true,
+          "keygroups": 16
+        }
+      ]
+    }
+  ]
+}
