@@ -1,0 +1,2795 @@
+{
+  "schema_version": "2.0.0",
+  "manifest_name": "Akai S-Series Capability Manifest",
+  "description": "Authoritative 1:1 mapping from Akai S950 Owner's Manual modes/pages, Atlantis hardware-emulation extensions, and Akai S1000 class extensions to the Atlantis S-Series IR v2 schema and capability-driven UI contract.",
+  "status_legend": {
+    "supported": "Implemented in C++ DSP engine and parsed in IR (check current_v1_path and plugin_v1_parity for any Headless vs PluginProcessor lag).",
+    "partial": "Partially implemented (e.g., DSP or struct field exists, or Headless parses it while PluginProcessor drops it, or simplified semantics vs hardware).",
+    "planned": "Specified in IR v2 and targeted for implementation, not yet wired in the DSP engine.",
+    "omitted_by_design": "Hardware-specific legacy peripheral/storage/serial feature intentionally excluded from DAW/plugin runtime."
+  },
+  "model_profiles": {
+    "s950": {
+      "display_name": "Akai S950 MIDI Digital Sampler",
+      "display": {
+        "type": "character_lcd",
+        "columns": 40,
+        "rows": 2,
+        "graphic_pixels": null
+      },
+      "navigation": {
+        "paradigm": "numbered_pages",
+        "quick_ref_chart": true,
+        "softkeys": 0,
+        "keygroup_all_edit_supported": true
+      },
+      "audio_engine": {
+        "polyphony": 8,
+        "sample_bit_depth": 12,
+        "stereo_samples": false,
+        "sample_rate_hz_range": [
+          7500,
+          48000
+        ],
+        "bandwidth_hz_range": [
+          3000,
+          19200
+        ],
+        "max_velocity_zones_per_keygroup": 2,
+        "velocity_zone_mode": "switch_threshold",
+        "filter_topology": "mf6_analog_36db_lowpass",
+        "filter_resonance_native": false,
+        "max_samples": 99,
+        "max_programs": 99,
+        "name_max_length": 10
+      }
+    },
+    "s1000": {
+      "display_name": "Akai S1000 Digital Sampler (OS 2.0+)",
+      "display": {
+        "type": "graphic_lcd",
+        "columns": 40,
+        "rows": 8,
+        "graphic_pixels": [
+          240,
+          64
+        ]
+      },
+      "navigation": {
+        "paradigm": "softkey_tabs",
+        "quick_ref_chart": false,
+        "softkeys": 8,
+        "softkey_labels": [
+          "F1",
+          "F2",
+          "F3",
+          "F4",
+          "F5",
+          "F6",
+          "F7",
+          "F8"
+        ],
+        "keygroup_all_edit_supported": true
+      },
+      "audio_engine": {
+        "polyphony": 16,
+        "sample_bit_depth": 16,
+        "stereo_samples": true,
+        "sample_rate_hz_options": [
+          22050,
+          44100
+        ],
+        "max_velocity_zones_per_keygroup": 4,
+        "velocity_zone_mode": "ranges_with_crossfade",
+        "filter_topology": "digital_18db_lowpass",
+        "filter_resonance_native": false,
+        "max_samples": 200,
+        "max_programs": 100,
+        "name_max_length": 12
+      }
+    }
+  },
+  "capabilities": [
+    {
+      "id": "play.program_select",
+      "mode": "PLAY",
+      "manual_page": "PLAY",
+      "manual_label": "Program Select",
+      "ir_path": "program.name",
+      "current_v1_path": "name",
+      "type": "string",
+      "range": {
+        "max_length": 10,
+        "charset": "A-Z 0-9 # + - space"
+      },
+      "default": "TONE PROG",
+      "scope": "program",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "01 TONE PROG  02 BREAKBEAT ...",
+        "s1000_softkey_group": "SINGLE -> F1:PROG",
+        "widget": "program_selector"
+      }
+    },
+    {
+      "id": "rec.01.sample_name",
+      "mode": "REC",
+      "manual_page": "REC 01",
+      "manual_label": "NAME OF SAMPLE TO BE RECORDED",
+      "ir_path": "samples[id].name",
+      "current_v1_path": "keygroups[i].name",
+      "type": "string",
+      "range": {
+        "max_length": 10,
+        "charset": "A-Z 0-9 # + - space"
+      },
+      "default": "TONE",
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "NAME OF SAMPLE TO BE RECORDED / TONE",
+        "s1000_softkey_group": "REC -> F1:REC",
+        "widget": "text_input_uppercase"
+      }
+    },
+    {
+      "id": "rec.02.monitor_select",
+      "mode": "REC",
+      "manual_page": "REC 02",
+      "manual_label": "NAME OF SAMPLE TO BE MONITORED",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "enum",
+      "range": [
+        "Monitor",
+        "<program_name>"
+      ],
+      "default": "Monitor",
+      "scope": "ui",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "NAME OF SAMPLE TO BE MONITORED / Monitor",
+        "s1000_softkey_group": "REC -> F1:REC (Monitor)",
+        "widget": "dropdown"
+      }
+    },
+    {
+      "id": "rec.03.audio_source",
+      "mode": "REC",
+      "manual_page": "REC 03",
+      "manual_label": "AUDIO SOURCE",
+      "ir_path": "samples[id].source.uri",
+      "current_v1_path": "keygroups[i].sample",
+      "type": "string",
+      "range": {
+        "note": "File path or in-memory buffer key; replaces hardware Analog/IB105 Fibre/Phono selector in plugin host"
+      },
+      "default": "",
+      "scope": "sample",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "AUDIO SOURCE: Analog input (1), Digital (2), Phono (3)",
+        "s1000_softkey_group": "REC -> F1:REC (Source)",
+        "widget": "file_or_buffer_picker"
+      }
+    },
+    {
+      "id": "rec.03b.digital_audio_rate",
+      "mode": "REC",
+      "manual_page": "REC 03b (IB105)",
+      "manual_label": "DIGITAL AUDIO (CD 44kHz / DAT 32kHz / 48kHz)",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "enum",
+      "range": [
+        "44100",
+        "32000",
+        "48000"
+      ],
+      "default": "44100",
+      "scope": "sample",
+      "models": {
+        "s950": "omitted_by_design",
+        "s1000": "omitted_by_design"
+      },
+      "ui_hint": {
+        "s950_lcd": "DIGITAL AUDIO / CD 44kHz (1), DAT 32kHz (2), 48kHz (3)",
+        "s1000_softkey_group": "REC -> F1:REC (Dig Rate)",
+        "widget": "hidden"
+      }
+    },
+    {
+      "id": "rec.04.audio_bandwidth",
+      "mode": "REC",
+      "manual_page": "REC 04",
+      "manual_label": "AUDIO BANDWIDTH (3000Hz to 19,000Hz)",
+      "ir_path": "samples[id].input_stage.sample_rate_hz",
+      "current_v1_path": "input_stage.sample_rate",
+      "type": "integer",
+      "range": {
+        "min": 7500,
+        "max": 48000,
+        "bandwidth_hz_min": 3000,
+        "bandwidth_hz_max": 19200,
+        "relation": "sample_rate_hz = 2.5 * bandwidth_hz"
+      },
+      "default": 40000,
+      "unit": "Hz",
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "AUDIO BANDWIDTH (3000Hz to 19,000Hz) / ##,###Hz",
+        "s1000_softkey_group": "REC -> F1:REC (Bandwidth: 10kHz / 20kHz)",
+        "widget": "numeric_encoder_hz"
+      }
+    },
+    {
+      "id": "rec.05.recording_time",
+      "mode": "REC",
+      "manual_page": "REC 05",
+      "manual_label": "RECORDING TIME",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "integer",
+      "range": {
+        "min": 250,
+        "max": 180000
+      },
+      "default": 5000,
+      "unit": "ms",
+      "scope": "sample",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "RECORDING TIME (250mS to ##,###mS) / **,***mS",
+        "s1000_softkey_group": "REC -> F1:REC (Time)",
+        "widget": "numeric_encoder_ms"
+      }
+    },
+    {
+      "id": "rec.06.pitch_recorded",
+      "mode": "REC",
+      "manual_page": "REC 06",
+      "manual_label": "PITCH OF SOUND BEING RECORDED",
+      "ir_path": "samples[id].nominal_pitch",
+      "current_v1_path": "keygroups[i].root_pitch",
+      "type": "midi_note",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "default": 60,
+      "unit": "MIDI note",
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "PITCH OF SOUND BEING RECORDED: C3 60",
+        "s1000_softkey_group": "REC -> F1:REC (Orig Pitch)",
+        "widget": "midi_note_picker"
+      }
+    },
+    {
+      "id": "rec.07.trigger_source",
+      "mode": "REC",
+      "manual_page": "REC 07",
+      "manual_label": "START SAMPLING WITH",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "enum",
+      "range": [
+        "any_key",
+        "footswitch",
+        "audio_level"
+      ],
+      "default": "audio_level",
+      "scope": "ui",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "START SAMPLING WITH - Any key (1) Footswitch (2), Audio level (3)",
+        "s1000_softkey_group": "REC -> F1:REC (Arm)",
+        "widget": "enum_selector"
+      }
+    },
+    {
+      "id": "rec.08.trigger_level",
+      "mode": "REC",
+      "manual_page": "REC 08",
+      "manual_label": "TRIG LEVEL",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 20,
+      "scope": "ui",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "KNOB SETS TRIG LEVEL. ANY KEY WHEN READY / [bar-graph] T ......",
+        "s1000_softkey_group": "REC -> F1:REC (Threshold Meter)",
+        "widget": "bar_meter_with_threshold"
+      }
+    },
+    {
+      "id": "rec.09.audition_play",
+      "mode": "REC",
+      "manual_page": "REC 09",
+      "manual_label": "HIT ENT TO PLAY",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "action",
+      "range": null,
+      "default": null,
+      "scope": "ui",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "HIT ENT TO PLAY",
+        "s1000_softkey_group": "REC -> F8:PLAY",
+        "widget": "action_button"
+      }
+    },
+    {
+      "id": "edit_sample.01.manage",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 01",
+      "manual_label": "Select, Copy / Rename, Delete (-)",
+      "ir_path": "samples[id].id",
+      "current_v1_path": "keygroups[i].name",
+      "type": "string",
+      "range": {
+        "max_length": 10
+      },
+      "default": "TONE",
+      "scope": "sample",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">01 Select, Copy   ########## / SAMPLE Rename, Delete (-) ##########",
+        "s1000_softkey_group": "EDIT SAMPLE -> F1:SMPL",
+        "widget": "sample_manager"
+      }
+    },
+    {
+      "id": "edit_sample.02.select_program",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 02",
+      "manual_label": "Select program (Monitor)",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "enum",
+      "range": [
+        "Monitor",
+        "<program_name>"
+      ],
+      "default": "Monitor",
+      "scope": "ui",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">02 Select program  Monitor",
+        "s1000_softkey_group": "EDIT SAMPLE -> F1:SMPL (Play Context)",
+        "widget": "dropdown"
+      }
+    },
+    {
+      "id": "edit_sample.03.loudness",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 03",
+      "manual_label": "Loudness",
+      "ir_path": "samples[id].loudness",
+      "current_v1_path": null,
+      "type": "signed_integer",
+      "range": {
+        "min": -50,
+        "max": 50
+      },
+      "default": 0,
+      "unit": "S950 velocity-based loudness units",
+      "scope": "sample",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">03 Loudness  Nom pitch  Fine pitch / +00 C3 60 +00",
+        "s1000_softkey_group": "EDIT SAMPLE -> F1:SMPL (Level)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_sample.03.nom_pitch",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 03",
+      "manual_label": "Nom pitch",
+      "ir_path": "samples[id].nominal_pitch",
+      "current_v1_path": "keygroups[i].root_pitch",
+      "type": "midi_note",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "default": 60,
+      "unit": "MIDI note",
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">03 Loudness  Nom pitch  Fine pitch / +00 C3 60 +00",
+        "s1000_softkey_group": "EDIT SAMPLE -> F1:SMPL (Orig Pitch)",
+        "widget": "midi_note_picker"
+      }
+    },
+    {
+      "id": "edit_sample.03.fine_pitch",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 03",
+      "manual_label": "Fine pitch",
+      "ir_path": "samples[id].fine_pitch_cents",
+      "current_v1_path": null,
+      "type": "number",
+      "range": {
+        "min": -50.0,
+        "max": 50.0
+      },
+      "default": 0.0,
+      "unit": "cents",
+      "scope": "sample",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">03 Loudness  Nom pitch  Fine pitch / +00 C3 60 +00",
+        "s1000_softkey_group": "EDIT SAMPLE -> F1:SMPL (Tune)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_sample.04.replay_mode",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 04",
+      "manual_label": "REPLAY MODE",
+      "ir_path": "samples[id].replay_mode",
+      "current_v1_path": "keygroups[i].loops + keygroups[i].alternates",
+      "type": "enum",
+      "range": [
+        "one_shot",
+        "looping",
+        "alternating"
+      ],
+      "default": "one_shot",
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">04 REPLAY MODE  One shot (1) / Looping (2), Alternating (3) #",
+        "s1000_softkey_group": "EDIT SAMPLE -> F3:LOOP (Play Mode)",
+        "widget": "enum_selector"
+      }
+    },
+    {
+      "id": "edit_sample.05.time_direction",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 05",
+      "manual_label": "TIME DIRECTION",
+      "ir_path": "samples[id].time_direction",
+      "current_v1_path": null,
+      "type": "enum",
+      "range": [
+        "normal",
+        "reverse"
+      ],
+      "default": "normal",
+      "scope": "sample",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">05 TIME DIRECTION / Normal (1), Reverse (2) #",
+        "s1000_softkey_group": "EDIT SAMPLE -> F6:ED.2 -> REV",
+        "widget": "enum_selector"
+      }
+    },
+    {
+      "id": "edit_sample.06.start_point",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 06",
+      "manual_label": "START POINT (Coarse / Fine)",
+      "ir_path": "samples[id].start_frame",
+      "current_v1_path": "keygroups[i].start_frame",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": "sample_length"
+      },
+      "default": 0,
+      "unit": "sample points",
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">06 START POINT Coarse Fine AUTO / (0 - ##,###) 0,000 01",
+        "s1000_softkey_group": "EDIT SAMPLE -> F2:TRIM (Start)",
+        "widget": "coarse_fine_sample_point"
+      }
+    },
+    {
+      "id": "edit_sample.06.auto_start",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 06",
+      "manual_label": "START POINT AUTO",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "action",
+      "range": {
+        "threshold_min": 1,
+        "threshold_max": 99
+      },
+      "default": 1,
+      "scope": "sample",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">06 START POINT Coarse Fine AUTO / (0 - ##,###) 0,000 01",
+        "s1000_softkey_group": "EDIT SAMPLE -> F2:TRIM (Auto Start)",
+        "widget": "action_with_threshold"
+      }
+    },
+    {
+      "id": "edit_sample.07.end_point",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 07",
+      "manual_label": "END POINT (Coarse / Fine)",
+      "ir_path": "samples[id].end_frame",
+      "current_v1_path": "keygroups[i].end_frame",
+      "type": "integer",
+      "range": {
+        "min": 100,
+        "max": "sample_length"
+      },
+      "default": null,
+      "unit": "sample points",
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">07 END POINT  Coarse  Fine / (000,100-###,###) #,###",
+        "s1000_softkey_group": "EDIT SAMPLE -> F2:TRIM (End)",
+        "widget": "coarse_fine_sample_point"
+      }
+    },
+    {
+      "id": "edit_sample.08.loop_length",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 08",
+      "manual_label": "LOOP LENGTH (Coarse / Fine)",
+      "ir_path": "samples[id].loop.length_frames",
+      "current_v1_path": "keygroups[i].loop_from + keygroups[i].loop_to",
+      "type": "integer",
+      "range": {
+        "min": 1,
+        "max": "sample_length"
+      },
+      "default": 2000,
+      "unit": "sample points",
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">08 LOOP LENGTH Coarse Fine AUTO / (# - #,###) *,*** (ENT)",
+        "s1000_softkey_group": "EDIT SAMPLE -> F3:LOOP (Length / At)",
+        "widget": "coarse_fine_sample_point"
+      }
+    },
+    {
+      "id": "edit_sample.08.autoloop",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 08",
+      "manual_label": "LOOP LENGTH AUTO (ENT)",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "action",
+      "range": null,
+      "default": null,
+      "scope": "sample",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">08 LOOP LENGTH Coarse Fine AUTO / (# - #,###) *,*** (ENT)",
+        "s1000_softkey_group": "EDIT SAMPLE -> F3:LOOP (FIND)",
+        "widget": "action_button"
+      }
+    },
+    {
+      "id": "edit_sample.09.crossfade_loop",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 09",
+      "manual_label": "CROSSFADE LOOP (X-fade length / Execute)",
+      "ir_path": "samples[id].loop.crossfade_frames",
+      "current_v1_path": null,
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": "loop_length"
+      },
+      "default": 0,
+      "unit": "sample points",
+      "scope": "sample",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">09 CROSSFADE LOOP. Name NEW SAMPLE / X-fade length 32000 Execute Mem 0%",
+        "s1000_softkey_group": "EDIT SAMPLE -> F3:LOOP -> X-FADE",
+        "widget": "numeric_encoder_with_execute"
+      }
+    },
+    {
+      "id": "edit_sample.10.resample_half_bw",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 10",
+      "manual_label": "Resample at half bandwidth (ENT)",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "action",
+      "range": null,
+      "default": null,
+      "scope": "sample",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">10 Resample at half bandwidth (ENT) / Discard before start, after end (ENT)",
+        "s1000_softkey_group": "EDIT SAMPLE -> F6:ED.2 -> RESMP",
+        "widget": "destructive_action_button"
+      }
+    },
+    {
+      "id": "edit_sample.10.discard",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 10",
+      "manual_label": "Discard before start, after end (ENT)",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "action",
+      "range": null,
+      "default": null,
+      "scope": "sample",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">10 Resample at half bandwidth (ENT) / Discard before start, after end (ENT)",
+        "s1000_softkey_group": "EDIT SAMPLE -> F2:TRIM -> DISC",
+        "widget": "destructive_action_button"
+      }
+    },
+    {
+      "id": "edit_sample.11_13.splice_xfade",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 11-13",
+      "manual_label": "SPLICE X-FADE (2nd sample / Time / Order)",
+      "ir_path": "samples[id].splice",
+      "current_v1_path": null,
+      "type": "action",
+      "range": {
+        "order": [
+          "1st_then_2nd",
+          "2nd_then_1st",
+          "together"
+        ],
+        "crossfade_frames_min": 0
+      },
+      "default": null,
+      "scope": "sample",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">13 SPLICE ORDER: 1st then 2nd (1), 2nd then 1st (2), Together (3) Mem 0%",
+        "s1000_softkey_group": "EDIT SAMPLE -> F4:JOIN / F5:SPLC",
+        "widget": "splice_wizard"
+      }
+    },
+    {
+      "id": "edit_sample.14.timestretch",
+      "mode": "EDIT SAMPLE",
+      "manual_page": "EDIT SAMPLE 14",
+      "manual_label": "STRETCH (% / D-time / Auto D / Mon1/Pol2 / Do)",
+      "ir_path": "samples[id].timestretch",
+      "current_v1_path": "timestretch",
+      "type": "number",
+      "range": {
+        "ratio_min": 0.25,
+        "ratio_max": 9.99,
+        "d_time_min": 40,
+        "d_time_max": 4000,
+        "voice_mode": [
+          "mono",
+          "poly"
+        ]
+      },
+      "default": {
+        "enabled": false,
+        "ratio": 1.0,
+        "d_time": 1000,
+        "voice_mode": "poly"
+      },
+      "unit": "% (ratio * 100)",
+      "scope": "sample",
+      "models": {
+        "s950": "partial",
+        "s1000": "supported"
+      },
+      "ui_hint": {
+        "s950_lcd": ">14 STRETCH New name NEW SAMPLE 200% / D-time 1000 Auto D_ Mon1/Pol2 2 Do_",
+        "s1000_softkey_group": "EDIT SAMPLE -> F6:ED.2 -> TIME",
+        "widget": "timestretch_panel"
+      }
+    },
+    {
+      "id": "edit_program.01.manage",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 01",
+      "manual_label": "Select, Copy / Rename, Delete (-)",
+      "ir_path": "program.name",
+      "current_v1_path": "name",
+      "type": "string",
+      "range": {
+        "max_length": 10
+      },
+      "default": "TONE PROG",
+      "scope": "program",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">01 Select, Copy   ########## / PROGRAM Rename, Delete (-) ##########",
+        "s1000_softkey_group": "EDIT PROG -> F1:PROG",
+        "widget": "program_manager"
+      }
+    },
+    {
+      "id": "edit_program.02.midi_prog",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 02",
+      "manual_label": "MIDI prog",
+      "ir_path": "program.midi_program_number",
+      "current_v1_path": null,
+      "type": "integer",
+      "range": {
+        "min": 1,
+        "max": 127
+      },
+      "default": 1,
+      "scope": "program",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">02 MIDI prog 1   Key-loudness +00 / Positional crossfade OFF",
+        "s1000_softkey_group": "EDIT PROG -> F2:MIDI (Prog #)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.02.key_loudness",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 02",
+      "manual_label": "Key-loudness",
+      "ir_path": "program.key_loudness",
+      "current_v1_path": null,
+      "type": "signed_integer",
+      "range": {
+        "min": -50,
+        "max": 50
+      },
+      "default": 0,
+      "scope": "program",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">02 MIDI prog 1   Key-loudness +00 / Positional crossfade OFF",
+        "s1000_softkey_group": "EDIT PROG -> F3:OUT (Key Level)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.02.positional_crossfade",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 02",
+      "manual_label": "Positional crossfade",
+      "ir_path": "program.positional_crossfade",
+      "current_v1_path": "positional_crossfade",
+      "type": "boolean",
+      "range": [
+        false,
+        true
+      ],
+      "default": false,
+      "scope": "program",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">02 MIDI prog 1   Key-loudness +00 / Positional crossfade OFF",
+        "s1000_softkey_group": "EDIT PROG -> F1:PROG (KG Crossfade)",
+        "widget": "on_off_toggle"
+      }
+    },
+    {
+      "id": "edit_program.03.keygroup_manage",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 03",
+      "manual_label": "KEYGROUP: Select / Put / Get / Copy (+) / Delete (-)",
+      "ir_path": "program.keygroups",
+      "current_v1_path": "keygroups",
+      "type": "action",
+      "range": {
+        "select": "1..N or ALL"
+      },
+      "default": 1,
+      "scope": "program",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">03 KEYGROUP: Select (1 to #) * / Put_ Get_ Copy (+), Delete (-)",
+        "s1000_softkey_group": "EDIT PROG -> F5:KGRP (Select/Copy/Del)",
+        "widget": "keygroup_selector_with_all_and_clipboard"
+      }
+    },
+    {
+      "id": "edit_program.04.velocity_switch_threshold",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 04",
+      "manual_label": "Velocity switch threshold",
+      "ir_path": "program.keygroups[i].velocity_switch_threshold",
+      "current_v1_path": "keygroups[i].velocity_from + keygroups[i].velocity_to",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 128
+      },
+      "default": 128,
+      "unit": "MIDI velocity (128 = Soft only, 000 = Loud only)",
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "omitted_by_design"
+      },
+      "ui_hint": {
+        "s950_lcd": ">04 / KG# Velocity switch threshold 128",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Replaced by 4-zone Vel Ranges)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.05.soft_sample",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 05",
+      "manual_label": "Soft sample",
+      "ir_path": "program.keygroups[i].zones[0].sample_id",
+      "current_v1_path": "keygroups[i].sample",
+      "type": "string",
+      "range": {
+        "ref": "samples[].id"
+      },
+      "default": null,
+      "scope": "zone",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">05 Soft sample TONE       at C3 60 / KG# Low key C0 24 Hi key G8 127",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 1 Sample)",
+        "widget": "sample_ref_picker"
+      }
+    },
+    {
+      "id": "edit_program.05.soft_low_key",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 05",
+      "manual_label": "Low key (Soft)",
+      "ir_path": "program.keygroups[i].low_key",
+      "current_v1_path": "keygroups[i].low_key",
+      "type": "midi_note",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "default": 24,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">05 Soft sample TONE       at C3 60 / KG# Low key C0 24 Hi key G8 127",
+        "s1000_softkey_group": "EDIT PROG -> F5:SPAN (Low Key)",
+        "widget": "midi_note_picker"
+      }
+    },
+    {
+      "id": "edit_program.05.soft_hi_key",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 05",
+      "manual_label": "Hi key (Soft)",
+      "ir_path": "program.keygroups[i].high_key",
+      "current_v1_path": "keygroups[i].high_key",
+      "type": "midi_note",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "default": 127,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">05 Soft sample TONE       at C3 60 / KG# Low key C0 24 Hi key G8 127",
+        "s1000_softkey_group": "EDIT PROG -> F5:SPAN (High Key)",
+        "widget": "midi_note_picker"
+      }
+    },
+    {
+      "id": "edit_program.06.soft_loudness",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 06",
+      "manual_label": "Loudness (Soft)",
+      "ir_path": "program.keygroups[i].zones[0].loudness",
+      "current_v1_path": "keygroups[i].zone_loudness",
+      "type": "signed_integer",
+      "range": {
+        "min": -50,
+        "max": 50
+      },
+      "default": 0,
+      "scope": "zone",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">06 S Loudness Filter Transpose Fine / KG# +00 99 +00 +00",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 1 Level)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.06.soft_filter",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 06",
+      "manual_label": "Filter (Soft)",
+      "ir_path": "program.keygroups[i].zones[0].filter",
+      "current_v1_path": "keygroups[i].zone_filter",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 99,
+      "scope": "zone",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">06 S Loudness Filter Transpose Fine / KG# +00 99 +00 +00",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 1 Filter Offset)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.06.soft_transpose",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 06",
+      "manual_label": "Transpose (Soft)",
+      "ir_path": "program.keygroups[i].zones[0].transpose_semitones",
+      "current_v1_path": "keygroups[i].zone_transpose",
+      "type": "signed_integer",
+      "range": {
+        "min": -50,
+        "max": 50
+      },
+      "default": 0,
+      "unit": "semitones",
+      "scope": "zone",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">06 S Loudness Filter Transpose Fine / KG# +00 99 +00 +00",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 1 Semi)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.06.soft_fine",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 06",
+      "manual_label": "Fine (Soft)",
+      "ir_path": "program.keygroups[i].zones[0].fine_cents",
+      "current_v1_path": "keygroups[i].zone_transpose (fractional part)",
+      "type": "number",
+      "range": {
+        "min": -50.0,
+        "max": 50.0
+      },
+      "default": 0.0,
+      "unit": "cents",
+      "scope": "zone",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">06 S Loudness Filter Transpose Fine / KG# +00 99 +00 +00",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 1 Fine)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.07.loud_sample",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 07",
+      "manual_label": "Loud sample",
+      "ir_path": "program.keygroups[i].zones[1].sample_id",
+      "current_v1_path": null,
+      "type": "string",
+      "range": {
+        "ref": "samples[].id"
+      },
+      "default": null,
+      "scope": "zone",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">07 Loud sample ########## at C3 60 / KG# Low key C0 24 Hi key G8 127",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 2 Sample)",
+        "widget": "sample_ref_picker"
+      }
+    },
+    {
+      "id": "edit_program.08.loud_loudness",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 08",
+      "manual_label": "Loudness (Loud)",
+      "ir_path": "program.keygroups[i].zones[1].loudness",
+      "current_v1_path": null,
+      "type": "signed_integer",
+      "range": {
+        "min": -50,
+        "max": 50
+      },
+      "default": 0,
+      "scope": "zone",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">08 L Loudness Filter Transpose Fine / KG# +00 99 +00 +00",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 2 Level)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.08.loud_filter",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 08",
+      "manual_label": "Filter (Loud)",
+      "ir_path": "program.keygroups[i].zones[1].filter",
+      "current_v1_path": null,
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 99,
+      "scope": "zone",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">08 L Loudness Filter Transpose Fine / KG# +00 99 +00 +00",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 2 Filter Offset)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.08.loud_transpose",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 08",
+      "manual_label": "Transpose (Loud)",
+      "ir_path": "program.keygroups[i].zones[1].transpose_semitones",
+      "current_v1_path": null,
+      "type": "signed_integer",
+      "range": {
+        "min": -50,
+        "max": 50
+      },
+      "default": 0,
+      "unit": "semitones",
+      "scope": "zone",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">08 L Loudness Filter Transpose Fine / KG# +00 99 +00 +00",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 2 Semi)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.08.loud_fine",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 08",
+      "manual_label": "Fine (Loud)",
+      "ir_path": "program.keygroups[i].zones[1].fine_cents",
+      "current_v1_path": null,
+      "type": "number",
+      "range": {
+        "min": -50.0,
+        "max": 50.0
+      },
+      "default": 0.0,
+      "unit": "cents",
+      "scope": "zone",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">08 L Loudness Filter Transpose Fine / KG# +00 99 +00 +00",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 2 Fine)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.09.vcf_attack",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 09",
+      "manual_label": "VCF Attk",
+      "ir_path": "program.keygroups[i].vcf_env.attack",
+      "current_v1_path": "keygroups[i].vcf_attack",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 20,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">09 VCF Attk Dcay Sstain Rlse Amnt / KG# 20 20 20 20 +00",
+        "s1000_softkey_group": "EDIT PROG -> F8:FILT -> ENV2 (Rate 1)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.09.vcf_decay",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 09",
+      "manual_label": "VCF Dcay",
+      "ir_path": "program.keygroups[i].vcf_env.decay",
+      "current_v1_path": "keygroups[i].vcf_decay",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 20,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">09 VCF Attk Dcay Sstain Rlse Amnt / KG# 20 20 20 20 +00",
+        "s1000_softkey_group": "EDIT PROG -> F8:FILT -> ENV2 (Rate 2)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.09.vcf_sustain",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 09",
+      "manual_label": "VCF Sstain",
+      "ir_path": "program.keygroups[i].vcf_env.sustain",
+      "current_v1_path": "keygroups[i].vcf_sustain",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 20,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">09 VCF Attk Dcay Sstain Rlse Amnt / KG# 20 20 20 20 +00",
+        "s1000_softkey_group": "EDIT PROG -> F8:FILT -> ENV2 (Level 3)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.09.vcf_release",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 09",
+      "manual_label": "VCF Rlse",
+      "ir_path": "program.keygroups[i].vcf_env.release",
+      "current_v1_path": "keygroups[i].vcf_release",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 20,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">09 VCF Attk Dcay Sstain Rlse Amnt / KG# 20 20 20 20 +00",
+        "s1000_softkey_group": "EDIT PROG -> F8:FILT -> ENV2 (Rate 4)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.09.vcf_amount",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 09",
+      "manual_label": "VCF Amnt",
+      "ir_path": "program.keygroups[i].vcf_env.amount",
+      "current_v1_path": "keygroups[i].vcf_amount",
+      "type": "signed_integer",
+      "range": {
+        "min": -50,
+        "max": 50
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">09 VCF Attk Dcay Sstain Rlse Amnt / KG# 20 20 20 20 +00",
+        "s1000_softkey_group": "EDIT PROG -> F8:FILT (Env2 -> Filt)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.10.vca_attack",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 10",
+      "manual_label": "ENV Attack",
+      "ir_path": "program.keygroups[i].vca_env.attack",
+      "current_v1_path": "keygroups[i].vca_attack",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">10 ENV Attack Decay Sustain Release / KG# 00 80 90 30",
+        "s1000_softkey_group": "EDIT PROG -> F7:ENV1 (Attack)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.10.vca_decay",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 10",
+      "manual_label": "ENV Decay",
+      "ir_path": "program.keygroups[i].vca_env.decay",
+      "current_v1_path": "keygroups[i].vca_decay",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 80,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">10 ENV Attack Decay Sustain Release / KG# 00 80 90 30",
+        "s1000_softkey_group": "EDIT PROG -> F7:ENV1 (Decay)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.10.vca_sustain",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 10",
+      "manual_label": "ENV Sustain",
+      "ir_path": "program.keygroups[i].vca_env.sustain",
+      "current_v1_path": "keygroups[i].vca_sustain",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 90,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">10 ENV Attack Decay Sustain Release / KG# 00 80 90 30",
+        "s1000_softkey_group": "EDIT PROG -> F7:ENV1 (Sustain)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.10.vca_release",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 10",
+      "manual_label": "ENV Release",
+      "ir_path": "program.keygroups[i].vca_env.release",
+      "current_v1_path": "keygroups[i].vca_release",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 30,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">10 ENV Attack Decay Sustain Release / KG# 00 80 90 30",
+        "s1000_softkey_group": "EDIT PROG -> F7:ENV1 (Release)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.11.vel_loudness",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 11",
+      "manual_label": "VLCTY SENS Loudness",
+      "ir_path": "program.keygroups[i].velocity_sens.loudness",
+      "current_v1_path": "keygroups[i].vel_to_loudness",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 30,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">11 VLCTY Loudness 30 Attack 00 / KG# SENS Filter 10 OFF Release +00",
+        "s1000_softkey_group": "EDIT PROG -> F3:OUT (Vel -> Loud)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.11.vel_filter",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 11",
+      "manual_label": "VLCTY SENS Filter",
+      "ir_path": "program.keygroups[i].velocity_sens.filter",
+      "current_v1_path": "keygroups[i].vel_to_filter",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 10,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">11 VLCTY Loudness 30 Attack 00 / KG# SENS Filter 10 OFF Release +00",
+        "s1000_softkey_group": "EDIT PROG -> F8:FILT (Vel -> Filt)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.11.vel_attack",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 11",
+      "manual_label": "VLCTY SENS Attack",
+      "ir_path": "program.keygroups[i].velocity_sens.attack",
+      "current_v1_path": "keygroups[i].vel_to_attack",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">11 VLCTY Loudness 30 Attack 00 / KG# SENS Filter 10 OFF Release +00",
+        "s1000_softkey_group": "EDIT PROG -> F7:ENV1 (Vel -> Attack)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.11.vel_release_mode",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 11",
+      "manual_label": "VLCTY SENS Attack-Vel Release (OFF/ON)",
+      "ir_path": "program.keygroups[i].velocity_sens.release_on",
+      "current_v1_path": "keygroups[i].velocity_release_on",
+      "type": "boolean",
+      "range": [
+        false,
+        true
+      ],
+      "default": false,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">11 VLCTY Loudness 30 Attack 00 / KG# SENS Filter 10 OFF Release +00",
+        "s1000_softkey_group": "EDIT PROG -> F7:ENV1 (Vel -> Rel Mode)",
+        "widget": "on_off_toggle"
+      }
+    },
+    {
+      "id": "edit_program.11.vel_release",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 11",
+      "manual_label": "VLCTY SENS Release",
+      "ir_path": "program.keygroups[i].velocity_sens.release",
+      "current_v1_path": "keygroups[i].vel_to_release",
+      "type": "signed_integer",
+      "range": {
+        "min": -50,
+        "max": 50
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">11 VLCTY Loudness 30 Attack 00 / KG# SENS Filter 10 OFF Release +00",
+        "s1000_softkey_group": "EDIT PROG -> F7:ENV1 (Vel -> Release)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.12.warp_velocity",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 12",
+      "manual_label": "WARP Velocity",
+      "ir_path": "program.keygroups[i].warp.velocity",
+      "current_v1_path": "keygroups[i].warp_velocity",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "omitted_by_design"
+      },
+      "ui_hint": {
+        "s950_lcd": ">12 WARP Velocity 00 Time 99 / KG# Attack offset +00",
+        "s1000_softkey_group": "N/A (Replaced by ENV2 -> Pitch on S1000)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.12.warp_time",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 12",
+      "manual_label": "WARP Time",
+      "ir_path": "program.keygroups[i].warp.time",
+      "current_v1_path": "keygroups[i].warp_time",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 99,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "omitted_by_design"
+      },
+      "ui_hint": {
+        "s950_lcd": ">12 WARP Velocity 00 Time 99 / KG# Attack offset +00",
+        "s1000_softkey_group": "N/A (Replaced by ENV2 -> Pitch on S1000)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.12.warp_attack_offset",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 12",
+      "manual_label": "WARP Attack offset",
+      "ir_path": "program.keygroups[i].warp.attack_offset",
+      "current_v1_path": "keygroups[i].warp_depth",
+      "type": "signed_integer",
+      "range": {
+        "min": -50,
+        "max": 50
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "omitted_by_design"
+      },
+      "ui_hint": {
+        "s950_lcd": ">12 WARP Velocity 00 Time 99 / KG# Attack offset +00",
+        "s1000_softkey_group": "N/A (Replaced by ENV2 -> Pitch on S1000)",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.13.lfo_depth",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 13",
+      "manual_label": "LFO Depth",
+      "ir_path": "program.keygroups[i].lfo.depth",
+      "current_v1_path": "keygroups[i].lfo_depth",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">13 LFO Depth Rate Delay Desync / KG# 00 42 64 ON",
+        "s1000_softkey_group": "EDIT PROG -> F4:LFO1 (Depth)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.13.lfo_rate",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 13",
+      "manual_label": "LFO Rate",
+      "ir_path": "program.keygroups[i].lfo.rate",
+      "current_v1_path": "keygroups[i].lfo_rate",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 42,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">13 LFO Depth Rate Delay Desync / KG# 00 42 64 ON",
+        "s1000_softkey_group": "EDIT PROG -> F4:LFO1 (Speed)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.13.lfo_delay",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 13",
+      "manual_label": "LFO Delay",
+      "ir_path": "program.keygroups[i].lfo.delay",
+      "current_v1_path": "keygroups[i].lfo_delay",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 64,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">13 LFO Depth Rate Delay Desync / KG# 00 42 64 ON",
+        "s1000_softkey_group": "EDIT PROG -> F4:LFO1 (Delay)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.13.lfo_desync",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 13",
+      "manual_label": "LFO Desync",
+      "ir_path": "program.keygroups[i].lfo.desync",
+      "current_v1_path": "keygroups[i].lfo_desync",
+      "type": "boolean",
+      "range": [
+        false,
+        true
+      ],
+      "default": true,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">13 LFO Depth Rate Delay Desync / KG# 00 42 64 ON",
+        "s1000_softkey_group": "EDIT PROG -> F4:LFO1 (Desync)",
+        "widget": "on_off_toggle"
+      }
+    },
+    {
+      "id": "edit_program.14.lfo_aftertouch",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 14",
+      "manual_label": "LFO DEPTH Aftertouch",
+      "ir_path": "program.keygroups[i].lfo.aftertouch_depth",
+      "current_v1_path": "keygroups[i].lfo_aftertouch_depth",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">14 LFO DEPTH Aftertouch Mod wheel / KG# 00 50",
+        "s1000_softkey_group": "EDIT PROG -> F4:LFO1 (Press -> Depth)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.14.lfo_modwheel",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 14",
+      "manual_label": "LFO DEPTH Mod wheel",
+      "ir_path": "program.keygroups[i].lfo.modwheel_depth",
+      "current_v1_path": "keygroups[i].lfo_modwheel_depth",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 50,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">14 LFO DEPTH Aftertouch Mod wheel / KG# 00 50",
+        "s1000_softkey_group": "EDIT PROG -> F4:LFO1 (ModW -> Depth)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.15.key_filter",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 15",
+      "manual_label": "Key-filter",
+      "ir_path": "program.keygroups[i].key_to_filter",
+      "current_v1_path": "keygroups[i].key_to_filter",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 99
+      },
+      "default": 50,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">15 Key-filter Const pitch One-shot / KG# 50 OFF OFF",
+        "s1000_softkey_group": "EDIT PROG -> F8:FILT (Key -> Filt)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.15.const_pitch",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 15",
+      "manual_label": "Const pitch",
+      "ir_path": "program.keygroups[i].constant_pitch",
+      "current_v1_path": "keygroups[i].constant_pitch",
+      "type": "boolean",
+      "range": [
+        false,
+        true
+      ],
+      "default": false,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">15 Key-filter Const pitch One-shot / KG# 50 OFF OFF",
+        "s1000_softkey_group": "EDIT PROG -> F5:SPAN (Pitch: Track/Const)",
+        "widget": "on_off_toggle"
+      }
+    },
+    {
+      "id": "edit_program.15.one_shot",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 15",
+      "manual_label": "One-shot",
+      "ir_path": "program.keygroups[i].one_shot",
+      "current_v1_path": "keygroups[i].one_shot",
+      "type": "boolean",
+      "range": [
+        false,
+        true
+      ],
+      "default": false,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">15 Key-filter Const pitch One-shot / KG# 50 OFF OFF",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Play Mode)",
+        "widget": "on_off_toggle"
+      }
+    },
+    {
+      "id": "edit_program.16.midi_channel_offset",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 16",
+      "manual_label": "MIDI Channel offset(0-15)",
+      "ir_path": "program.keygroups[i].midi_channel_offset",
+      "current_v1_path": null,
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 15
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">16 MIDI Channel This keygroup on / KG# offset(0-15) 0 MIDI ch. ALL",
+        "s1000_softkey_group": "EDIT PROG -> F2:MIDI (MIDI Ch)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "edit_program.17.output_assignment",
+      "mode": "EDIT PROGRAM",
+      "manual_page": "EDIT PROGRAM 17",
+      "manual_label": "OUTPUT VOICES (All 00 / Mono 01-08 / Left 09 / Right 10)",
+      "ir_path": "program.keygroups[i].output_port",
+      "current_v1_path": "keygroups[i].output_port",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 10,
+        "labels": {
+          "0": "All",
+          "1-8": "Mono 1-8",
+          "9": "Left (1-4)",
+          "10": "Right (5-8)"
+        }
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">17 OUTPUT All (00), Mono (01-08) / KG# VOICES Left (09), Right (10)",
+        "s1000_softkey_group": "EDIT PROG -> F3:OUT (Indiv Out)",
+        "widget": "enum_selector"
+      }
+    },
+    {
+      "id": "midi.01.basic_channel",
+      "mode": "MIDI",
+      "manual_page": "MIDI 01",
+      "manual_label": "Basic MIDI channel",
+      "ir_path": "midi.basic_channel",
+      "current_v1_path": null,
+      "type": "integer",
+      "range": {
+        "min": 1,
+        "max": 16
+      },
+      "default": 1,
+      "scope": "global",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">01 Basic MIDI channel Omni on/off / (01 to 16) 1 ON",
+        "s1000_softkey_group": "MIDI -> F1:MIDI (Ch)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "midi.01.omni",
+      "mode": "MIDI",
+      "manual_page": "MIDI 01",
+      "manual_label": "Omni on/off",
+      "ir_path": "midi.omni",
+      "current_v1_path": null,
+      "type": "boolean",
+      "range": [
+        false,
+        true
+      ],
+      "default": true,
+      "scope": "global",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">01 Basic MIDI channel Omni on/off / (01 to 16) 1 ON",
+        "s1000_softkey_group": "MIDI -> F1:MIDI (Omni)",
+        "widget": "on_off_toggle"
+      }
+    },
+    {
+      "id": "midi.02.midi_test",
+      "mode": "MIDI",
+      "manual_page": "MIDI 02",
+      "manual_label": "MIDI TEST (Channel / Key / Velocity)",
+      "ir_path": "midi.test_note",
+      "current_v1_path": null,
+      "type": "midi_note",
+      "range": {
+        "channel": [
+          1,
+          16
+        ],
+        "key": [
+          0,
+          127
+        ],
+        "velocity": [
+          1,
+          127
+        ]
+      },
+      "default": {
+        "channel": 1,
+        "key": 60,
+        "velocity": 64
+      },
+      "scope": "global",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">02 MIDI Channel Key Velocity / TEST 1 C3 60 64",
+        "s1000_softkey_group": "PLAY (Audition Key)",
+        "widget": "test_note_config"
+      }
+    },
+    {
+      "id": "midi.03.receive_monitor",
+      "mode": "MIDI",
+      "manual_page": "MIDI 03",
+      "manual_label": "RECEIVE MONITOR",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "telemetry",
+      "range": null,
+      "default": null,
+      "scope": "ui",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">03 RECEIVE Channel Key Velocity / MONITOR ## ## ## ##",
+        "s1000_softkey_group": "MIDI -> F3:MON",
+        "widget": "readonly_midi_monitor"
+      }
+    },
+    {
+      "id": "midi.04.prog_change_enable",
+      "mode": "MIDI",
+      "manual_page": "MIDI 04",
+      "manual_label": "Prog change",
+      "ir_path": "midi.program_change_enabled",
+      "current_v1_path": null,
+      "type": "boolean",
+      "range": [
+        false,
+        true
+      ],
+      "default": true,
+      "scope": "global",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">04 MIDI: Prog change ON loudness OFF / Pitch wheel range (+/- semitones) 7",
+        "s1000_softkey_group": "MIDI -> F1:MIDI (Prog Chg)",
+        "widget": "on_off_toggle"
+      }
+    },
+    {
+      "id": "midi.04.cc07_loudness_enable",
+      "mode": "MIDI",
+      "manual_page": "MIDI 04",
+      "manual_label": "loudness (MIDI CC 07)",
+      "ir_path": "midi.cc07_volume_enabled",
+      "current_v1_path": null,
+      "type": "boolean",
+      "range": [
+        false,
+        true
+      ],
+      "default": false,
+      "scope": "global",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">04 MIDI: Prog change ON loudness OFF / Pitch wheel range (+/- semitones) 7",
+        "s1000_softkey_group": "MIDI -> F1:MIDI (CC07 Vol)",
+        "widget": "on_off_toggle"
+      }
+    },
+    {
+      "id": "midi.04.pitch_wheel_range",
+      "mode": "MIDI",
+      "manual_page": "MIDI 04",
+      "manual_label": "Pitch wheel range (+/- semitones)",
+      "ir_path": "midi.pitch_bend_range_semitones",
+      "current_v1_path": "bend_range",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 12
+      },
+      "default": 7,
+      "unit": "semitones",
+      "scope": "global",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": ">04 MIDI: Prog change ON loudness OFF / Pitch wheel range (+/- semitones) 7",
+        "s1000_softkey_group": "EDIT PROG -> F2:MIDI (Pitch Bend)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "midi.05.rs232",
+      "mode": "MIDI",
+      "manual_page": "MIDI 05",
+      "manual_label": "Control by MIDI (1) RS232 (2) / RS232 Baud rate",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "enum",
+      "range": [
+        "midi",
+        "rs232"
+      ],
+      "default": "midi",
+      "scope": "global",
+      "models": {
+        "s950": "omitted_by_design",
+        "s1000": "omitted_by_design"
+      },
+      "ui_hint": {
+        "s950_lcd": ">05 Control by MIDI (1) RS232 (2) 1 / RS232 Baud rate 9600",
+        "s1000_softkey_group": "N/A",
+        "widget": "hidden"
+      }
+    },
+    {
+      "id": "utility.01_04.me35t",
+      "mode": "UTILITY",
+      "manual_page": "UTILITY 01-04",
+      "manual_label": "ME35T Audio trigger to MIDI unit",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "action",
+      "range": null,
+      "default": null,
+      "scope": "global",
+      "models": {
+        "s950": "omitted_by_design",
+        "s1000": "omitted_by_design"
+      },
+      "ui_hint": {
+        "s950_lcd": ">01 ME35T Audio trigger to MIDI unit",
+        "s1000_softkey_group": "N/A",
+        "widget": "hidden"
+      }
+    },
+    {
+      "id": "disk.01.load_program_or_sample",
+      "manual_page": "DISK 01",
+      "manual_label": "LOAD PROGRAM / SAMPLE",
+      "ir_path": null,
+      "current_v1_path": "raw_state (JSON) / file dialog",
+      "type": "action",
+      "range": null,
+      "default": null,
+      "models": {
+        "s950": "supported",
+        "s1000": "supported"
+      },
+      "ui_hint": {
+        "s950_lcd": "DISK 01  LOAD JSON / WAV / IMG",
+        "s1000_softkey": "LOAD"
+      },
+      "notes": "Load Atlantis IR v2/v1 JSON program, WAV/AIFF into samples[], or legacy .img/.hfe disk image."
+    },
+    {
+      "id": "disk.02.save_program",
+      "manual_page": "DISK 02",
+      "manual_label": "SAVE PROGRAM JSON",
+      "ir_path": null,
+      "current_v1_path": "raw_state (JSON) / file dialog",
+      "type": "action",
+      "range": null,
+      "default": null,
+      "models": {
+        "s950": "supported",
+        "s1000": "supported"
+      },
+      "ui_hint": {
+        "s950_lcd": "DISK 02  SAVE IR v2 JSON",
+        "s1000_softkey": "SAVE"
+      },
+      "notes": "Save current Atlantis IR v2 JSON program to disk."
+    },
+    {
+      "id": "disk.03.delete_sample_or_keygroup",
+      "manual_page": "DISK 03",
+      "manual_label": "DELETE / CLEAR",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "action",
+      "range": null,
+      "default": null,
+      "models": {
+        "s950": "supported",
+        "s1000": "supported"
+      },
+      "ui_hint": {
+        "s950_lcd": "DISK 03  DELETE SAMPLE / KG",
+        "s1000_softkey": "DEL"
+      },
+      "notes": "Remove unused sample or keygroup from in-memory program."
+    },
+    {
+      "id": "disk.04_12.floppy_and_ib105",
+      "manual_page": "DISK 04-12",
+      "manual_label": "FLOPPY FORMAT / COPY / IB105",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "omitted",
+      "range": null,
+      "default": null,
+      "models": {
+        "s950": "omitted_by_design",
+        "s1000": "omitted_by_design"
+      },
+      "ui_hint": {
+        "s950_lcd": "N/A (FLOPPY HARDWARE ONLY)",
+        "s1000_softkey": null
+      },
+      "notes": "Physical floppy formatting, sector copying, and IB105 SCSI hardware operations."
+    },
+    {
+      "id": "master_tune.fine",
+      "mode": "MASTER TUNE",
+      "manual_page": "MASTER TUNE",
+      "manual_label": "MASTER TUNE",
+      "ir_path": "global.master_tune_cents",
+      "current_v1_path": null,
+      "type": "number",
+      "range": {
+        "min": -50.0,
+        "max": 50.0
+      },
+      "default": 0.0,
+      "unit": "cents",
+      "scope": "global",
+      "models": {
+        "s950": "planned",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "MASTER TUNE: +00 cents",
+        "s1000_softkey_group": "GLOBAL -> F1:TUNE",
+        "widget": "signed_int_encoder"
+      }
+    },
+    {
+      "id": "hardware.output_level",
+      "mode": "HARDWARE_EMULATION",
+      "manual_page": "FRONT PANEL",
+      "manual_label": "OUTPUT (MIX / PHONES)",
+      "ir_path": "hardware.output_gain",
+      "current_v1_path": "gain",
+      "type": "number",
+      "range": {
+        "min": 0.0,
+        "max": 2.0
+      },
+      "default": 0.7,
+      "unit": "linear gain",
+      "scope": "global",
+      "models": {
+        "s950": "supported",
+        "s1000": "supported"
+      },
+      "ui_hint": {
+        "s950_lcd": "Front-panel OUTPUT knob",
+        "s1000_softkey_group": "Front-panel MAIN VOLUME knob",
+        "widget": "rotary_knob"
+      }
+    },
+    {
+      "id": "hardware.dac_mode",
+      "mode": "HARDWARE_EMULATION",
+      "manual_page": "HARDWARE",
+      "manual_label": "DAC Reconstruction (Burr-Brown PCM54HP ZOH vs Linear)",
+      "ir_path": "hardware.dac_mode",
+      "current_v1_path": "dac_mode",
+      "type": "enum",
+      "range": [
+        "linear",
+        "zoh"
+      ],
+      "default": "linear",
+      "scope": "global",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "HW: DAC [LINEAR | ZOH]",
+        "s1000_softkey_group": "HW -> DAC",
+        "widget": "segmented_toggle"
+      }
+    },
+    {
+      "id": "hardware.dac_oversample",
+      "mode": "HARDWARE_EMULATION",
+      "manual_page": "HARDWARE",
+      "manual_label": "DAC Oversample Factor",
+      "ir_path": "hardware.dac_oversample",
+      "current_v1_path": "dac_oversample",
+      "type": "enum",
+      "range": [
+        1,
+        2,
+        4
+      ],
+      "default": 2,
+      "unit": "x",
+      "scope": "global",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "HW: OVERSAMPLE [1x | 2x | 4x]",
+        "s1000_softkey_group": "HW -> OVERSAMPLE",
+        "widget": "segmented_toggle"
+      }
+    },
+    {
+      "id": "hardware.filter_saturation",
+      "mode": "HARDWARE_EMULATION",
+      "manual_page": "HARDWARE",
+      "manual_label": "MF6CN-50 Filter Saturation",
+      "ir_path": "hardware.filter_saturation",
+      "current_v1_path": "filter_saturation",
+      "type": "number",
+      "range": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "default": 0.0,
+      "scope": "global",
+      "models": {
+        "s950": "supported",
+        "s1000": "omitted_by_design"
+      },
+      "ui_hint": {
+        "s950_lcd": "HW: MF6 SAT 0.00",
+        "s1000_softkey_group": "N/A (S1000 uses digital 18 dB/oct filter)",
+        "widget": "rotary_knob"
+      }
+    },
+    {
+      "id": "hardware.output_drive",
+      "mode": "HARDWARE_EMULATION",
+      "manual_page": "HARDWARE",
+      "manual_label": "M5238P/M5220P Output Bus Drive",
+      "ir_path": "hardware.output_drive",
+      "current_v1_path": "output_drive",
+      "type": "number",
+      "range": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "default": 0.0,
+      "scope": "global",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "HW: OUT DRIVE 0.00",
+        "s1000_softkey_group": "HW -> OUT DRIVE",
+        "widget": "rotary_knob"
+      }
+    },
+    {
+      "id": "hardware.input_stage",
+      "mode": "HARDWARE_EMULATION",
+      "manual_page": "REC / HARDWARE",
+      "manual_label": "12-Bit ADC Input Stage (REC LEVEL / Clip / Bit Depth / Anti-Alias)",
+      "ir_path": "samples[id].input_stage",
+      "current_v1_path": "input_stage",
+      "type": "number",
+      "range": {
+        "sample_rate_hz": [
+          7500,
+          48000
+        ],
+        "input_gain_db": [
+          -24.0,
+          36.0
+        ],
+        "clip_knee": [
+          0.0,
+          1.0
+        ],
+        "asymmetry": [
+          -0.25,
+          0.25
+        ],
+        "bit_depth": [
+          2,
+          16
+        ],
+        "noise_floor_db": [
+          -140.0,
+          -20.0
+        ]
+      },
+      "default": {
+        "enabled": false,
+        "sample_rate_hz": 40000,
+        "input_gain_db": 0.0,
+        "clip_knee": 0.0,
+        "asymmetry": 0.0,
+        "anti_alias": true,
+        "bit_depth": 12,
+        "noise_floor_db": -140.0
+      },
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "REC LEVEL knob + ADC Input Stage drawer",
+        "s1000_softkey_group": "REC -> F1:REC (Input Gain / 16-bit ADC)",
+        "widget": "adc_input_stage_panel"
+      }
+    },
+    {
+      "id": "ext.choke_group",
+      "mode": "PERFORMANCE_EXTENSIONS",
+      "manual_page": "EXTENSION",
+      "manual_label": "Exclusive Mute / Choke Group",
+      "ir_path": "program.keygroups[i].extensions.choke_group",
+      "current_v1_path": "keygroups[i].choke_group",
+      "type": "integer",
+      "range": {
+        "min": 0,
+        "max": 8
+      },
+      "default": 0,
+      "scope": "keygroup",
+      "models": {
+        "s950": "supported",
+        "s1000": "supported"
+      },
+      "ui_hint": {
+        "s950_lcd": "EXT: CHOKE GRP 0 (OFF)",
+        "s1000_softkey_group": "EDIT PROG -> F5:KGRP (Mute Group)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "ext.global_trims",
+      "mode": "PERFORMANCE_EXTENSIONS",
+      "manual_page": "EXTENSION",
+      "manual_label": "Global Performance Trims (Cutoff, VCF Amnt, VCA/VCF ADSR, LFO, Vel, Resonance)",
+      "ir_path": "global_trims",
+      "current_v1_path": "trims",
+      "type": "number",
+      "range": {
+        "cutoff": [
+          -99,
+          99
+        ],
+        "amount": [
+          -50,
+          50
+        ],
+        "resonance": [
+          0,
+          100
+        ],
+        "vca_adsr": [
+          -99,
+          99
+        ],
+        "vcf_adsr": [
+          -99,
+          99
+        ],
+        "lfo_rate": [
+          -99,
+          99
+        ],
+        "lfo_depth": [
+          0,
+          99
+        ],
+        "lfo_delay": [
+          -99,
+          99
+        ],
+        "lfo_shape": [
+          "sine",
+          "saw",
+          "square",
+          "s_and_h"
+        ],
+        "lfo_to_filter": [
+          0,
+          99
+        ],
+        "lfo_sync": [
+          false,
+          true
+        ],
+        "vel_to_filter": [
+          0,
+          99
+        ],
+        "vel_to_loudness": [
+          0,
+          99
+        ]
+      },
+      "default": 0,
+      "scope": "global",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "Performance Trim Strip (non-hardware DAW automation offsets)",
+        "s1000_softkey_group": "Performance Trim Strip",
+        "widget": "macro_trim_strip"
+      }
+    },
+    {
+      "id": "ext.voice_limit",
+      "mode": "PERFORMANCE_EXTENSIONS",
+      "manual_page": "EXTENSION",
+      "manual_label": "Polyphony Limit (Mono / 2..8)",
+      "ir_path": "extensions.voice_limit",
+      "current_v1_path": "voice_limit",
+      "type": "integer",
+      "range": {
+        "min": 1,
+        "max": 8
+      },
+      "default": 8,
+      "scope": "global",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "EXT: POLYPHONY 8",
+        "s1000_softkey_group": "EDIT PROG -> F1:PROG (Polyphony)",
+        "widget": "int_encoder"
+      }
+    },
+    {
+      "id": "ext.glide",
+      "mode": "PERFORMANCE_EXTENSIONS",
+      "manual_page": "EXTENSION",
+      "manual_label": "Portamento / Glide (On/Off + Time ms)",
+      "ir_path": "extensions.glide",
+      "current_v1_path": null,
+      "type": "number",
+      "range": {
+        "enabled": [
+          false,
+          true
+        ],
+        "time_ms": [
+          0.0,
+          3000.0
+        ]
+      },
+      "default": {
+        "enabled": false,
+        "time_ms": 120.0
+      },
+      "scope": "global",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "EXT: GLIDE OFF 120ms",
+        "s1000_softkey_group": "EXT: GLIDE",
+        "widget": "toggle_plus_knob"
+      }
+    },
+    {
+      "id": "ext.wide",
+      "mode": "PERFORMANCE_EXTENSIONS",
+      "manual_page": "EXTENSION",
+      "manual_label": "Wide Stereo Unison (On/Off, Detune, Spread, Start Offset)",
+      "ir_path": "extensions.wide",
+      "current_v1_path": null,
+      "type": "number",
+      "range": {
+        "enabled": [
+          false,
+          true
+        ],
+        "detune_cents": [
+          0.0,
+          50.0
+        ],
+        "spread_pct": [
+          0.0,
+          100.0
+        ],
+        "start_offset": [
+          false,
+          true
+        ]
+      },
+      "default": {
+        "enabled": false,
+        "detune_cents": 10.0,
+        "spread_pct": 70.0,
+        "start_offset": true
+      },
+      "scope": "global",
+      "models": {
+        "s950": "partial",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "EXT: WIDE OFF +/-10ct 70%",
+        "s1000_softkey_group": "EXT: WIDE",
+        "widget": "wide_panel"
+      }
+    },
+    {
+      "id": "s1000.ui.graphic_lcd_and_softkeys",
+      "mode": "S1000_EXTENSIONS",
+      "manual_page": "S1000 FRONT PANEL",
+      "manual_label": "40x8 / 240x64 Graphic LCD + F1-F8 Softkeys",
+      "ir_path": null,
+      "current_v1_path": null,
+      "type": "ui_surface",
+      "range": {
+        "columns": 40,
+        "rows": 8,
+        "pixels": [
+          240,
+          64
+        ],
+        "softkeys": 8
+      },
+      "default": null,
+      "scope": "ui",
+      "models": {
+        "s950": "omitted_by_design",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "Hidden in S950 mode (uses 40x2 text LCD)",
+        "s1000_softkey_group": "F1..F8 bottom softkey bar + 240x64 waveform/envelope canvas",
+        "widget": "s1000_graphic_lcd"
+      }
+    },
+    {
+      "id": "s1000.sample.stereo_channels",
+      "mode": "S1000_EXTENSIONS",
+      "manual_page": "S1000 EDIT SAMPLE -> F1:SMPL",
+      "manual_label": "16-Bit Stereo Sample (-L / -R Paired)",
+      "ir_path": "samples[id].channels",
+      "current_v1_path": null,
+      "type": "enum",
+      "range": [
+        "mono",
+        "stereo"
+      ],
+      "default": "mono",
+      "scope": "sample",
+      "models": {
+        "s950": "omitted_by_design",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "Hidden in S950 mode (mono 12-bit only)",
+        "s1000_softkey_group": "EDIT SAMPLE -> F1:SMPL (Mono/Stereo -L/-R)",
+        "widget": "channel_mode_badge"
+      }
+    },
+    {
+      "id": "s1000.keygroup.four_velocity_zones",
+      "mode": "S1000_EXTENSIONS",
+      "manual_page": "S1000 EDIT PROG -> F6:VEL",
+      "manual_label": "4 Velocity Zones with Ranges & Crossfade",
+      "ir_path": "program.keygroups[i].zones[0..3]",
+      "current_v1_path": null,
+      "type": "integer",
+      "range": {
+        "max_zones": 4,
+        "velocity_low": [
+          0,
+          127
+        ],
+        "velocity_high": [
+          0,
+          127
+        ],
+        "velocity_crossfade": [
+          false,
+          true
+        ]
+      },
+      "default": 4,
+      "scope": "zone",
+      "models": {
+        "s950": "omitted_by_design",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "Hidden in S950 mode (2-zone Soft/Loud switch only)",
+        "s1000_softkey_group": "EDIT PROG -> F6:VEL (Zone 1..4 Grid + Vel Xfade)",
+        "widget": "four_zone_velocity_matrix"
+      }
+    },
+    {
+      "id": "s1000.filter.digital_18db",
+      "mode": "S1000_EXTENSIONS",
+      "manual_page": "S1000 EDIT PROG -> F8:FILT",
+      "manual_label": "Digital 18 dB/oct Lowpass Filter",
+      "ir_path": "hardware.filter_topology",
+      "current_v1_path": null,
+      "type": "enum",
+      "range": [
+        "mf6_analog_36db_lowpass",
+        "digital_18db_lowpass"
+      ],
+      "default": "mf6_analog_36db_lowpass",
+      "scope": "global",
+      "models": {
+        "s950": "supported",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "Locked to MF6 36 dB/oct in S950 mode",
+        "s1000_softkey_group": "EDIT PROG -> F8:FILT (18 dB/oct Digital LP)",
+        "widget": "model_locked_badge"
+      }
+    },
+    {
+      "id": "s1000.modulation.lfo1_lfo2_env2",
+      "mode": "S1000_EXTENSIONS",
+      "manual_page": "S1000 EDIT PROG -> F4:LFO1 / F7:ENV1 / F8:FILT",
+      "manual_label": "Program LFO1/LFO2 + Multi-Stage ENV1/ENV2",
+      "ir_path": "program.s1000_modulation",
+      "current_v1_path": null,
+      "type": "number",
+      "range": {
+        "lfos": [
+          "lfo1_pitch_filter_amp",
+          "lfo2_pan"
+        ],
+        "envelopes": [
+          "env1_amp",
+          "env2_filter_pitch_4rate_4level"
+        ]
+      },
+      "default": null,
+      "scope": "program",
+      "models": {
+        "s950": "omitted_by_design",
+        "s1000": "planned"
+      },
+      "ui_hint": {
+        "s950_lcd": "Hidden in S950 mode",
+        "s1000_softkey_group": "EDIT PROG -> F4:LFO1 / F7:ENV1 / F8:ENV2",
+        "widget": "s1000_mod_matrix"
+      }
+    },
+    {
+      "id": "s1000.timestretch.cyclic_intell",
+      "mode": "S1000_EXTENSIONS",
+      "manual_page": "S1000 EDIT SAMPLE -> F6:ED.2 -> TIME",
+      "manual_label": "TIMESTRETCH (CYCLIC / INTELL, Cycle / Width / Qual)",
+      "ir_path": "samples[id].timestretch",
+      "current_v1_path": "timestretch",
+      "type": "enum",
+      "range": {
+        "mode": [
+          "cyclic",
+          "intell"
+        ],
+        "ratio": [
+          0.25,
+          4.0
+        ],
+        "cycle_samples": [
+          40,
+          4000
+        ],
+        "width": [
+          0,
+          100
+        ],
+        "qual": [
+          0,
+          100
+        ],
+        "clean": [
+          false,
+          true
+        ]
+      },
+      "default": {
+        "enabled": false,
+        "mode": "cyclic",
+        "ratio": 1.0,
+        "cycle_samples": 400,
+        "width": 50,
+        "qual": 50,
+        "clean": false
+      },
+      "scope": "sample",
+      "models": {
+        "s950": "supported",
+        "s1000": "supported"
+      },
+      "ui_hint": {
+        "s950_lcd": "Exposed on EDIT SAMPLE p. 14 (ratio/D-time mapped to cycle_samples)",
+        "s1000_softkey_group": "EDIT SAMPLE -> F6:ED.2 -> TIME (CYCLIC / INTELL)",
+        "widget": "s1000_timestretch_panel"
+      }
+    }
+  ]
+}

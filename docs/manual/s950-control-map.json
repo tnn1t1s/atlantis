@@ -1,0 +1,2066 @@
+{
+  "schema_version": "1.0.0",
+  "instrument": "Akai S950 MIDI Digital Sampler",
+  "source": {
+    "primary_manual": "/Users/davidpalaitis/Developer/akai/atlantis/docs/manual/S950ownersmanual_djvu.txt",
+    "manual_title": "AKAI professional S950 MIDI DIGITAL SAMPLER Owner's Manual",
+    "notes": [
+      "All S950 mode names, page numbers, LCD strings, parameter names, defaults, and ranges are extracted directly from the official Akai S950 Owner's Manual OCR text.",
+      "Where the manual omits an explicit numeric min/max bound or differs slightly between sections (e.g., p. 6 overview states 198 programs max while p. 74 specifications states 99 programs max), both facts are explicitly noted.",
+      "In the manual's LCD transcripts, '>' denotes the page-number cursor indicator at top-left, and '#' (OCR'd variously as #, *, i, t, $, ^, f) marks editable cursor-stop fields."
+    ]
+  },
+  "hardware_specifications": {
+    "verified_from_manual": true,
+    "manual_pages": [6, 74, 75],
+    "system": "Digital sampling (12-bit sampling / 16-bit processing)",
+    "sampling_rate_hz": {
+      "min": 7500,
+      "max": 48000,
+      "continuously_variable": true
+    },
+    "audio_bandwidth_hz": {
+      "min": 3000,
+      "max": 19200,
+      "manual_rec_page_display_max_hz": 19000,
+      "continuously_variable": true,
+      "note": "Manual p. 6 and p. 74 state 3kHz - 19.2kHz; REC bandwidth screen on p. 17 prints '(3000Hz to 19,000Hz)'."
+    },
+    "sampling_time_seconds": {
+      "base_750kb_min_at_full_bw": 9.89,
+      "base_750kb_max_at_min_bw": 63.3,
+      "expanded_2250kb_note": "Nearly 30 seconds at full bandwidth and over 3 minutes at lowest bandwidth with 2x EXM006 boards (p. 6)."
+    },
+    "polyphony_voices": 8,
+    "internal_memory_kb": {
+      "base": 750,
+      "expanded_max": 2250,
+      "expansion_option": "Up to 2x EXM006 Memory Expansion Boards"
+    },
+    "max_samples": 99,
+    "max_programs": {
+      "specifications_p74": 99,
+      "overview_p6": 198
+    },
+    "data_storage": "3.5 inch floppy disk drive (DD and HD disks); optional IB105 Atari/Supra hard disk & CD/DAT digital audio interface",
+    "naming_charset": {
+      "max_length": 10,
+      "case": "uppercase",
+      "characters": "A-Z, 0-9, #, +, -, space",
+      "manual_page": 13
+    },
+    "dimensions_mm": {
+      "width": 482.6,
+      "height": 132.6,
+      "depth": 410,
+      "rack_units": "3U EIA rack mount (manual p. 74)"
+    },
+    "weight_kg": 10.8
+  },
+  "physical_front_panel_controls": {
+    "display": {
+      "id": "lcd",
+      "type": "character_lcd",
+      "columns": 40,
+      "rows": 2,
+      "verified_from_manual": true,
+      "manual_pages": [5, 10, 18],
+      "capabilities": [
+        "2-line alphanumeric display",
+        "Flashing block/character cursor on active field",
+        "Line 2 bar-graph input level meter with threshold marker ('T' armed / '#' recording) and right-hand overload dots (REC & UTILITY p. 04)",
+        "Progress arrows on line 1 during sampling (REC) and two rows of dots during floppy format (DISK p. 09)"
+      ]
+    },
+    "power_and_display_controls": [
+      {
+        "id": "power",
+        "label": "POWER",
+        "type": "push_button_switch",
+        "location": "far_left",
+        "verified_from_manual": true,
+        "manual_pages": [5, 10],
+        "function": "Mains power switch; auto-loads inserted floppy disk on power-up (~40s)."
+      },
+      {
+        "id": "contrast",
+        "label": "CONTRAST",
+        "type": "rotary_knob",
+        "location": "left_of_lcd",
+        "verified_from_manual": true,
+        "manual_pages": [5, 10],
+        "function": "Adjusts LCD viewing contrast."
+      },
+      {
+        "id": "midi_receive_led",
+        "label": "MIDI RECEIVE",
+        "type": "led_indicator",
+        "color": "red",
+        "location": "right_of_lcd",
+        "verified_from_manual": true,
+        "manual_pages": [15],
+        "function": "Illuminates whenever incoming MIDI data is received."
+      }
+    ],
+    "mode_buttons": [
+      {
+        "id": "mode_play",
+        "order": 1,
+        "label": "PLAY",
+        "has_led": true,
+        "paged": false,
+        "verified_from_manual": true,
+        "manual_pages": [9, 10, 14],
+        "function": "Selects Play mode to view and recall programs."
+      },
+      {
+        "id": "mode_rec",
+        "order": 2,
+        "label": "REC",
+        "has_led": true,
+        "paged": true,
+        "page_numbering": "unnumbered_sequential",
+        "verified_from_manual": true,
+        "manual_pages": [9, 10, 16],
+        "function": "Enters sampling/record workflow."
+      },
+      {
+        "id": "mode_edit_sample",
+        "order": 3,
+        "label": "EDIT SAMPLE",
+        "has_led": true,
+        "paged": true,
+        "page_numbering": "01-14",
+        "verified_from_manual": true,
+        "manual_pages": [9, 10, 21, 30],
+        "function": "Sample management, tuning, playback mode, trim, loop, crossfade loop, resample/discard, splice, timestretch. LED stays solid while computing (e.g., Timestretch) and resumes flashing when done."
+      },
+      {
+        "id": "mode_edit_program",
+        "order": 4,
+        "label": "EDIT PROGRAM",
+        "has_led": true,
+        "paged": true,
+        "page_numbering": "01-17",
+        "verified_from_manual": true,
+        "manual_pages": [9, 10, 32, 43],
+        "function": "Program management, keygroup mapping, velocity switching, filter/amplitude envelopes, velocity sensitivity, warp, LFO, MIDI offset, output routing."
+      },
+      {
+        "id": "mode_midi",
+        "order": 5,
+        "label": "MIDI",
+        "has_led": true,
+        "paged": true,
+        "page_numbering": "01-05",
+        "verified_from_manual": true,
+        "manual_pages": [9, 10, 44],
+        "function": "Global MIDI channel, OMNI, PB test note, incoming MIDI monitor, program change/CC07/pitch bend range, RS232 control."
+      },
+      {
+        "id": "mode_utility",
+        "order": 6,
+        "label": "UTILITY",
+        "has_led": true,
+        "paged": true,
+        "page_numbering": "01-04",
+        "verified_from_manual": true,
+        "manual_pages": [9, 10, 48],
+        "function": "Programming the Akai ME35T audio/drum-pad-to-MIDI converter."
+      },
+      {
+        "id": "mode_disk",
+        "order": 7,
+        "label": "DISK",
+        "has_led": true,
+        "paged": true,
+        "page_numbering": "01-12",
+        "verified_from_manual": true,
+        "manual_pages": [9, 10, 50],
+        "function": "Floppy/hard-disk load, save, erase, format, ME35T drum settings, MIDI hard-disk volume load, park hard disk."
+      },
+      {
+        "id": "mode_master_tune",
+        "order": 8,
+        "label": "MASTER TUNE",
+        "has_led": false,
+        "paged": false,
+        "verified_from_manual": true,
+        "manual_pages": [9, 10, 57],
+        "function": "Global fine tuning of the S950 using the CONTROL knob."
+      }
+    ],
+    "front_panel_chart": {
+      "id": "quick_ref_chart",
+      "location": "directly_underneath_mode_buttons",
+      "columns": ["EDIT SAMPLE", "EDIT PROGRAM", "DISK"],
+      "verified_from_manual": true,
+      "manual_page": 10,
+      "description": "Printed 3-column silkscreen reference chart listing the most commonly used numbered pages in EDIT SAMPLE, EDIT PROGRAM, and DISK for direct 2-digit keypad page jumping."
+    },
+    "keypad_and_navigation": {
+      "numeric_keypad": {
+        "id": "numeric_keypad",
+        "color": "blue",
+        "keys": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+        "verified_from_manual": true,
+        "manual_pages": [5, 9, 10],
+        "function": "Direct numeric data entry, 1- or 2-digit program selection in PLAY, and 2-digit direct page jump when cursor is on top-left page number in paged modes."
+      },
+      "cursor_and_entry_keys": [
+        {
+          "id": "cursor_left",
+          "label": "CURSOR <",
+          "verified_from_manual": true,
+          "manual_pages": [9, 10, 13],
+          "function": "Moves cursor one field left (or backsteps character in LETTER mode)."
+        },
+        {
+          "id": "cursor_right",
+          "label": "CURSOR >",
+          "verified_from_manual": true,
+          "manual_pages": [9, 10, 13],
+          "function": "Moves cursor one field right (or advances character in LETTER mode)."
+        },
+        {
+          "id": "page_up",
+          "label": "PAGE UP",
+          "verified_from_manual": true,
+          "manual_pages": [9, 10],
+          "function": "Moves to previous page within current mode."
+        },
+        {
+          "id": "page_down",
+          "label": "PAGE DOWN",
+          "verified_from_manual": true,
+          "manual_pages": [9, 10],
+          "function": "Moves to next page within current mode."
+        },
+        {
+          "id": "on_plus",
+          "label": "ON (+)",
+          "verified_from_manual": true,
+          "manual_pages": [9, 10, 13, 34],
+          "function": "Toggles boolean ON, enters '+' sign for signed numbers or names, copies keygroup on EDIT PROGRAM p. 03."
+        },
+        {
+          "id": "off_minus",
+          "label": "OFF (-)",
+          "verified_from_manual": true,
+          "manual_pages": [9, 10, 13, 21, 34],
+          "function": "Toggles boolean OFF, enters '-' sign for signed numbers or names, deletes sample/program on p. 01 or keygroup on EDIT PROGRAM p. 03."
+        },
+        {
+          "id": "letter",
+          "label": "LETTER",
+          "verified_from_manual": true,
+          "manual_pages": [9, 13, 16],
+          "function": "Enters typewriter naming mode (10 uppercase chars via CONTROL wheel, numeric keypad, SPACE, ON/OFF)."
+        },
+        {
+          "id": "space",
+          "label": "SPACE",
+          "verified_from_manual": true,
+          "manual_pages": [10, 13],
+          "function": "Dual function: inserts space in LETTER mode; outside LETTER mode acts as a 2-position bookmark toggle jumping back and forth between the last two pages where data entry occurred."
+        },
+        {
+          "id": "ent",
+          "label": "ENT",
+          "verified_from_manual": true,
+          "manual_pages": [9, 13, 18, 21, 27],
+          "function": "Confirms/enters data, commits names, executes destructive/compute actions (AUTOLOOP, CROSSFADE, DISCARD, RESAMPLE, TIMESTRETCH, DISK load/save/format), and plays sample on final REC screen."
+        },
+        {
+          "id": "pb",
+          "label": "PB",
+          "verified_from_manual": true,
+          "manual_pages": [9, 22, 44],
+          "function": "Audition/playback trigger without MIDI keyboard; sends configured MIDI TEST channel/note/velocity (default ch 1, C3 60, vel 64) and also transmits out MIDI OUT."
+        }
+      ],
+      "control_wheel": {
+        "id": "control_wheel",
+        "label": "CONTROL",
+        "type": "rotary_jog_wheel",
+        "color": "grey",
+        "verified_from_manual": true,
+        "manual_pages": [5, 9, 10, 13, 18, 57],
+        "function": "Scrolls programs in PLAY, scrolls pages when cursor is on page number, increments/decrements parameter values, scrolls sample/program names, scrolls alphabet in LETTER mode, sets trigger threshold in REC, and tunes pitch in MASTER TUNE."
+      }
+    },
+    "audio_knobs_and_jacks": [
+      {
+        "id": "rec_level",
+        "label": "REC LEVEL",
+        "type": "rotary_knob",
+        "verified_from_manual": true,
+        "manual_pages": [18, 19],
+        "function": "Sets analog sampling input gain for MIC/LINE inputs."
+      },
+      {
+        "id": "monitor_level",
+        "label": "MONITOR LEVEL",
+        "faceplate_silkscreen_label": "MONITOR",
+        "type": "rotary_knob",
+        "verified_from_manual": true,
+        "manual_pages": [18, 19],
+        "function": "Controls monitoring level of incoming audio signal through MONO MIX output during sampling."
+      },
+      {
+        "id": "output_level",
+        "label": "OUTPUT (MIX / PHONES)",
+        "type": "rotary_knob",
+        "verified_from_manual": false,
+        "verification_source": "S950 front panel silkscreen / docs/s950-front-panel.svg",
+        "function": "Controls main MIX and HEADPHONES output level."
+      },
+      {
+        "id": "mic_in",
+        "label": "MIC",
+        "type": "quarter_inch_jack",
+        "verified_from_manual": true,
+        "manual_pages": [16, 19, 74],
+        "function": "Front-panel microphone input."
+      },
+      {
+        "id": "line_in",
+        "label": "LINE",
+        "type": "quarter_inch_jack",
+        "verified_from_manual": true,
+        "manual_pages": [16, 19, 74],
+        "function": "Front-panel line-level audio input."
+      },
+      {
+        "id": "rec_pb_footswitch",
+        "label": "REC/PB (Record Trigger In)",
+        "type": "quarter_inch_jack",
+        "verified_from_manual": true,
+        "manual_pages": [18, 74],
+        "function": "Footswitch input for triggering sampling (REC trigger mode 2) or playback."
+      },
+      {
+        "id": "headphones_out",
+        "label": "HEADPHONES",
+        "type": "quarter_inch_jack",
+        "verified_from_manual": false,
+        "verification_source": "S950 front panel silkscreen / docs/s950-front-panel.svg",
+        "function": "Front-panel stereo headphone output."
+      }
+    ],
+    "floppy_drive": {
+      "id": "floppy_disk_drive",
+      "label": "FLOPPY DISK DRIVE",
+      "media": "3.5 inch DD and HD floppy disks",
+      "controls": ["push_tab_eject_button", "red_activity_led"],
+      "verified_from_manual": true,
+      "manual_pages": [5, 50, 74]
+    },
+    "rear_panel_io_summary": {
+      "verified_from_manual": true,
+      "manual_pages": [4, 6, 46, 69, 74],
+      "audio_outputs": [
+        "MIX OUT (mono mix of all 8 voices + input monitor)",
+        "LEFT OUT (voices 1-4)",
+        "RIGHT OUT (voices 5-8)",
+        "INDIVIDUAL OUTPUTS 1-8 (8 monophonic assignable outputs)"
+      ],
+      "digital_and_midi": [
+        "MIDI IN",
+        "MIDI OUT",
+        "MIDI THRU",
+        "RS232 multipin port",
+        "Optional IB105: Atari/Supra hard disk interface + CD/DAT digital fibre optic & phono inputs"
+      ]
+    }
+  },
+  "lcd_idioms": {
+    "dimensions": "40x2",
+    "verified_from_manual": true,
+    "conventions": [
+      {
+        "pattern": ">NN ...",
+        "meaning": "Top-left numbered page prefix (01..17 depending on mode). When cursor flashes on NN, user can type a 2-digit page number on keypad or turn CONTROL wheel to jump pages."
+      },
+      {
+        "pattern": "KG# (or ALL)",
+        "meaning": "Bottom-left keygroup context selector on EDIT PROGRAM pages 04..17. Allows switching active keygroup or selecting ALL for simultaneous program-wide editing without returning to page 03."
+      },
+      {
+        "pattern": "(1), (2), (3)",
+        "meaning": "Inline enumerated choice syntax selected by pressing the corresponding digit on the blue keypad or scrolling CONTROL."
+      },
+      {
+        "pattern": "(ENT) or Do_",
+        "meaning": "Action trigger field; move cursor onto field and press ENT to execute."
+      },
+      {
+        "pattern": "Mem ##% / Vol ##%",
+        "meaning": "Right-aligned memory utilization or disk volume utilization percentage."
+      },
+      {
+        "pattern": "OOPS! <message>",
+        "meaning": "Error alert banner accompanied by all red mode LEDs flashing (e.g., 'OOPS! Disk not mounted', 'OOPS! Memory sample space is full', 'OOPS! Disk is write protected...', 'OOPS! Bad data from disk')."
+      },
+      {
+        "pattern": "Bar-graph meter + T/# + ...",
+        "meaning": "Line 2 real-time input level meter in REC trigger page and UTILITY p. 04; 'T' marks threshold (changes to '#' while recording), right-hand dots indicate overload/clipping."
+      }
+    ]
+  },
+  "modes": {
+    "PLAY": {
+      "mode_button": "PLAY",
+      "paged": false,
+      "manual_pages": [14, 15],
+      "summary": "Views all programs in memory and selects the active program for MIDI playback.",
+      "screens": [
+        {
+          "id": "play_main",
+          "page": null,
+          "manual_page": 14,
+          "lcd_format": {
+            "description": "Horizontal scrolling list of numbered programs in memory; selected program shifts to far left with flashing cursor on its program number."
+          },
+          "parameters": [
+            {
+              "name": "Program Select",
+              "input_methods": ["CONTROL wheel (scroll)", "numeric keypad (1-digit if <10 programs, 2-digit if >=10)", "MIDI Program Change"],
+              "range": "1..99 (or up to programs loaded in memory)",
+              "unit": "program index"
+            }
+          ]
+        }
+      ]
+    },
+    "REC": {
+      "mode_button": "REC",
+      "paged": true,
+      "page_numbering": "unnumbered_sequential",
+      "manual_pages": [16, 17, 18, 61],
+      "notes": "Manual p. 10 notes REC pages are navigated sequentially via PAGE UP/DOWN or CONTROL without page numbers on screen. The KWIKREF chart on p. 61 informally cites Bandwidth as Page 04, Recording Time as Page 05, Pitch as Page 06, and Trig Level as Page 08 (omitting the optional IB105 Digital Audio screen).",
+      "pages": [
+        {
+          "sequence_index": 1,
+          "kwikref_page": "01",
+          "manual_page": 16,
+          "title": "Sample Name",
+          "lcd_lines": [
+            "NAME OF SAMPLE TO BE RECORDED",
+            "TONE"
+          ],
+          "parameters": [
+            {
+              "name": "Sample Name",
+              "type": "string",
+              "max_length": 10,
+              "default": "TONE (when memory empty)",
+              "input_methods": ["LETTER + CONTROL/keypad/SPACE/ON/OFF + ENT"],
+              "note": "Must enter a unique name or existing sample with same name is overwritten."
+            }
+          ]
+        },
+        {
+          "sequence_index": 2,
+          "kwikref_page": "02",
+          "manual_page": 16,
+          "title": "Monitor Program Select",
+          "lcd_lines": [
+            "NAME OF SAMPLE TO BE MONITORED",
+            "Monitor"
+          ],
+          "parameters": [
+            {
+              "name": "Monitor Mode / Program",
+              "type": "enum_or_program_name",
+              "default": "Monitor",
+              "input_methods": ["CONTROL wheel"],
+              "note": "Monitors raw sample directly ('Monitor') or in context of an existing program (see p. 71)."
+            }
+          ]
+        },
+        {
+          "sequence_index": 3,
+          "kwikref_page": "03",
+          "manual_page": 16,
+          "title": "Audio Source",
+          "lcd_lines": [
+            "AUDIO SOURCE: Analog input (1),",
+            "Digital fibre optic (2), Phono (3) #"
+          ],
+          "parameters": [
+            {
+              "name": "Audio Source",
+              "type": "enum",
+              "options": {
+                "1": "Analog input (front MIC/LINE)",
+                "2": "Digital fibre optic (IB105 option)",
+                "3": "Phono digital (IB105 option)"
+              },
+              "default": 1,
+              "input_methods": ["numeric keypad", "CONTROL wheel"]
+            }
+          ]
+        },
+        {
+          "sequence_index": 4,
+          "kwikref_page": null,
+          "manual_page": 17,
+          "title": "Digital Audio Rate (IB105 Option)",
+          "lcd_lines": [
+            "DIGITAL AUDIO",
+            "CD 44kHz (1), DAT 32kHz (2), 48kHz (3) #"
+          ],
+          "parameters": [
+            {
+              "name": "Digital Audio Sample Rate",
+              "type": "enum",
+              "options": {
+                "1": "CD 44kHz",
+                "2": "DAT 32kHz",
+                "3": "48kHz"
+              },
+              "requires_option": "IB105",
+              "input_methods": ["numeric keypad", "CONTROL wheel"]
+            }
+          ]
+        },
+        {
+          "sequence_index": 5,
+          "kwikref_page": "04",
+          "manual_page": 17,
+          "title": "Audio Bandwidth",
+          "lcd_lines": [
+            "AUDIO BANDWIDTH (3000Hz to 19,000Hz)",
+            "##,###Hz"
+          ],
+          "parameters": [
+            {
+              "name": "Audio Bandwidth",
+              "type": "integer",
+              "min": 3000,
+              "max": 19200,
+              "display_range_label": "3000Hz to 19,000Hz",
+              "unit": "Hz",
+              "input_methods": ["5-digit numeric keypad + ENT", "CONTROL wheel"],
+              "note": "Controls continuously variable sampling rate (7.5kHz - 48.0kHz; Fs = 2.5 * bandwidth)."
+            }
+          ]
+        },
+        {
+          "sequence_index": 6,
+          "kwikref_page": "05",
+          "manual_page": 17,
+          "title": "Recording Time",
+          "lcd_lines": [
+            "RECORDING TIME (250mS to ##,###mS)",
+            "**,***mS"
+          ],
+          "parameters": [
+            {
+              "name": "Recording Time",
+              "type": "integer",
+              "min": 250,
+              "max": "dynamic (depends on selected bandwidth and remaining RAM; 6-digit with EXM006)",
+              "unit": "ms",
+              "input_methods": ["5-digit (or 6-digit expanded) numeric keypad + ENT", "CONTROL wheel"]
+            }
+          ]
+        },
+        {
+          "sequence_index": 7,
+          "kwikref_page": "06",
+          "manual_page": 17,
+          "title": "Pitch of Sound Being Recorded",
+          "lcd_lines": [
+            "PITCH OF SOUND BEING RECORDED: ##",
+            ""
+          ],
+          "parameters": [
+            {
+              "name": "Nominal Pitch",
+              "type": "midi_note",
+              "default": "C3 (60)",
+              "unit": "MIDI note",
+              "input_methods": ["MIDI keyboard note press", "CONTROL wheel (keypad entry not possible)"]
+            }
+          ]
+        },
+        {
+          "sequence_index": 8,
+          "kwikref_page": "07",
+          "manual_page": 18,
+          "title": "Start Sampling Trigger Source",
+          "lcd_lines": [
+            "START SAMPLING WITH - Any key (1)",
+            "Footswitch (2), Audio level (3) #"
+          ],
+          "parameters": [
+            {
+              "name": "Trigger Source",
+              "type": "enum",
+              "options": {
+                "1": "Any key (keypad)",
+                "2": "Footswitch (front REC/PB jack)",
+                "3": "Audio level (threshold)"
+              },
+              "default": 3,
+              "input_methods": ["numeric keypad"]
+            }
+          ]
+        },
+        {
+          "sequence_index": 9,
+          "kwikref_page": "08",
+          "manual_page": 18,
+          "title": "Trigger Level & Record Arm",
+          "lcd_lines": [
+            "KNOB SETS TRIG LEVEL. ANY KEY WHEN READY",
+            "[bar-graph meter] T             ......"
+          ],
+          "parameters": [
+            {
+              "name": "Audio Trigger Threshold",
+              "type": "bar_position",
+              "input_methods": ["CONTROL wheel"],
+              "note": "Press any keypad key to arm; top line fills with arrows during capture and 'T' changes to '#'. Right-hand dots indicate ADC overload."
+            }
+          ]
+        },
+        {
+          "sequence_index": 10,
+          "kwikref_page": "09",
+          "manual_page": 18,
+          "title": "Audition Recorded Sample",
+          "lcd_lines": [
+            "HIT ENT TO PLAY",
+            ""
+          ],
+          "parameters": [
+            {
+              "name": "Play Sample",
+              "type": "action",
+              "input_methods": ["ENT button"],
+              "note": "Plays entire recorded sample without needing a MIDI keyboard."
+            }
+          ]
+        }
+      ]
+    },
+    "EDIT_SAMPLE": {
+      "mode_button": "EDIT SAMPLE",
+      "paged": true,
+      "page_numbering": "01-14",
+      "manual_pages": [21, 22, 23, 24, 26, 27, 28, 29, 30, 31],
+      "pages": [
+        {
+          "page": "01",
+          "manual_page": 21,
+          "title": "Select / Copy / Rename / Delete Sample",
+          "lcd_lines": [
+            ">01 #Select, Copy   ##########",
+            "SAMPLE #Rename, Delete (-) ##########"
+          ],
+          "parameters": [
+            {
+              "name": "Select / Copy Sample",
+              "type": "sample_name",
+              "max_length": 10,
+              "input_methods": ["CONTROL wheel + ENT (select)", "LETTER + new name + ENT (copy)"]
+            },
+            {
+              "name": "Rename / Delete Sample",
+              "type": "sample_name_or_action",
+              "input_methods": ["LETTER + new name + ENT (rename)", "OFF (-) + ENT (destructive delete)"]
+            }
+          ]
+        },
+        {
+          "page": "02",
+          "manual_page": 21,
+          "title": "Monitor / Select Program Context",
+          "lcd_lines": [
+            ">02 Select program  Monitor",
+            ""
+          ],
+          "parameters": [
+            {
+              "name": "Monitor Program",
+              "type": "enum_or_program_name",
+              "default": "Monitor",
+              "input_methods": ["CONTROL wheel"],
+              "note": "Audition sample standalone ('Monitor') or inside a program containing it (p. 71)."
+            }
+          ]
+        },
+        {
+          "page": "03",
+          "manual_page": 22,
+          "title": "Loudness / Nominal Pitch / Fine Pitch",
+          "lcd_lines": [
+            ">03 #Loudness #Nom pitch #Fine pitch",
+            "       +00       C3 60      +00"
+          ],
+          "parameters": [
+            {
+              "name": "Loudness",
+              "type": "signed_integer",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "unit": "arbitrary velocity-based level units (not dB)",
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"],
+              "note": "Manual p. 22: velocity-based parameter; +50 eliminates velocity dynamics, -50 makes velocity dynamics extreme."
+            },
+            {
+              "name": "Nom pitch",
+              "type": "midi_note",
+              "default": "C3 60",
+              "unit": "semitones / MIDI note",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Fine pitch",
+              "type": "signed_integer",
+              "default": 0,
+              "unit": "fine tuning units (cents/16ths-of-semitone; exact bound not printed in manual)",
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"]
+            }
+          ]
+        },
+        {
+          "page": "04",
+          "manual_page": 22,
+          "title": "Replay Mode",
+          "lcd_lines": [
+            ">04 #REPLAY MODE  One shot (1)",
+            "    Looping (2), Alternating (3) #"
+          ],
+          "parameters": [
+            {
+              "name": "Replay Mode",
+              "type": "enum",
+              "options": {
+                "1": "One shot",
+                "2": "Looping (forward loop)",
+                "3": "Alternating (backwards/forwards ping-pong loop)"
+              },
+              "default": 1,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            }
+          ]
+        },
+        {
+          "page": "05",
+          "manual_page": 23,
+          "title": "Time Direction",
+          "lcd_lines": [
+            ">05 #TIME DIRECTION",
+            "    Normal (1), Reverse (2) #"
+          ],
+          "parameters": [
+            {
+              "name": "Time Direction",
+              "type": "enum",
+              "options": {
+                "1": "Normal",
+                "2": "Reverse"
+              },
+              "default": 1,
+              "input_methods": ["numeric keypad", "CONTROL wheel"]
+            }
+          ]
+        },
+        {
+          "page": "06",
+          "manual_page": 23,
+          "title": "Start Point",
+          "lcd_lines": [
+            ">06 START POINT #Coarse #Fine #AUTO",
+            "    (0 - ##,###)  0,000         01"
+          ],
+          "parameters": [
+            {
+              "name": "Start Point Coarse",
+              "type": "integer",
+              "min": 0,
+              "max": "sample_end_limit",
+              "default": 0,
+              "unit": "sample points",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Start Point Fine",
+              "type": "integer",
+              "unit": "sample points",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "AUTO Start Threshold",
+              "type": "integer_action",
+              "min": 1,
+              "max": 99,
+              "default": 1,
+              "unit": "signal level threshold",
+              "input_methods": ["numeric keypad / CONTROL + ENT"],
+              "note": "01 searches for lowest signal level; 99 searches for highest signal level. Press ENT to locate."
+            }
+          ]
+        },
+        {
+          "page": "07",
+          "manual_page": 24,
+          "title": "End Point",
+          "lcd_lines": [
+            ">07 END POINT  #Coarse  #Fine",
+            "    (000,100-###,###)   #,###"
+          ],
+          "parameters": [
+            {
+              "name": "End Point Coarse",
+              "type": "integer",
+              "min": 100,
+              "max": "sample_length",
+              "unit": "sample points",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "End Point Fine",
+              "type": "integer",
+              "unit": "sample points",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            }
+          ]
+        },
+        {
+          "page": "08",
+          "manual_page": 26,
+          "title": "Loop Length & Autoloop",
+          "lcd_lines": [
+            ">08 LOOP LENGTH #Coarse #Fine #AUTO",
+            "    (# - #,###)   *,***       (ENT)"
+          ],
+          "parameters": [
+            {
+              "name": "Loop Length Coarse",
+              "type": "integer",
+              "default": 2000,
+              "max": "sample_length_limit",
+              "unit": "sample points",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Loop Length Fine",
+              "type": "integer",
+              "unit": "sample points",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "AUTOLOOP",
+              "type": "action",
+              "input_methods": ["ENT button (repeatable)"],
+              "note": "Automatically searches for zero-crossing loop points; each ENT press steps to a shorter candidate loop length."
+            }
+          ]
+        },
+        {
+          "page": "09",
+          "manual_page": 27,
+          "title": "Crossfade Loop",
+          "lcd_lines": [
+            ">09 CROSSFADE LOOP. #Name NEW SAMPLE",
+            "    X-fade length 32000 #Execute Mem 0%"
+          ],
+          "parameters": [
+            {
+              "name": "New Sample Name",
+              "type": "string",
+              "max_length": 10,
+              "default": "NEW SAMPLE",
+              "input_methods": ["LETTER + ENT"]
+            },
+            {
+              "name": "X-fade length",
+              "type": "integer",
+              "default": 32000,
+              "unit": "sample points",
+              "input_methods": ["numeric keypad", "CONTROL wheel"]
+            },
+            {
+              "name": "Execute",
+              "type": "action",
+              "input_methods": ["ENT button"],
+              "note": "Creates a new sample in RAM; requires sufficient free memory (shown by Mem %)."
+            }
+          ]
+        },
+        {
+          "page": "10",
+          "manual_page": 28,
+          "title": "Resample Half Bandwidth / Discard",
+          "lcd_lines": [
+            ">10 #Resample at half bandwidth (ENT)",
+            "    #Discard before start, after end (ENT)"
+          ],
+          "parameters": [
+            {
+              "name": "Resample at half bandwidth",
+              "type": "destructive_action",
+              "input_methods": ["ENT button"],
+              "note": "Halves sample bandwidth in-place to free RAM."
+            },
+            {
+              "name": "Discard before start, after end",
+              "type": "destructive_action",
+              "input_methods": ["ENT button"],
+              "note": "Permanently truncates audio outside Start (p. 06) and End (p. 07) points."
+            }
+          ]
+        },
+        {
+          "page": "11",
+          "manual_page": 28,
+          "title": "Splice Crossfade — Sample Names",
+          "lcd_lines": [
+            ">11 SPLICE #2nd sample name SAMPLE 2",
+            "    X-FADE #New sample name NEW SAMPLE"
+          ],
+          "parameters": [
+            {
+              "name": "2nd sample name",
+              "type": "sample_name",
+              "default": "SAMPLE 2",
+              "input_methods": ["CONTROL wheel"]
+            },
+            {
+              "name": "New sample name",
+              "type": "string",
+              "max_length": 10,
+              "default": "NEW SAMPLE",
+              "input_methods": ["LETTER + ENT"]
+            }
+          ]
+        },
+        {
+          "page": "12",
+          "manual_page": 29,
+          "title": "Splice Crossfade Time",
+          "lcd_lines": [
+            ">12 #Splice crossfade time, (points)",
+            "    (0 - ###) 1000"
+          ],
+          "parameters": [
+            {
+              "name": "Splice crossfade time",
+              "type": "integer",
+              "min": 0,
+              "default": 1000,
+              "unit": "sample points",
+              "input_methods": ["numeric keypad", "CONTROL wheel"]
+            }
+          ]
+        },
+        {
+          "page": "13",
+          "manual_page": 29,
+          "title": "Splice Order & Execute",
+          "lcd_lines": [
+            ">13 #SPLICE ORDER: 1st then 2nd (1),",
+            "    2nd then 1st (2), Together (3) Mem 0%"
+          ],
+          "parameters": [
+            {
+              "name": "Splice Order",
+              "type": "enum_action",
+              "options": {
+                "1": "1st then 2nd (current sample followed by p. 11 sample)",
+                "2": "2nd then 1st",
+                "3": "Together (layered/mixed)"
+              },
+              "input_methods": ["numeric keypad (1, 2, or 3 executes splice)"],
+              "note": "Creates new sample in RAM; original recorded pitches are retained regardless of p. 03 Nom pitch."
+            }
+          ]
+        },
+        {
+          "page": "14",
+          "manual_page": 30,
+          "title": "Timestretch",
+          "lcd_lines": [
+            ">14 STRETCH #New name NEW SAMPLE #200%",
+            "    D-time 1000 #Auto D_ #Mon1/Pol2 2 #Do_"
+          ],
+          "parameters": [
+            {
+              "name": "New name",
+              "type": "string",
+              "max_length": 10,
+              "default": "NEW SAMPLE",
+              "input_methods": ["LETTER + ENT"]
+            },
+            {
+              "name": "Stretch Percentage",
+              "type": "integer",
+              "max": 999,
+              "default": 200,
+              "unit": "%",
+              "input_methods": ["numeric keypad"],
+              "note": "Lengthens (>100%) or compresses (<100%) without changing pitch up to 999%."
+            },
+            {
+              "name": "D-time",
+              "type": "integer",
+              "default": 1000,
+              "unit": "samples/internal window",
+              "input_methods": ["numeric keypad"],
+              "note": "Shorter values sound metallic; longer values introduce tremolo."
+            },
+            {
+              "name": "Auto D",
+              "type": "action",
+              "input_methods": ["ENT button"],
+              "note": "Automatically selects a suitable D-time value."
+            },
+            {
+              "name": "Mon1/Pol2",
+              "type": "enum",
+              "options": {
+                "1": "Monophonic (single tone)",
+                "2": "Polyphonic (vocals, drum loops, chords)"
+              },
+              "default": 2,
+              "input_methods": ["numeric keypad"]
+            },
+            {
+              "name": "Do",
+              "type": "action",
+              "input_methods": ["ENT button"],
+              "note": "Executes stretch into a new sample; EDIT SAMPLE LED stays solid while computing."
+            }
+          ]
+        }
+      ],
+      "hidden_shortcuts": [
+        {
+          "name": "Initiate MIDI Sample Dump (Akai proprietary pre-SDS format)",
+          "manual_page": 84,
+          "procedure": "In EDIT SAMPLE p. 01 select sample, simultaneously press 0 + ON + OFF (LED stops flashing), then press PAGE DOWN. LCD displays 'Sending Sample xxx Over MIDI'."
+        }
+      ]
+    },
+    "EDIT_PROGRAM": {
+      "mode_button": "EDIT PROGRAM",
+      "paged": true,
+      "page_numbering": "01-17",
+      "manual_pages": [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43],
+      "keygroup_context_note": "Pages 04 through 17 display 'KG#' underneath the page number. Users can cursor right once to switch keygroups or select 'ALL' for global program editing without returning to page 03 (p. 35).",
+      "pages": [
+        {
+          "page": "01",
+          "manual_page": 33,
+          "title": "Select / Copy / Rename / Delete Program",
+          "lcd_lines": [
+            ">01 #Select, Copy   ##########",
+            "PROGRAM #Rename, Delete (-) ##########"
+          ],
+          "parameters": [
+            {
+              "name": "Select / Copy Program",
+              "type": "program_name",
+              "max_length": 10,
+              "input_methods": ["CONTROL wheel + ENT (select)", "LETTER + new name + ENT (copy)"],
+              "note": "No 'Program Initialize' function exists; copy/rename an existing program (e.g., TONE PROGRAM) to create a new one."
+            },
+            {
+              "name": "Rename / Delete Program",
+              "type": "program_name_or_action",
+              "input_methods": ["LETTER + new name + ENT (rename)", "OFF (-) + ENT (delete)"]
+            }
+          ]
+        },
+        {
+          "page": "02",
+          "manual_page": 33,
+          "title": "MIDI Program Number / Key-Loudness / Positional Crossfade",
+          "lcd_lines": [
+            ">02 #MIDI prog 1   #Key-loudness +00",
+            "    #Positional crossfade OFF"
+          ],
+          "parameters": [
+            {
+              "name": "MIDI prog",
+              "type": "integer",
+              "min": 1,
+              "max": 127,
+              "default": 1,
+              "unit": "MIDI Program Change number",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Key-loudness",
+              "type": "signed_integer",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "unit": "keyboard loudness tilt",
+              "input_methods": ["CONTROL wheel", "numeric keypad"],
+              "note": "-50 boosts lower octaves / reduces upper; +50 boosts upper / reduces lower."
+            },
+            {
+              "name": "Positional crossfade",
+              "type": "boolean",
+              "options": ["OFF", "ON"],
+              "default": "OFF",
+              "input_methods": ["ON (+)", "OFF (-)"],
+              "note": "Smoothly crossfades overlapping keygroups across the keyboard."
+            }
+          ]
+        },
+        {
+          "page": "03",
+          "manual_page": 34,
+          "title": "Keygroup Management (Select / Put / Get / Copy / Delete)",
+          "lcd_lines": [
+            ">03 KEYGROUP: #Select (1 to #) *",
+            "    #Put_ #Get_ #Copy (+), Delete (-)"
+          ],
+          "parameters": [
+            {
+              "name": "Select Keygroup",
+              "type": "integer_or_all",
+              "options": "1..N or ALL",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Put",
+              "type": "action",
+              "input_methods": ["ENT button"],
+              "note": "Copies active keygroup into clipboard buffer for transfer to another program."
+            },
+            {
+              "name": "Get",
+              "type": "action",
+              "input_methods": ["ENT button"],
+              "note": "Inserts clipboard keygroup into current program."
+            },
+            {
+              "name": "Copy (+) / Delete (-)",
+              "type": "action",
+              "input_methods": ["ON (+) copies selected keygroup (disabled when ALL)", "OFF (-) deletes selected keygroup"]
+            }
+          ]
+        },
+        {
+          "page": "04",
+          "manual_page": 35,
+          "title": "Velocity Switch Threshold",
+          "lcd_lines": [
+            ">04",
+            "#KG# #Velocity switch threshold 128"
+          ],
+          "parameters": [
+            {
+              "name": "Velocity switch threshold",
+              "type": "integer",
+              "min": 0,
+              "max": 128,
+              "default": 128,
+              "unit": "MIDI velocity",
+              "input_methods": ["CONTROL wheel", "numeric keypad"],
+              "note": "Below threshold plays Soft sample; above plays Loud/Hard sample. 128 = Soft sample only; 000 = Loud/Hard sample only."
+            }
+          ]
+        },
+        {
+          "page": "05",
+          "manual_page": 36,
+          "title": "Soft Sample Assignment & Key Range",
+          "lcd_lines": [
+            ">05 #Soft sample TONE       at C3 60",
+            "#KG# #Low key C0 24  #Hi key G8 127"
+          ],
+          "parameters": [
+            {
+              "name": "Soft sample",
+              "type": "sample_name",
+              "input_methods": ["CONTROL wheel + ENT"],
+              "note": "Top-right displays sample's nominal pitch (e.g. 'at C3 60'). If p. 04 threshold = 000, displays 'No soft sample, vlcty thrsh = 0'."
+            },
+            {
+              "name": "Low key",
+              "type": "midi_note",
+              "default": "C0 24",
+              "min": 0,
+              "max": 127,
+              "input_methods": ["CONTROL wheel", "3-digit numeric keypad"]
+            },
+            {
+              "name": "Hi key",
+              "type": "midi_note",
+              "default": "G8 127",
+              "min": 0,
+              "max": 127,
+              "input_methods": ["CONTROL wheel", "3-digit numeric keypad"]
+            }
+          ]
+        },
+        {
+          "page": "06",
+          "manual_page": 36,
+          "title": "Soft Sample Loudness / Filter / Transpose / Fine",
+          "lcd_lines": [
+            ">06 S #Loudness #Filter #Transpose #Fine",
+            "#KG#     +00      99       +00      +00"
+          ],
+          "parameters": [
+            {
+              "name": "Loudness (Soft)",
+              "type": "signed_integer",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "unit": "velocity-based loudness units",
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"],
+              "note": "At +50, keyboard velocity dynamics have no effect on loudness (p. 37)."
+            },
+            {
+              "name": "Filter (Soft)",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 99,
+              "unit": "cutoff index (00 closed .. 99 fully open)",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Transpose (Soft)",
+              "type": "signed_integer",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "unit": "semitones",
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"]
+            },
+            {
+              "name": "Fine (Soft)",
+              "type": "signed_integer",
+              "default": 0,
+              "unit": "fine tune units",
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"]
+            }
+          ]
+        },
+        {
+          "page": "07",
+          "manual_page": 37,
+          "title": "Loud (Hard) Sample Assignment & Key Range",
+          "lcd_lines": [
+            ">07 #Loud sample ########## at C3 60",
+            "#KG# #Low key C0 24  #Hi key G8 127"
+          ],
+          "note": "Manual p. 37: Pages 07 and 08 are identical in function to Pages 05 and 06, operating on the Loud/Hard sample when velocity switching is active.",
+          "parameters": [
+            {
+              "name": "Loud (Hard) sample",
+              "type": "sample_name",
+              "input_methods": ["CONTROL wheel + ENT"]
+            },
+            {
+              "name": "Low key",
+              "type": "midi_note",
+              "min": 0,
+              "max": 127,
+              "input_methods": ["CONTROL wheel", "3-digit numeric keypad"]
+            },
+            {
+              "name": "Hi key",
+              "type": "midi_note",
+              "min": 0,
+              "max": 127,
+              "input_methods": ["CONTROL wheel", "3-digit numeric keypad"]
+            }
+          ]
+        },
+        {
+          "page": "08",
+          "manual_page": 37,
+          "title": "Loud (Hard) Sample Loudness / Filter / Transpose / Fine",
+          "lcd_lines": [
+            ">08 L #Loudness #Filter #Transpose #Fine",
+            "#KG#     +00      99       +00      +00"
+          ],
+          "parameters": [
+            {
+              "name": "Loudness (Loud)",
+              "type": "signed_integer",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"]
+            },
+            {
+              "name": "Filter (Loud)",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 99,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Transpose (Loud)",
+              "type": "signed_integer",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "unit": "semitones",
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"]
+            },
+            {
+              "name": "Fine (Loud)",
+              "type": "signed_integer",
+              "default": 0,
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"]
+            }
+          ]
+        },
+        {
+          "page": "09",
+          "manual_page": 37,
+          "title": "VCF (Filter) ADSR Envelope & Amount",
+          "lcd_lines": [
+            ">09 VCF #Attk #Dcay #Sstain #Rlse #Amnt",
+            "#KG#     20    20     20     20    +00"
+          ],
+          "parameters": [
+            {
+              "name": "VCF Attk",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 20,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "VCF Dcay",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 20,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "VCF Sstain",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 20,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "VCF Rlse",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 20,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "VCF Amnt",
+              "type": "signed_integer",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "note": "Manual p. 37 examples cite +50 / -50 for wide positive/negative sweeps (bipolar modulation depth).",
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"]
+            }
+          ]
+        },
+        {
+          "page": "10",
+          "manual_page": 38,
+          "title": "ENV (Amplitude / VCA) ADSR Envelope",
+          "lcd_lines": [
+            ">10 ENV #Attack #Decay #Sustain #Release",
+            "#KG#       00     80      90       30"
+          ],
+          "parameters": [
+            {
+              "name": "Attack",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 0,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Decay",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 80,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Sustain",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 90,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Release",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 30,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            }
+          ]
+        },
+        {
+          "page": "11",
+          "manual_page": 39,
+          "title": "Velocity Sensitivity",
+          "lcd_lines": [
+            ">11 VLCTY #Loudness 30  #Attack 00",
+            "#KG# SENS #Filter 10 #OFF #Release +00"
+          ],
+          "parameters": [
+            {
+              "name": "Velocity -> Loudness",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 30,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Velocity -> Filter",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 10,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Velocity -> Attack",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 0,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Attack-Velocity Release Mode (OFF/ON)",
+              "type": "boolean",
+              "options": ["OFF", "ON"],
+              "default": "OFF",
+              "input_methods": ["ON (+)", "OFF (-)"],
+              "note": "Allows using attack velocity instead of release velocity to control release times on keyboards lacking release velocity (p. 40)."
+            },
+            {
+              "name": "Velocity -> Release",
+              "type": "signed_integer",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"]
+            }
+          ]
+        },
+        {
+          "page": "12",
+          "manual_page": 40,
+          "title": "WARP (Attack Pitch Sweep)",
+          "lcd_lines": [
+            ">12 WARP #Velocity 00   #Time 99",
+            "#KG#     #Attack offset +00"
+          ],
+          "parameters": [
+            {
+              "name": "Velocity",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 0,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Time",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 99,
+              "note": "00 = short, higher = longer pitch bend time.",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Attack offset",
+              "type": "signed_integer",
+              "min": -50,
+              "max": 50,
+              "default": 0,
+              "note": "Negative (e.g. -50) slides pitch UP into note; positive (e.g. +50) slides pitch DOWN into note.",
+              "input_methods": ["CONTROL wheel", "ON(+)/OFF(-) + keypad"]
+            }
+          ]
+        },
+        {
+          "page": "13",
+          "manual_page": 40,
+          "title": "LFO (Vibrato / Pitch Modulation)",
+          "lcd_lines": [
+            ">13 LFO #Depth #Rate #Delay #Desync",
+            "#KG#      00    42     64     ON"
+          ],
+          "parameters": [
+            {
+              "name": "Depth",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 0,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Rate",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 42,
+              "note": "30-45 recommended for typical vibrato.",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Delay",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 64,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Desync",
+              "type": "boolean",
+              "options": ["OFF", "ON"],
+              "default": "ON",
+              "note": "ON runs the 8 per-voice LFOs out of phase; OFF phase-locks all voices.",
+              "input_methods": ["ON (+)", "OFF (-)"]
+            }
+          ]
+        },
+        {
+          "page": "14",
+          "manual_page": 41,
+          "title": "LFO Depth — Aftertouch & Mod Wheel",
+          "lcd_lines": [
+            ">14 LFO DEPTH #Aftertouch #Mod wheel",
+            "#KG#              00          50"
+          ],
+          "parameters": [
+            {
+              "name": "Aftertouch -> LFO Depth",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 0,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Mod wheel -> LFO Depth",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 50,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            }
+          ]
+        },
+        {
+          "page": "15",
+          "manual_page": 41,
+          "title": "Key-Filter / Constant Pitch / One-Shot",
+          "lcd_lines": [
+            ">15 #Key-filter #Const pitch #One-shot",
+            "#KG#    50          OFF         OFF"
+          ],
+          "parameters": [
+            {
+              "name": "Key-filter",
+              "type": "integer",
+              "min": 0,
+              "max": 99,
+              "default": 50,
+              "note": "Keyboard filter tracking; 00 = no effect, higher = mellower further up the keyboard.",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Const pitch",
+              "type": "boolean",
+              "options": ["OFF", "ON"],
+              "default": "OFF",
+              "note": "Disables keyboard pitch tracking so sample plays at constant pitch across its key range.",
+              "input_methods": ["ON (+)", "OFF (-)"]
+            },
+            {
+              "name": "One-shot",
+              "type": "boolean",
+              "options": ["OFF", "ON"],
+              "default": "OFF",
+              "note": "Ensures full trigger playback for drum machines sending ultra-short MIDI Note-On/Off pulses.",
+              "input_methods": ["ON (+)", "OFF (-)"]
+            }
+          ]
+        },
+        {
+          "page": "16",
+          "manual_page": 42,
+          "title": "Keygroup MIDI Channel Offset",
+          "lcd_lines": [
+            ">16 #MIDI Channel     This keygroup on",
+            "#KG# offset(0-15) 0   MIDI ch. ALL"
+          ],
+          "parameters": [
+            {
+              "name": "MIDI Channel offset",
+              "type": "integer",
+              "min": 0,
+              "max": 15,
+              "default": 0,
+              "note": "Added to global Basic MIDI Channel (MIDI p. 01) for multitimbral operation when OMNI is OFF. Displays 'MIDI ch. ALL' when OMNI is ON.",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            }
+          ]
+        },
+        {
+          "page": "17",
+          "manual_page": 43,
+          "title": "Output Assignment",
+          "lcd_lines": [
+            ">17 #OUTPUT   All (00), Mono (01-08)",
+            "#KG# VOICES   Left (09), Right (10)"
+          ],
+          "parameters": [
+            {
+              "name": "Output Assignment",
+              "type": "enum",
+              "options": {
+                "00": "All (any free voice 1-8, appears on MIX + L/R)",
+                "01-08": "Individual monophonic output 1-8 (1-4 also appear on Left, 5-8 on Right)",
+                "09": "Left output (voices 1-4 polyphonic)",
+                "10": "Right output (voices 5-8 polyphonic)"
+              },
+              "default": "00",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            }
+          ]
+        }
+      ]
+    },
+    "MIDI": {
+      "mode_button": "MIDI",
+      "paged": true,
+      "page_numbering": "01-05",
+      "manual_pages": [44, 45, 46, 47, 75],
+      "pages": [
+        {
+          "page": "01",
+          "manual_page": 44,
+          "title": "Basic MIDI Channel & Omni",
+          "lcd_lines": [
+            ">01 #Basic MIDI channel  #Omni on/off",
+            "    (01 to 16)    1          ON"
+          ],
+          "parameters": [
+            {
+              "name": "Basic MIDI channel",
+              "type": "integer",
+              "min": 1,
+              "max": 16,
+              "default": 1,
+              "input_methods": ["CONTROL wheel", "2-digit numeric keypad"]
+            },
+            {
+              "name": "Omni on/off",
+              "type": "boolean",
+              "options": ["OFF", "ON"],
+              "default": "ON",
+              "input_methods": ["ON (+)", "OFF (-)"]
+            }
+          ]
+        },
+        {
+          "page": "02",
+          "manual_page": 44,
+          "title": "MIDI Test (PB Button Parameters)",
+          "lcd_lines": [
+            ">02 MIDI  #Channel  #Key    #Velocity",
+            "    TEST      1     C3 60      64"
+          ],
+          "parameters": [
+            {
+              "name": "Channel",
+              "type": "integer",
+              "min": 1,
+              "max": 16,
+              "default": 1,
+              "input_methods": ["CONTROL wheel", "2-digit numeric keypad"]
+            },
+            {
+              "name": "Key",
+              "type": "midi_note",
+              "default": "C3 60",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "Velocity",
+              "type": "integer",
+              "min": 1,
+              "max": 127,
+              "default": 64,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            }
+          ]
+        },
+        {
+          "page": "03",
+          "manual_page": 44,
+          "title": "Receive Monitor (Read-Only)",
+          "lcd_lines": [
+            ">03 RECEIVE  Channel  Key    Velocity",
+            "    MONITOR    ##     ## ##    ##"
+          ],
+          "read_only": true,
+          "note": "Displays last received MIDI note's channel, key, and velocity."
+        },
+        {
+          "page": "04",
+          "manual_page": 45,
+          "title": "Program Change / Loudness CC07 / Pitch Bend Range",
+          "lcd_lines": [
+            ">04 MIDI: #Prog change ON  #loudness OFF",
+            "    #Pitch wheel range (+/- semitones) 7"
+          ],
+          "parameters": [
+            {
+              "name": "Prog change",
+              "type": "boolean",
+              "options": ["OFF", "ON"],
+              "default": "ON",
+              "input_methods": ["ON (+)", "OFF (-)"]
+            },
+            {
+              "name": "loudness (MIDI CC 07 Volume)",
+              "type": "boolean",
+              "options": ["OFF", "ON"],
+              "default": "OFF",
+              "input_methods": ["ON (+)", "OFF (-)"]
+            },
+            {
+              "name": "Pitch wheel range",
+              "type": "integer",
+              "min": 0,
+              "max": 12,
+              "default": 7,
+              "unit": "+/- semitones",
+              "note": "Global across all programs/samples; 0-12 semitone range confirmed on MIDI Implementation Chart p. 75.",
+              "input_methods": ["CONTROL wheel", "2-digit numeric keypad"]
+            }
+          ]
+        },
+        {
+          "page": "05",
+          "manual_page": 46,
+          "title": "Control Interface (MIDI vs RS232)",
+          "lcd_lines": [
+            ">05 Control by MIDI (1) RS232 (2) 1",
+            "    #RS232 Baud rate 9600 ACTUAL: 9615"
+          ],
+          "parameters": [
+            {
+              "name": "Control Interface",
+              "type": "enum",
+              "options": {
+                "1": "MIDI",
+                "2": "RS232"
+              },
+              "default": 1,
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            },
+            {
+              "name": "RS232 Baud rate",
+              "type": "integer",
+              "default": 9600,
+              "unit": "baud",
+              "input_methods": ["CONTROL wheel", "numeric keypad"]
+            }
+          ]
+        }
+      ]
+    },
+    "UTILITY": {
+      "mode_button": "UTILITY",
+      "paged": true,
+      "page_numbering": "01-04",
+      "manual_pages": [48, 49],
+      "summary": "Programs the external Akai ME35T audio/drum-pad-to-MIDI trigger converter.",
+      "pages": [
+        {
+          "page": "01",
+          "manual_page": 48,
+          "title": "ME35T Send / Read Settings",
+          "lcd_lines": [
+            ">01 ME35T Audio trigger to MIDI unit",
+            "    #Send Settings_  #Read Settings_"
+          ],
+          "parameters": [
+            { "name": "Send Settings", "type": "action", "input_methods": ["ENT button"] },
+            { "name": "Read Settings", "type": "action", "input_methods": ["ENT button"] }
+          ]
+        },
+        {
+          "page": "02",
+          "manual_page": 48,
+          "title": "ME35T Input Channel / MIDI / Pitch / OnTime / V-Curve",
+          "lcd_lines": [
+            ">02 #Input #MIDI #Pitch #OnTime #V-curve",
+            "      1      1   C3 60    30       3"
+          ],
+          "parameters": [
+            { "name": "Input", "type": "integer", "min": 1, "max": 8, "default": 1 },
+            { "name": "MIDI", "type": "integer", "min": 1, "max": 16, "default": 1 },
+            { "name": "Pitch", "type": "midi_note", "default": "C3 60" },
+            { "name": "OnTime", "type": "integer", "default": 30 },
+            { "name": "V-curve", "type": "integer", "min": 1, "max": 8, "default": 3 }
+          ]
+        },
+        {
+          "page": "03",
+          "manual_page": 49,
+          "title": "ME35T Capture & Recovery Time",
+          "lcd_lines": [
+            ">03 #Input #Capture time #Recovery time",
+            "      1        3 mS          20 mS"
+          ],
+          "parameters": [
+            { "name": "Input", "type": "integer", "min": 1, "max": 8, "default": 1 },
+            { "name": "Capture time", "type": "integer", "default": 3, "unit": "ms" },
+            { "name": "Recovery time", "type": "integer", "default": 20, "unit": "ms" }
+          ]
+        },
+        {
+          "page": "04",
+          "manual_page": 49,
+          "title": "ME35T Gain & Trigger Threshold",
+          "lcd_lines": [
+            ">04 #Input 1  #Gain 50  #Trig thresh 25",
+            "    [bar-graph meter] T"
+          ],
+          "parameters": [
+            { "name": "Input", "type": "integer", "min": 1, "max": 8, "default": 1 },
+            { "name": "Gain", "type": "integer", "default": 50 },
+            { "name": "Trig thresh", "type": "integer", "default": 25 }
+          ]
+        }
+      ]
+    },
+    "DISK": {
+      "mode_button": "DISK",
+      "paged": true,
+      "page_numbering": "01-12",
+      "manual_pages": [50, 51, 52, 53, 54, 55, 56],
+      "summary": "Floppy (DD/HD, S900/S950/S1000 read) and optional IB105 hard-disk storage operations.",
+      "pages": [
+        {
+          "page": "01",
+          "manual_page": 50,
+          "title": "Volume Select / Info (S900 vs S1000 / Capacity %)",
+          "lcd_lines": [
+            ">01 VOLUME #Slct, create Floppy   S####",
+            "    #HDcontl #Hdrive1 Rename Floppy 76%"
+          ]
+        },
+        {
+          "page": "02",
+          "manual_page": 51,
+          "title": "Load Entire Disk (Supports Load-While-Play)",
+          "lcd_lines": [
+            ">02 #Clear mem & load disk (1), Mem  0%",
+            "    Load disk (2), Clear prev (3) Vol ##%"
+          ],
+          "parameters": [
+            {
+              "name": "Load Mode",
+              "type": "enum_action",
+              "options": {
+                "1": "Clear memory and load disk",
+                "2": "Load disk (append / load while play)",
+                "3": "Clear previous and continue loading (when memory full)"
+              }
+            }
+          ]
+        },
+        {
+          "page": "03",
+          "manual_page": 52,
+          "title": "Load Individual Program",
+          "lcd_lines": [
+            ">03 LOAD PROGRAM (ENT) #PR only _  M 0%",
+            "    #name ##########   #PR & samples _"
+          ]
+        },
+        {
+          "page": "04",
+          "manual_page": 52,
+          "title": "Load Individual Sample / All Samples",
+          "lcd_lines": [
+            ">04 LOAD SAMPLE (ENT)           Mem 0%",
+            "    #name ##########   #All samples _"
+          ]
+        },
+        {
+          "page": "05",
+          "manual_page": 53,
+          "title": "Clear Volume & Save Entire Memory",
+          "lcd_lines": [
+            ">05 Clear volume and save       Mem 0%",
+            "    entire memory               Vol 76%"
+          ]
+        },
+        {
+          "page": "06",
+          "manual_page": 53,
+          "title": "Save Individual Program",
+          "lcd_lines": [
+            ">06 SAVE PROGRAM (ENT) #PR only _  Vol",
+            "    #name ##########   #Pr & smpls _ 76%"
+          ]
+        },
+        {
+          "page": "07",
+          "manual_page": 53,
+          "title": "Save Individual Sample",
+          "lcd_lines": [
+            ">07 SAVE SAMPLE (ENT)              Vol",
+            "    #name ##########               76%"
+          ]
+        },
+        {
+          "page": "08",
+          "manual_page": 54,
+          "title": "Erase Sample or Program From Volume",
+          "lcd_lines": [
+            ">08 ERASE FROM  #Sample ########## Vol",
+            "    VOLUME (ENT) #Progrm ########## 76%"
+          ]
+        },
+        {
+          "page": "09",
+          "manual_page": 54,
+          "title": "Format Floppy / Hard Disk",
+          "lcd_lines": [
+            ">09 #Format floppy _ Format SH204/5 _",
+            "    Wipe hard disk _ Total free 34%"
+          ]
+        },
+        {
+          "page": "10",
+          "manual_page": 54,
+          "title": "Load / Save ME35T Drum Settings",
+          "lcd_lines": [
+            ">10 #Load drum settings (ENT) _    Vol",
+            "    #Save drum settings (ENT) _    76%"
+          ]
+        },
+        {
+          "page": "11",
+          "manual_page": 55,
+          "title": "MIDI Program Change Hard Disk Load (IB105)",
+          "lcd_lines": [
+            ">11 MIDI program changes can now load",
+            "    hard disk volume. Floppy number"
+          ]
+        },
+        {
+          "page": "12",
+          "manual_page": 55,
+          "title": "Park Hard Disk (IB105)",
+          "lcd_lines": [
+            ">12 Park hard disk, (ENT). This makes",
+            "    it safe for transportation."
+          ]
+        }
+      ],
+      "error_messages": [
+        "OOPS! Disk not mounted",
+        "OOPS! Memory sample space is full",
+        "MEMORY FULL. Press (3) to clear previous and continue loading or cancel (ENT)",
+        "OOPS! Disk is write protected. Take it out and close the switch in the corner",
+        "OOPS! Bad data from disk"
+      ]
+    },
+    "MASTER_TUNE": {
+      "mode_button": "MASTER TUNE",
+      "paged": false,
+      "manual_pages": [57, 62],
+      "summary": "Global fine tuning of the S950 to match external instruments.",
+      "screens": [
+        {
+          "id": "master_tune_main",
+          "page": null,
+          "manual_page": 57,
+          "parameters": [
+            {
+              "name": "Master Tune",
+              "input_methods": ["CONTROL wheel"],
+              "note": "Exact numeric range is not printed in the S950 manual; manual p. 57 advises using EDIT SAMPLE p. 03 or EDIT PROGRAM p. 06 if a wider range is needed."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "s1000_class_extensions": {
+    "purpose": "Documents how the Akai S1000 extends the S950 architecture into a unified Akai S-series UI class so downstream IR and UI agents can target both 40x2 text-paged S900/S950 panels and 40x8 graphic softkey S1000+ panels.",
+    "verified_source": "Akai S1000 OS 2.0+ documentation and cross-verified hardware specifications (distinct from S950 Owner's Manual)",
+    "shared_s_series_invariants": [
+      "Core data hierarchy: Sample -> Keygroup -> Program",
+      "Mode-first workflow: PLAY/SELECT PROG, REC/SAMPLE, EDIT SAMPLE, EDIT PROGRAM, MIDI, DISK, GLOBAL/TUNE",
+      "Navigation paradigm: Cursor keys + numeric keypad + rotary DATA/CONTROL wheel + ENT/audition",
+      "Disk/library compatibility: S950 reads S900 and S1000 floppy disks; S1000 reads S900/S950 disks"
+    ],
+    "extensions": {
+      "display": {
+        "s950": "40x2 character backlit LCD",
+        "s1000": "40x8 character / 240x64 pixel graphic backlit LCD",
+        "ui_implication": "Supports inline graphic plots (waveforms, loop joins, envelope curves) alongside dense multi-column parameter grids."
+      },
+      "softkeys": {
+        "s950": "Numbered pages (01..17) with printed 3-column front-panel chart + PAGE UP/DOWN + 2-digit keypad jump",
+        "s1000": "8 context-sensitive softkeys (F1-F8) directly beneath the LCD bottom row showing active sub-page labels (e.g., TRIM, LOOP, JOIN, SPLC, ED.2 -> TIME)",
+        "ui_implication": "IR should model navigation as Mode -> Section/Tab (mapped to numbered page on S950, F1-F8 softkey strip on S1000)."
+      },
+      "sample_editor": {
+        "waveform_display": "Interactive graphic waveform view for start/end trim, loop points, and crossfade zoom.",
+        "stereo_samples": "16-bit stereo sampling (44.1 kHz / 22.05 kHz) stored as paired -L / -R mono sample channels."
+      },
+      "keygroup_velocity_zones": {
+        "s950": "2 zones per keygroup (Soft / Loud) with single velocity switch threshold (000..128)",
+        "s1000": "4 velocity zones per keygroup with independent velocity ranges and velocity crossfading."
+      },
+      "filter_architecture": {
+        "s950": "Analog 6th-order switched-capacitor lowpass filter (MF6, 36 dB/oct, non-resonant, cutoff 00..99)",
+        "s1000": "Digital 18 dB/oct lowpass filter per voice (non-resonant on S1000; resonance added in later S3000-series class members)."
+      },
+      "modulation_and_envelopes": {
+        "s950": "Per-keygroup VCF ADSR (p. 09), VCA ADSR (p. 10), single pitch LFO (p. 13-14), and WARP attack pitch sweep (p. 12).",
+        "s1000": "Program-level LFO1/LFO2 (pitch, filter, amplitude, pan) plus per-keygroup ENV1 (amplitude) and ENV2 (filter/pitch) multi-rate/level envelopes."
+      },
+      "timestretch": {
+        "s950": "Page 14 STRETCH: stretch % (up to 999%), D-time, Auto D, Mon1/Pol2.",
+        "s1000_os2": "EDIT SAMPLE -> ED.2 -> TIME: CYCLIC (fixed cycle length, classic metallic/robotic breakbeat character) vs INTELL (intelligent transient-adaptive) modes, with Cycle/Width/Quality parameters."
+      }
+    }
+  }
+}

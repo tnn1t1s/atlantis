@@ -1,0 +1,672 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1200 620"
+     width="1200"
+     height="620"
+     role="img"
+     aria-label="Atlantis AU/VST3 Plugin UI Mockup — Akai S1000 Class Layout">
+  <title>Atlantis AU/VST3 — Akai S1000 Class Layout (Graphic-LCD Mode Preview)</title>
+
+  <defs>
+    <style>
+      .sans { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; }
+      .hdr-title { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800; font-size: 11.5px; fill: #e6edf3; letter-spacing: 1.1px; }
+      .hdr-pill-act { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 9.5px; fill: #6ef2ff; letter-spacing: 0.6px; text-anchor: middle; }
+      .hdr-pill-dim { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 600; font-size: 9.5px; fill: #8b949e; letter-spacing: 0.6px; text-anchor: middle; }
+      .hdr-badge { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 700; font-size: 10px; fill: #d0d7de; letter-spacing: 0.4px; text-anchor: middle; }
+      .brand-akai { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 900; letter-spacing: 0.5px; fill: #15191f; }
+      .brand-pro { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 600; font-style: italic; fill: #15191f; }
+      .lbl-panel { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; fill: #1b2026; text-anchor: middle; letter-spacing: 0.35px; }
+      .lbl-mode { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.4px; fill: #1b2026; text-anchor: middle; letter-spacing: 0.25px; }
+      .lbl-minmax { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 6.5px; fill: #2d343d; text-anchor: middle; }
+      .lcd-hdr { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 700; font-size: 11px; fill: #08202e; letter-spacing: 0.4px; }
+      .lcd-txt { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 700; font-size: 10.5px; fill: #6ef2ff; letter-spacing: 0.3px; }
+      .lcd-dim { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 600; font-size: 9.2px; fill: #3ba6be; letter-spacing: 0.2px; }
+      .lcd-sk { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 800; font-size: 9.5px; fill: #08202e; text-anchor: middle; }
+      .lcd-sk-act { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 800; font-size: 9.5px; fill: #041520; text-anchor: middle; }
+      .sk-num { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800; font-size: 8.5px; fill: #cfd8e3; text-anchor: middle; }
+      .kp-lbl { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.2px; fill: #dbe6f2; text-anchor: middle; letter-spacing: 0.2px; }
+      .kp-num { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800; font-size: 9.5px; fill: #ffffff; text-anchor: middle; }
+      .foot-hdr { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 9px; fill: #9fb0c4; letter-spacing: 0.8px; }
+      .cap-title { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 9px; fill: #e6edf3; }
+      .cap-path { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-size: 7.2px; fill: #7d8b99; }
+    </style>
+
+    <!-- Cool Silver-Grey S1000 Metal Gradient -->
+    <linearGradient id="s1000-metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e4e8ed"/>
+      <stop offset="50%" stop-color="#dde1e6"/>
+      <stop offset="100%" stop-color="#cfd5dc"/>
+    </linearGradient>
+
+    <!-- Dark Anodized Header / Footer Gradient -->
+    <linearGradient id="dark-anodized" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d2228"/>
+      <stop offset="100%" stop-color="#14181d"/>
+    </linearGradient>
+
+    <!-- S1000 Blue-Teal EL Graphic LCD Gradient -->
+    <linearGradient id="s1000-lcd" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#092230"/>
+      <stop offset="50%" stop-color="#0b2838"/>
+      <stop offset="100%" stop-color="#08202d"/>
+    </linearGradient>
+
+    <!-- Large S1000 Data Jog Wheel Gradient -->
+    <radialGradient id="s1000-jog" cx="38%" cy="34%" r="65%">
+      <stop offset="0%" stop-color="#d2d8df"/>
+      <stop offset="60%" stop-color="#aeb6bf"/>
+      <stop offset="100%" stop-color="#7f8892"/>
+    </radialGradient>
+
+    <!-- Rotary Knob Cap -->
+    <radialGradient id="knob-cap" cx="35%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#4e555e"/>
+      <stop offset="65%" stop-color="#2a2f35"/>
+      <stop offset="100%" stop-color="#191c20"/>
+    </radialGradient>
+
+    <!-- Red LED Glow -->
+    <filter id="glow-red" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Cyan Glow for Active Softkey / LCD -->
+    <filter id="glow-cyan" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="1.8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Reusable 11-tick rotary dial scale -->
+    <g id="dial-ticks">
+      <line x1="0" y1="-19" x2="0" y2="-23.5" stroke="#22272e" stroke-width="1.2" transform="rotate(-135)"/>
+      <line x1="0" y1="-19" x2="0" y2="-22.5" stroke="#22272e" stroke-width="1" transform="rotate(-108)"/>
+      <line x1="0" y1="-19" x2="0" y2="-22.5" stroke="#22272e" stroke-width="1" transform="rotate(-81)"/>
+      <line x1="0" y1="-19" x2="0" y2="-22.5" stroke="#22272e" stroke-width="1" transform="rotate(-54)"/>
+      <line x1="0" y1="-19" x2="0" y2="-22.5" stroke="#22272e" stroke-width="1" transform="rotate(-27)"/>
+      <line x1="0" y1="-19" x2="0" y2="-24" stroke="#22272e" stroke-width="1.4" transform="rotate(0)"/>
+      <line x1="0" y1="-19" x2="0" y2="-22.5" stroke="#22272e" stroke-width="1" transform="rotate(27)"/>
+      <line x1="0" y1="-19" x2="0" y2="-22.5" stroke="#22272e" stroke-width="1" transform="rotate(54)"/>
+      <line x1="0" y1="-19" x2="0" y2="-22.5" stroke="#22272e" stroke-width="1" transform="rotate(81)"/>
+      <line x1="0" y1="-19" x2="0" y2="-22.5" stroke="#22272e" stroke-width="1" transform="rotate(108)"/>
+      <line x1="0" y1="-19" x2="0" y2="-23.5" stroke="#22272e" stroke-width="1.2" transform="rotate(135)"/>
+    </g>
+
+    <!-- S1000 Mode Pushbutton -->
+    <g id="s1000-mode-btn">
+      <rect x="-34" y="0" width="68" height="22" rx="2" fill="#2c323a" stroke="#15191e" stroke-width="1.4"/>
+      <line x1="-32" y1="1.8" x2="32" y2="1.8" stroke="#47505c" stroke-width="1"/>
+      <line x1="-32" y1="20.2" x2="32" y2="20.2" stroke="#12161a" stroke-width="1.2"/>
+    </g>
+
+    <!-- S1000 Softkey Cap -->
+    <g id="softkey-cap">
+      <rect x="-25" y="0" width="50" height="19" rx="2" fill="#323942" stroke="#12161b" stroke-width="1.3"/>
+      <line x1="-23" y1="1.6" x2="23" y2="1.6" stroke="#505a68" stroke-width="1"/>
+    </g>
+
+    <!-- S1000 Keypad Cap -->
+    <g id="s1000-kp-key">
+      <rect x="-18" y="0" width="36" height="20" rx="2" fill="#e9edf1" stroke="#1f2730" stroke-width="1.2"/>
+      <line x1="-16" y1="18.4" x2="16" y2="18.4" stroke="#b9c2cc" stroke-width="1.2"/>
+    </g>
+  </defs>
+
+  <!-- Outer Canvas Background -->
+  <rect x="0" y="0" width="1200" height="620" fill="#0f1317"/>
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP PLUGIN HEADER BAR (y=0..46) — Shared Shell with S950           -->
+  <!-- ===================================================================== -->
+  <g id="plugin-header">
+    <rect x="0" y="0" width="1200" height="46" fill="url(#dark-anodized)"/>
+    <line x1="0" y1="45.5" x2="1200" y2="45.5" stroke="#2b333d" stroke-width="1"/>
+
+    <!-- Left: Brand + Status Dot -->
+    <circle cx="22" cy="23" r="4" fill="#6ef2ff"/>
+    <text x="34" y="27" class="hdr-title">ATLANTIS &#xB7; AKAI S-SERIES ENGINE</text>
+
+    <!-- Model Selector Pill: [S950] [S1000 (PREVIEW)] -->
+    <g id="model-selector" transform="translate(332, 10)">
+      <rect x="0" y="0" width="234" height="26" rx="13" fill="#0d1115" stroke="#2d3640" stroke-width="1"/>
+      <!-- Inactive S950 Pill -->
+      <text x="56" y="16.5" class="hdr-pill-dim">S950</text>
+      <!-- Active S1000 Preview Pill -->
+      <rect x="104" y="3" width="127" height="20" rx="10" fill="#133d54" stroke="#4ac6e8" stroke-width="1"/>
+      <text x="167.5" y="16.5" class="hdr-pill-act">S1000 (PREVIEW)</text>
+    </g>
+
+    <!-- Active Program Badge -->
+    <g id="program-badge" transform="translate(604, 10)">
+      <rect x="0" y="0" width="280" height="26" rx="4" fill="#0d1115" stroke="#2a323c" stroke-width="1"/>
+      <text x="140" y="16.5" class="hdr-badge">GOLDIE_TIMELESS_1000 &#xB7; 16-BIT ST</text>
+    </g>
+
+    <!-- Voice / Format Telemetry -->
+    <text x="970" y="26.5" class="mono" font-size="9" fill="#7d8b99" text-anchor="middle">16-BIT STEREO &#xB7; 16 VOICES</text>
+
+    <!-- IR v2 JSON Indicator -->
+    <g id="ir-badge" transform="translate(1056, 10)">
+      <rect x="0" y="0" width="126" height="26" rx="4" fill="#11221b" stroke="#2a6b48" stroke-width="1"/>
+      <circle cx="16" cy="13" r="3.5" fill="#3bd671"/>
+      <text x="72" y="16.5" class="mono" font-size="9.5" font-weight="700" fill="#a8f0c0" text-anchor="middle">IR v2 JSON</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN AKAI S1000 3U FACEPLATE (y=46..518)                           -->
+  <!-- ===================================================================== -->
+  <g id="s1000-faceplate">
+    <rect x="0" y="46" width="1200" height="472" fill="#101419"/>
+
+    <!-- Left 3U Rack Ear -->
+    <rect x="8" y="54" width="36" height="456" rx="2" fill="#23282e" stroke="#111418" stroke-width="1.5"/>
+    <rect x="16" y="106" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+    <rect x="16" y="276" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+    <rect x="16" y="446" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+
+    <!-- Right 3U Rack Ear -->
+    <rect x="1156" y="54" width="36" height="456" rx="2" fill="#23282e" stroke="#111418" stroke-width="1.5"/>
+    <rect x="1164" y="106" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+    <rect x="1164" y="276" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+    <rect x="1164" y="446" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+
+    <!-- Main Cool Silver-Grey Anodized 3U Panel -->
+    <rect x="44" y="54" width="1112" height="456" rx="2" fill="url(#s1000-metal)" stroke="#1a1e23" stroke-width="2"/>
+    <line x1="46" y1="56" x2="1154" y2="56" stroke="#ffffff" stroke-width="1.2" opacity="0.75"/>
+    <rect x="50" y="60" width="1100" height="444" fill="none" stroke="#c0c7d0" stroke-width="0.9"/>
+
+    <!-- =================================================================== -->
+    <!-- 2A. LEFT SECTION: BRANDING, S1000 MODE BUTTONS, STEREO KNOBS        -->
+    <!-- =================================================================== -->
+    <g id="s1000-left">
+      <!-- Branding -->
+      <text x="64" y="88" class="brand-akai" font-size="21">AKAI</text>
+      <text x="124" y="88" class="brand-pro" font-size="10">professional</text>
+      <!-- Geometric S1000 Badge -->
+      <text x="64" y="114" class="sans" font-size="22" font-weight="900" fill="#182028" letter-spacing="1.4">S1000</text>
+      <text x="144" y="105" class="sans" font-size="7" font-weight="700" fill="#3a434e" letter-spacing="0.4">16-BIT STEREO</text>
+      <text x="144" y="114" class="sans" font-size="7" font-weight="700" fill="#3a434e" letter-spacing="0.4">SAMPLER &#xB7; OS 2.0</text>
+
+      <!-- S1000 Mode Select Grid (2 columns x 3 rows) -->
+      <g id="s1000-modes" transform="translate(64, 134)">
+        <rect x="0" y="0" width="194" height="180" rx="2.5" fill="#cfd5dc" stroke="#9aa3ae" stroke-width="1.2"/>
+        <rect x="0" y="0" width="194" height="18" rx="2" fill="#222830"/>
+        <text x="97" y="12" class="sans" font-size="7.5" font-weight="700" fill="#e6edf3" text-anchor="middle" letter-spacing="0.7">MODE SELECT</text>
+
+        <!-- Row 1: SELECT PROG | EDIT SAMPLE [LIT] -->
+        <g transform="translate(52, 36)">
+          <text x="0" y="0" class="lbl-mode">SELECT PROG</text>
+          <rect x="-5" y="5" width="10" height="5" rx="1" fill="#3b2626"/>
+          <use href="#s1000-mode-btn" y="14"/>
+          <text x="0" y="28" class="sans" font-size="7" font-weight="700" fill="#d0d7e0" text-anchor="middle">PROG</text>
+        </g>
+        <g transform="translate(142, 36)">
+          <text x="0" y="0" class="lbl-mode">EDIT SAMPLE</text>
+          <rect x="-5.5" y="4.5" width="11" height="6" rx="1" fill="#ff3838" filter="url(#glow-red)"/>
+          <rect x="-34" y="14" width="68" height="22" rx="2" fill="#183d52" stroke="#6ef2ff" stroke-width="1.4"/>
+          <text x="0" y="28" class="sans" font-size="7" font-weight="700" fill="#6ef2ff" text-anchor="middle">ED SMPL</text>
+        </g>
+
+        <!-- Row 2: EDIT PROG | SINGLE -->
+        <g transform="translate(52, 88)">
+          <text x="0" y="0" class="lbl-mode">EDIT PROG</text>
+          <rect x="-5" y="5" width="10" height="5" rx="1" fill="#3b2626"/>
+          <use href="#s1000-mode-btn" y="14"/>
+          <text x="0" y="28" class="sans" font-size="7" font-weight="700" fill="#d0d7e0" text-anchor="middle">ED PROG</text>
+        </g>
+        <g transform="translate(142, 88)">
+          <text x="0" y="0" class="lbl-mode">SINGLE</text>
+          <rect x="-5" y="5" width="10" height="5" rx="1" fill="#3b2626"/>
+          <use href="#s1000-mode-btn" y="14"/>
+          <text x="0" y="28" class="sans" font-size="7" font-weight="700" fill="#d0d7e0" text-anchor="middle">SINGLE</text>
+        </g>
+
+        <!-- Row 3: MULTI | GLOBAL -->
+        <g transform="translate(52, 140)">
+          <text x="0" y="0" class="lbl-mode">MULTI</text>
+          <rect x="-5" y="5" width="10" height="5" rx="1" fill="#3b2626"/>
+          <use href="#s1000-mode-btn" y="14"/>
+          <text x="0" y="28" class="sans" font-size="7" font-weight="700" fill="#d0d7e0" text-anchor="middle">MULTI</text>
+        </g>
+        <g transform="translate(142, 140)">
+          <text x="0" y="0" class="lbl-mode">GLOBAL</text>
+          <rect x="-5" y="5" width="10" height="5" rx="1" fill="#3b2626"/>
+          <use href="#s1000-mode-btn" y="14"/>
+          <text x="0" y="28" class="sans" font-size="7" font-weight="700" fill="#d0d7e0" text-anchor="middle">GLOBAL</text>
+        </g>
+      </g>
+
+      <!-- Stereo REC LEVEL & MAIN VOL Knobs -->
+      <g id="s1000-knobs" transform="translate(64, 336)">
+        <rect x="0" y="0" width="194" height="154" rx="2.5" fill="#cfd5dc" stroke="#9aa3ae" stroke-width="1.2"/>
+        <text x="97" y="15" class="sans" font-size="7.2" font-weight="700" fill="#3a434e" text-anchor="middle" letter-spacing="0.5">AUDIO LEVEL CONTROLS</text>
+
+        <!-- STEREO REC LEVEL -->
+        <g transform="translate(54, 68)">
+          <text x="0" y="-34" class="lbl-panel" font-size="7.5">REC LEVEL</text>
+          <text x="0" y="-25" class="sans" font-size="6.2" font-weight="700" fill="#4b5563" text-anchor="middle">STEREO L/R</text>
+          <use href="#dial-ticks"/>
+          <!-- Outer Ring (R) -->
+          <circle cx="0" cy="0" r="16.5" fill="#2c323a" stroke="#14181c" stroke-width="1.5"/>
+          <!-- Inner Concentric Cap (L) -->
+          <circle cx="0" cy="0" r="11" fill="url(#knob-cap)" stroke="#525b66" stroke-width="1"/>
+          <line x1="0" y1="0" x2="6" y2="-7.5" stroke="#6ef2ff" stroke-width="1.8" stroke-linecap="round"/>
+          <text x="-19" y="28" class="lbl-minmax">MIN</text>
+          <text x="19" y="28" class="lbl-minmax">MAX</text>
+        </g>
+
+        <!-- MAIN VOL -->
+        <g transform="translate(142, 68)">
+          <text x="0" y="-34" class="lbl-panel" font-size="7.5">MAIN VOL</text>
+          <text x="0" y="-25" class="sans" font-size="6.2" font-weight="700" fill="#4b5563" text-anchor="middle">STEREO OUT</text>
+          <use href="#dial-ticks"/>
+          <circle cx="0" cy="0" r="16.5" fill="url(#knob-cap)" stroke="#14181c" stroke-width="1.5"/>
+          <circle cx="0" cy="0" r="12" fill="none" stroke="#4f565f" stroke-width="0.8"/>
+          <line x1="0" y1="0" x2="8" y2="-8" stroke="#eef2f6" stroke-width="2" stroke-linecap="round"/>
+          <text x="-19" y="28" class="lbl-minmax">MIN</text>
+          <text x="19" y="28" class="lbl-minmax">MAX</text>
+        </g>
+
+        <!-- Stereo Peak LED Bar + Phones Label -->
+        <text x="14" y="128" class="mono" font-size="7" font-weight="700" fill="#2c333c">REC L/R</text>
+        <rect x="56" y="120" width="124" height="5" rx="1" fill="#1b2128"/>
+        <rect x="56" y="120" width="88" height="5" rx="1" fill="#3bd671"/>
+        <rect x="146" y="120" width="14" height="5" rx="1" fill="#f5a623"/>
+        <rect x="56" y="128" width="124" height="5" rx="1" fill="#1b2128"/>
+        <rect x="56" y="128" width="84" height="5" rx="1" fill="#3bd671"/>
+        <rect x="142" y="128" width="14" height="5" rx="1" fill="#f5a623"/>
+      </g>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- 2B. CENTER: ICONIC DARK CHARCOAL BEZEL + 240x64 / 40x8 GRAPHIC LCD  -->
+    <!--     + 8 PHYSICAL SOFTKEYS (F1–F8)                                   -->
+    <!-- =================================================================== -->
+    <g id="s1000-lcd-assembly" transform="translate(274, 74)">
+      <!-- Dark Charcoal Display Bezel -->
+      <rect x="0" y="0" width="568" height="352" rx="4" fill="#1c2128" stroke="#0d1014" stroke-width="2"/>
+      <rect x="3" y="3" width="562" height="346" rx="3" fill="none" stroke="#323b46" stroke-width="0.9"/>
+
+      <!-- Bezel Top Caption -->
+      <text x="18" y="18" class="sans" font-size="7.5" font-weight="700" fill="#8b99a8" letter-spacing="0.8">240&#xD7;64 GRAPHIC EL DISPLAY &#xB7; 40&#xD7;8 TEXT</text>
+      <text x="550" y="18" class="mono" font-size="7.5" font-weight="700" fill="#6ef2ff" text-anchor="end">MIDI RX &#x25CF;</text>
+
+      <!-- Large 240x64 / 40x8 Blue-Teal EL Graphic LCD Glass -->
+      <rect x="14" y="26" width="540" height="256" rx="3" fill="url(#s1000-lcd)" stroke="#05131b" stroke-width="2.2"/>
+      <rect x="17" y="29" width="534" height="250" rx="2" fill="none" stroke="#184d66" stroke-width="0.9"/>
+
+      <!-- LCD Row 1: Inverted Header Bar -->
+      <rect x="20" y="32" width="528" height="20" fill="#6ef2ff"/>
+      <text x="28" y="45.5" class="lcd-hdr">EDIT SAMPLE &#xB7; TIMELESS_SNARE_L/R &#xB7; 16-BIT</text>
+      <text x="540" y="45.5" class="lcd-hdr" text-anchor="end">44.1kHz ST</text>
+
+      <!-- Vertical Split Divider inside LCD -->
+      <line x1="296" y1="56" x2="296" y2="246" stroke="#1e5e7a" stroke-width="1.2" stroke-dasharray="3,2"/>
+
+      <!-- LEFT HALF OF LCD: Crisp Pixel-Style Waveform Display + START / LOOP / END Cursors -->
+      <g id="lcd-waveform" transform="translate(24, 60)">
+        <!-- Waveform Plot Frame -->
+        <rect x="0" y="0" width="264" height="148" fill="#071d29" stroke="#1c5670" stroke-width="1"/>
+        <!-- Subtle pixel grid -->
+        <line x1="0" y1="74" x2="264" y2="74" stroke="#1a4e66" stroke-width="1"/>
+        <line x1="0" y1="37" x2="264" y2="37" stroke="#123a4d" stroke-width="0.8" stroke-dasharray="2,3"/>
+        <line x1="0" y1="111" x2="264" y2="111" stroke="#123a4d" stroke-width="0.8" stroke-dasharray="2,3"/>
+
+        <!-- Shaded Loop Region between LOOP (x=124) and END (x=236) -->
+        <rect x="124" y="1" width="112" height="146" fill="#6ef2ff" opacity="0.10"/>
+
+        <!-- Pixel-style Stepped Waveform Bars (Snare transient + woody body + decay tail) -->
+        <g fill="#6ef2ff">
+          <rect x="10" y="72" width="3" height="4"/>
+          <rect x="16" y="71" width="3" height="6"/>
+          <rect x="22" y="69" width="3" height="10"/>
+          <!-- START transient spike -->
+          <rect x="28" y="22" width="3" height="104"/>
+          <rect x="34" y="14" width="3" height="120"/>
+          <rect x="40" y="18" width="3" height="112"/>
+          <rect x="46" y="28" width="3" height="92"/>
+          <rect x="52" y="20" width="3" height="108"/>
+          <rect x="58" y="32" width="3" height="84"/>
+          <rect x="64" y="26" width="3" height="96"/>
+          <rect x="70" y="38" width="3" height="72"/>
+          <rect x="76" y="34" width="3" height="80"/>
+          <rect x="82" y="42" width="3" height="64"/>
+          <rect x="88" y="46" width="3" height="56"/>
+          <rect x="94" y="40" width="3" height="68"/>
+          <rect x="100" y="48" width="3" height="52"/>
+          <rect x="106" y="50" width="3" height="48"/>
+          <rect x="112" y="46" width="3" height="56"/>
+          <rect x="118" y="52" width="3" height="44"/>
+          <!-- Inside LOOP region -->
+          <rect x="124" y="54" width="3" height="40"/>
+          <rect x="130" y="50" width="3" height="48"/>
+          <rect x="136" y="56" width="3" height="36"/>
+          <rect x="142" y="53" width="3" height="42"/>
+          <rect x="148" y="58" width="3" height="32"/>
+          <rect x="154" y="55" width="3" height="38"/>
+          <rect x="160" y="60" width="3" height="28"/>
+          <rect x="166" y="57" width="3" height="34"/>
+          <rect x="172" y="61" width="3" height="26"/>
+          <rect x="178" y="59" width="3" height="30"/>
+          <rect x="184" y="62" width="3" height="24"/>
+          <rect x="190" y="60" width="3" height="28"/>
+          <rect x="196" y="63" width="3" height="22"/>
+          <rect x="202" y="62" width="3" height="24"/>
+          <rect x="208" y="64" width="3" height="20"/>
+          <rect x="214" y="63" width="3" height="22"/>
+          <rect x="220" y="66" width="3" height="16"/>
+          <rect x="226" y="65" width="3" height="18"/>
+          <rect x="232" y="67" width="3" height="14"/>
+          <!-- After END -->
+          <rect x="240" y="70" width="3" height="8" opacity="0.5"/>
+          <rect x="246" y="71" width="3" height="6" opacity="0.4"/>
+          <rect x="252" y="72" width="3" height="4" opacity="0.35"/>
+        </g>
+
+        <!-- Vertical Cursor: START -->
+        <line x1="28" y1="0" x2="28" y2="148" stroke="#ffffff" stroke-width="1.4"/>
+        <rect x="28" y="2" width="34" height="12" fill="#6ef2ff"/>
+        <text x="45" y="10.5" class="mono" font-size="7.5" font-weight="800" fill="#061c28" text-anchor="middle">START</text>
+
+        <!-- Vertical Cursor: LOOP -->
+        <line x1="124" y1="0" x2="124" y2="148" stroke="#6ef2ff" stroke-width="1.3" stroke-dasharray="4,2"/>
+        <rect x="124" y="2" width="30" height="12" fill="#6ef2ff"/>
+        <text x="139" y="10.5" class="mono" font-size="7.5" font-weight="800" fill="#061c28" text-anchor="middle">LOOP</text>
+
+        <!-- Vertical Cursor: END -->
+        <line x1="236" y1="0" x2="236" y2="148" stroke="#ffffff" stroke-width="1.4"/>
+        <rect x="210" y="2" width="26" height="12" fill="#6ef2ff"/>
+        <text x="223" y="10.5" class="mono" font-size="7.5" font-weight="800" fill="#061c28" text-anchor="middle">END</text>
+
+        <!-- Sample Frame Readout beneath Waveform -->
+        <text x="0" y="164" class="lcd-dim">S:000120   L:014200   E:028640</text>
+        <text x="0" y="178" class="lcd-dim">ZOOM: 1:64   CH: -L/-R LINKED</text>
+      </g>
+
+      <!-- RIGHT HALF OF LCD: CYCLIC / INTELL TIME STRETCH Parameters -->
+      <g id="lcd-timestretch" transform="translate(308, 60)">
+        <text x="0" y="12" class="lcd-txt">CYCLIC / INTELL TIME STRETCH</text>
+        <line x1="0" y1="18" x2="236" y2="18" stroke="#2c7b9c" stroke-width="1"/>
+
+        <!-- Mode Selector -->
+        <text x="0" y="38" class="lcd-dim">ALGO  :</text>
+        <rect x="54" y="26" width="54" height="16" fill="#6ef2ff"/>
+        <text x="81" y="38" class="mono" font-size="10" font-weight="800" fill="#071e2b" text-anchor="middle">CYCLIC</text>
+        <text x="116" y="38" class="lcd-dim">/ INTELL</text>
+
+        <!-- Ratio -->
+        <text x="0" y="62" class="lcd-dim">RATIO :</text>
+        <text x="56" y="62" class="lcd-txt">1.65x  (165.0%)</text>
+
+        <!-- Cycle -->
+        <text x="0" y="86" class="lcd-dim">CYC   :</text>
+        <text x="56" y="86" class="lcd-txt">680 smp</text>
+
+        <!-- Width / Qual -->
+        <text x="0" y="110" class="lcd-dim">WIDTH :</text>
+        <text x="56" y="110" class="lcd-txt">50%   QUAL: 50%</text>
+
+        <!-- Clean / Artifact -->
+        <text x="0" y="134" class="lcd-dim">MODE  :</text>
+        <text x="56" y="134" class="lcd-txt">CLASSIC METALLIC</text>
+
+        <!-- Status / Execute Box -->
+        <rect x="0" y="150" width="236" height="30" rx="1.5" fill="#0d374c" stroke="#45b6d6" stroke-width="1"/>
+        <text x="118" y="163" class="mono" font-size="8.5" font-weight="700" fill="#6ef2ff" text-anchor="middle">DSP STATUS: SUPPORTED (IR v2)</text>
+        <text x="118" y="175" class="mono" font-size="8" fill="#a8f5ff" text-anchor="middle">PRESS [ENT/PLAY] TO RENDER</text>
+      </g>
+
+      <!-- BOTTOM ROW OF LCD: 8 Iconic Softkey Labels directly above F1–F8 -->
+      <!-- 8 columns spanning x=22..546 (pitch=65.5px, centers at 54, 119.5, 185, 250.5, 316, 381.5, 447, 512.5) -->
+      <g id="lcd-softkey-labels" transform="translate(0, 254)">
+        <rect x="24" y="0" width="60" height="20" rx="1" fill="#3a9db8"/>
+        <text x="54" y="13.5" class="lcd-sk">MARK</text>
+
+        <rect x="89.5" y="0" width="60" height="20" rx="1" fill="#3a9db8"/>
+        <text x="119.5" y="13.5" class="lcd-sk">TRIM</text>
+
+        <rect x="155" y="0" width="60" height="20" rx="1" fill="#3a9db8"/>
+        <text x="185" y="13.5" class="lcd-sk">LOOP</text>
+
+        <!-- Active F4: TIME -->
+        <rect x="220.5" y="-2" width="60" height="22" rx="1" fill="#6ef2ff" filter="url(#glow-cyan)"/>
+        <text x="250.5" y="13" class="lcd-sk-act">TIME</text>
+
+        <rect x="286" y="0" width="60" height="20" rx="1" fill="#3a9db8"/>
+        <text x="316" y="13.5" class="lcd-sk">JOIN</text>
+
+        <rect x="351.5" y="0" width="60" height="20" rx="1" fill="#3a9db8"/>
+        <text x="381.5" y="13.5" class="lcd-sk">CHOP</text>
+
+        <rect x="417" y="0" width="60" height="20" rx="1" fill="#3a9db8"/>
+        <text x="447" y="13.5" class="lcd-sk">ADC</text>
+
+        <rect x="482.5" y="0" width="60" height="20" rx="1" fill="#3a9db8"/>
+        <text x="512.5" y="13.5" class="lcd-sk">F8-&gt;</text>
+      </g>
+
+      <!-- 8 PHYSICAL SOFTKEYS (F1–F8) Directly Beneath LCD Inside Bezel -->
+      <g id="physical-softkeys" transform="translate(0, 296)">
+        <!-- F1 -->
+        <g transform="translate(54, 0)">
+          <text x="0" y="8" class="sk-num">F1</text>
+          <use href="#softkey-cap" y="14"/>
+        </g>
+        <!-- F2 -->
+        <g transform="translate(119.5, 0)">
+          <text x="0" y="8" class="sk-num">F2</text>
+          <use href="#softkey-cap" y="14"/>
+        </g>
+        <!-- F3 -->
+        <g transform="translate(185, 0)">
+          <text x="0" y="8" class="sk-num">F3</text>
+          <use href="#softkey-cap" y="14"/>
+        </g>
+        <!-- F4 (Active TIME) -->
+        <g transform="translate(250.5, 0)">
+          <text x="0" y="8" class="sk-num" fill="#6ef2ff">F4</text>
+          <rect x="-25" y="14" width="50" height="19" rx="2" fill="#17445c" stroke="#6ef2ff" stroke-width="1.4"/>
+          <line x1="-14" y1="23.5" x2="14" y2="23.5" stroke="#6ef2ff" stroke-width="2" stroke-linecap="round"/>
+        </g>
+        <!-- F5 -->
+        <g transform="translate(316, 0)">
+          <text x="0" y="8" class="sk-num">F5</text>
+          <use href="#softkey-cap" y="14"/>
+        </g>
+        <!-- F6 -->
+        <g transform="translate(381.5, 0)">
+          <text x="0" y="8" class="sk-num">F6</text>
+          <use href="#softkey-cap" y="14"/>
+        </g>
+        <!-- F7 -->
+        <g transform="translate(447, 0)">
+          <text x="0" y="8" class="sk-num">F7</text>
+          <use href="#softkey-cap" y="14"/>
+        </g>
+        <!-- F8 -->
+        <g transform="translate(512.5, 0)">
+          <text x="0" y="8" class="sk-num">F8</text>
+          <use href="#softkey-cap" y="14"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- Sub-LCD S1000 Hardware Architecture Strip (y=436..490) -->
+    <g id="s1000-hw-strip" transform="translate(274, 438)">
+      <rect x="0" y="0" width="568" height="52" rx="2.5" fill="#cfd5dc" stroke="#9aa3ae" stroke-width="1.2"/>
+      <rect x="0" y="0" width="136" height="52" rx="2" fill="#222830"/>
+      <text x="68" y="22" class="sans" font-size="8" font-weight="800" fill="#6ef2ff" text-anchor="middle" letter-spacing="0.6">S1000 ENGINE</text>
+      <text x="68" y="36" class="mono" font-size="7.2" fill="#a8b6c6" text-anchor="middle">CLASS PROFILE</text>
+
+      <!-- 4 Mini Spec Readouts -->
+      <g transform="translate(152, 18)">
+        <text x="0" y="0" class="sans" font-size="7" font-weight="700" fill="#4f5864">POLYPHONY</text>
+        <text x="0" y="18" class="mono" font-size="10.5" font-weight="700" fill="#151b22">16 VOICES</text>
+      </g>
+      <line x1="242" y1="10" x2="242" y2="42" stroke="#b0b8c2" stroke-width="1"/>
+
+      <g transform="translate(256, 18)">
+        <text x="0" y="0" class="sans" font-size="7" font-weight="700" fill="#4f5864">FILTER TOPOLOGY</text>
+        <text x="0" y="18" class="mono" font-size="10.5" font-weight="700" fill="#151b22">18dB/OCT DIG LP</text>
+      </g>
+      <line x1="392" y1="10" x2="392" y2="42" stroke="#b0b8c2" stroke-width="1"/>
+
+      <g transform="translate(406, 18)">
+        <text x="0" y="0" class="sans" font-size="7" font-weight="700" fill="#4f5864">VELOCITY MATRIX</text>
+        <text x="0" y="18" class="mono" font-size="10.5" font-weight="700" fill="#151b22">4 ZONES + XFADE</text>
+      </g>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- 2C. RIGHT SECTION: KEYPAD, 4-WAY CURSOR DIAMOND, LARGE DATA WHEEL   -->
+    <!-- =================================================================== -->
+    <g id="s1000-right" transform="translate(860, 74)">
+      <!-- Numeric Keypad Block (7-9, 4-6, 1-3, MARK/# 0 JUMP/.) + ENT/PLAY -->
+      <rect x="0" y="0" width="276" height="198" rx="2.5" fill="#232a33" stroke="#12161b" stroke-width="1.6"/>
+      <text x="86" y="16" class="sans" font-size="7.5" font-weight="700" fill="#b4c2d4" text-anchor="middle" letter-spacing="0.6">NUMERIC / JUMP</text>
+      <text x="220" y="16" class="sans" font-size="7.5" font-weight="700" fill="#b4c2d4" text-anchor="middle" letter-spacing="0.6">CURSOR</text>
+      <line x1="168" y1="10" x2="168" y2="188" stroke="#3c4654" stroke-width="1"/>
+
+      <!-- 3x4 Numeric Keypad (cols: 34, 86, 138) -->
+      <!-- Row 1: 7 8 9 -->
+      <text x="34" y="34" class="kp-num">7</text><use href="#s1000-kp-key" x="34" y="38"/>
+      <text x="86" y="34" class="kp-num">8</text><use href="#s1000-kp-key" x="86" y="38"/>
+      <text x="138" y="34" class="kp-num">9</text><use href="#s1000-kp-key" x="138" y="38"/>
+
+      <!-- Row 2: 4 5 6 -->
+      <text x="34" y="76" class="kp-num">4</text><use href="#s1000-kp-key" x="34" y="80"/>
+      <text x="86" y="76" class="kp-num">5</text><use href="#s1000-kp-key" x="86" y="80"/>
+      <text x="138" y="76" class="kp-num">6</text><use href="#s1000-kp-key" x="138" y="80"/>
+
+      <!-- Row 3: 1 2 3 -->
+      <text x="34" y="118" class="kp-num">1</text><use href="#s1000-kp-key" x="34" y="122"/>
+      <text x="86" y="118" class="kp-num">2</text><use href="#s1000-kp-key" x="86" y="122"/>
+      <text x="138" y="118" class="kp-num">3</text><use href="#s1000-kp-key" x="138" y="122"/>
+
+      <!-- Row 4: MARK/# | 0 | JUMP/. -->
+      <text x="34" y="160" class="kp-lbl">MARK/#</text><use href="#s1000-kp-key" x="34" y="164"/>
+      <text x="86" y="160" class="kp-num">0</text><use href="#s1000-kp-key" x="86" y="164"/>
+      <text x="138" y="160" class="kp-lbl">JUMP/.</text><use href="#s1000-kp-key" x="138" y="164"/>
+
+      <!-- 4-Way Cursor Diamond (centered at x=222, y=82) -->
+      <g id="cursor-diamond" transform="translate(222, 82)">
+        <!-- Up -->
+        <rect x="-15" y="-44" width="30" height="24" rx="2" fill="#e9edf1" stroke="#151a20" stroke-width="1.3"/>
+        <text x="0" y="-28" class="sans" font-size="11" font-weight="800" fill="#182028" text-anchor="middle">&#x25B2;</text>
+        <!-- Down -->
+        <rect x="-15" y="16" width="30" height="24" rx="2" fill="#e9edf1" stroke="#151a20" stroke-width="1.3"/>
+        <text x="0" y="32" class="sans" font-size="11" font-weight="800" fill="#182028" text-anchor="middle">&#x25BC;</text>
+        <!-- Left -->
+        <rect x="-45" y="-14" width="28" height="24" rx="2" fill="#e9edf1" stroke="#151a20" stroke-width="1.3"/>
+        <text x="-31" y="2" class="sans" font-size="11" font-weight="800" fill="#182028" text-anchor="middle">&#x25C4;</text>
+        <!-- Right -->
+        <rect x="17" y="-14" width="28" height="24" rx="2" fill="#e9edf1" stroke="#151a20" stroke-width="1.3"/>
+        <text x="31" y="2" class="sans" font-size="11" font-weight="800" fill="#182028" text-anchor="middle">&#x25BA;</text>
+        <!-- Center dot -->
+        <circle cx="0" cy="-2" r="4" fill="#465260"/>
+      </g>
+
+      <!-- ENT/PLAY Tactile Button beneath Cursor Diamond -->
+      <g transform="translate(222, 160)">
+        <text x="0" y="0" class="kp-lbl">ENT / PLAY</text>
+        <rect x="-38" y="4" width="76" height="20" rx="2" fill="#2d6385" stroke="#6ef2ff" stroke-width="1.2"/>
+        <text x="0" y="17" class="sans" font-size="8" font-weight="800" fill="#ffffff" text-anchor="middle">ENT/PLAY</text>
+      </g>
+
+      <!-- Large S1000 DATA Jog Wheel (centered at x=138, y=318) -->
+      <g id="s1000-data-wheel" transform="translate(138, 320)">
+        <text x="0" y="-76" class="lbl-panel" font-size="9.5">DATA</text>
+        <text x="-82" y="-58" class="sans" font-size="7.5" font-weight="700" fill="#4a535e" text-anchor="middle">&#x2212; DEC</text>
+        <text x="82" y="-58" class="sans" font-size="7.5" font-weight="700" fill="#4a535e" text-anchor="middle">INC +</text>
+
+        <!-- Outer Bezel -->
+        <circle cx="0" cy="0" r="64" fill="#22272e" stroke="#111519" stroke-width="1.8"/>
+        <!-- Metallic Encoder Wheel -->
+        <circle cx="0" cy="0" r="57" fill="url(#s1000-jog)" stroke="#5b646e" stroke-width="1.2"/>
+        <circle cx="0" cy="0" r="48" fill="none" stroke="#98a2ad" stroke-width="1"/>
+        <circle cx="0" cy="0" r="36" fill="none" stroke="#cdd4dc" stroke-width="0.9"/>
+        <!-- Finger Dimple -->
+        <circle cx="24" cy="-20" r="12.5" fill="#89929c" stroke="#636c76" stroke-width="1.2"/>
+        <circle cx="26" cy="-22" r="9" fill="#717a84" opacity="0.5"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 3. BOTTOM S-SERIES CAPABILITY COMPARISON FOOTER (y=518..620)          -->
+  <!-- ===================================================================== -->
+  <g id="capability-footer" transform="translate(0, 518)">
+    <rect x="0" y="0" width="1200" height="102" fill="#13171c"/>
+    <line x1="0" y1="0.5" x2="1200" y2="0.5" stroke="#2d3540" stroke-width="1"/>
+
+    <!-- Footer Header & Legend -->
+    <text x="20" y="21" class="foot-hdr">S-SERIES CAPABILITY MATRIX &#xB7; S1000 CLASS PREVIEW (SOURCE: akai-s-series-capabilities.json)</text>
+
+    <g transform="translate(960, 12)">
+      <circle cx="0" cy="5" r="3.5" fill="#3bd671"/>
+      <text x="9" y="8.5" class="mono" font-size="8" fill="#a8b5c4">SUPPORTED</text>
+      <circle cx="96" cy="5" r="3.5" fill="#58b8ff"/>
+      <text x="105" y="8.5" class="mono" font-size="8" fill="#a8b5c4">PLANNED</text>
+    </g>
+
+    <!-- 5 Visual Capability Badges (y=32..90) -->
+    <!-- Badge 1: 4-Zone Velocity Matrix (PLANNED) -->
+    <g transform="translate(20, 32)">
+      <rect x="0" y="0" width="224" height="58" rx="4" fill="#1a2028" stroke="#2a384a" stroke-width="1"/>
+      <text x="12" y="19" class="cap-title">4-Zone Velocity Matrix</text>
+      <rect x="160" y="8" width="54" height="15" rx="3" fill="#142d42" stroke="#3c7fb0" stroke-width="0.9"/>
+      <text x="187" y="18.5" class="mono" font-size="7.2" font-weight="700" fill="#7cc7ff" text-anchor="middle">PLANNED</text>
+      <text x="12" y="36" class="mono" font-size="7.5" fill="#9fb0c4">Ranges + Vel Crossfade</text>
+      <text x="12" y="50" class="cap-path">program.keygroups[i].zones[0..3]</text>
+    </g>
+
+    <!-- Badge 2: 16-bit Stereo -L/-R (PLANNED) -->
+    <g transform="translate(254, 32)">
+      <rect x="0" y="0" width="224" height="58" rx="4" fill="#1a2028" stroke="#2a384a" stroke-width="1"/>
+      <text x="12" y="19" class="cap-title">16-bit Stereo -L/-R</text>
+      <rect x="160" y="8" width="54" height="15" rx="3" fill="#142d42" stroke="#3c7fb0" stroke-width="0.9"/>
+      <text x="187" y="18.5" class="mono" font-size="7.2" font-weight="700" fill="#7cc7ff" text-anchor="middle">PLANNED</text>
+      <text x="12" y="36" class="mono" font-size="7.5" fill="#9fb0c4">44.1 / 22.05 kHz Paired</text>
+      <text x="12" y="50" class="cap-path">samples[id].channels</text>
+    </g>
+
+    <!-- Badge 3: 18 dB/oct Digital LP (PLANNED) -->
+    <g transform="translate(488, 32)">
+      <rect x="0" y="0" width="224" height="58" rx="4" fill="#1a2028" stroke="#2a384a" stroke-width="1"/>
+      <text x="12" y="19" class="cap-title">18 dB/oct Digital LP</text>
+      <rect x="160" y="8" width="54" height="15" rx="3" fill="#142d42" stroke="#3c7fb0" stroke-width="0.9"/>
+      <text x="187" y="18.5" class="mono" font-size="7.2" font-weight="700" fill="#7cc7ff" text-anchor="middle">PLANNED</text>
+      <text x="12" y="36" class="mono" font-size="7.5" fill="#9fb0c4">Replaces MF6 36dB Analog</text>
+      <text x="12" y="50" class="cap-path">hardware.filter_topology</text>
+    </g>
+
+    <!-- Badge 4: ENV1/ENV2 + LFO1/LFO2 (PLANNED) -->
+    <g transform="translate(722, 32)">
+      <rect x="0" y="0" width="224" height="58" rx="4" fill="#1a2028" stroke="#2a384a" stroke-width="1"/>
+      <text x="12" y="19" class="cap-title">ENV1/ENV2 + LFO1/LFO2</text>
+      <rect x="160" y="8" width="54" height="15" rx="3" fill="#142d42" stroke="#3c7fb0" stroke-width="0.9"/>
+      <text x="187" y="18.5" class="mono" font-size="7.2" font-weight="700" fill="#7cc7ff" text-anchor="middle">PLANNED</text>
+      <text x="12" y="36" class="mono" font-size="7.5" fill="#9fb0c4">4-Rate/4-Level Mod Matrix</text>
+      <text x="12" y="50" class="cap-path">program.s1000_modulation</text>
+    </g>
+
+    <!-- Badge 5: OS 2.0 CYCLIC/INTELL (SUPPORTED) -->
+    <g transform="translate(956, 32)">
+      <rect x="0" y="0" width="224" height="58" rx="4" fill="#13241d" stroke="#2f7a52" stroke-width="1.2"/>
+      <text x="12" y="19" class="cap-title">OS 2.0 CYCLIC/INTELL</text>
+      <rect x="150" y="8" width="64" height="15" rx="3" fill="#16422c" stroke="#3bd671" stroke-width="0.9"/>
+      <text x="182" y="18.5" class="mono" font-size="7.2" font-weight="700" fill="#8af5b0" text-anchor="middle">SUPPORTED</text>
+      <text x="12" y="36" class="mono" font-size="7.5" fill="#a8e8be">Active in C++ DSP Engine</text>
+      <text x="12" y="50" class="cap-path">samples[id].timestretch</text>
+    </g>
+  </g>
+</svg>

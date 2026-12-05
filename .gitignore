@@ -15,6 +15,7 @@ Visualizer/sample-trace.json
 !examples/**/*.wav
 *.aif
 *.aiff
+docs/manual/*.pdf
 .DS_Store
 __pycache__/
 *.pyc

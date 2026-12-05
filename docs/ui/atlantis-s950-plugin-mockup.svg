@@ -1,0 +1,730 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1200 620"
+     width="1200"
+     height="620"
+     role="img"
+     aria-label="Atlantis AU/VST3 Plugin UI Mockup — Akai S950 Hardware Layout">
+  <title>Atlantis AU/VST3 — Akai S950 Hardware Layout (Capability-Driven IR v2)</title>
+
+  <defs>
+    <style>
+      .sans { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; }
+      .hdr-title { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800; font-size: 11.5px; fill: #e6edf3; letter-spacing: 1.1px; }
+      .hdr-pill-act { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 9.5px; fill: #74ffd8; letter-spacing: 0.6px; text-anchor: middle; }
+      .hdr-pill-dim { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 600; font-size: 9.5px; fill: #8b949e; letter-spacing: 0.6px; text-anchor: middle; }
+      .hdr-badge { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 700; font-size: 10px; fill: #d0d7de; letter-spacing: 0.4px; text-anchor: middle; }
+      .brand-akai { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 900; letter-spacing: 0.5px; fill: #15181c; }
+      .brand-pro { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 600; font-style: italic; fill: #15181c; }
+      .brand-sub { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: 0.35px; fill: #15181c; }
+      .lbl-panel { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; fill: #181c20; text-anchor: middle; letter-spacing: 0.35px; }
+      .lbl-mode { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 6.8px; fill: #181c20; text-anchor: middle; letter-spacing: 0.15px; }
+      .lbl-mode-dim { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 6.8px; fill: #7a8088; text-anchor: middle; letter-spacing: 0.15px; }
+      .lbl-minmax { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 6.5px; fill: #2b3036; text-anchor: middle; }
+      .lcd-txt { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 700; font-size: 13.5px; fill: #74ffd8; letter-spacing: 0.55px; }
+      .chart-hdr { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.4px; fill: #ffffff; text-anchor: middle; letter-spacing: 0.4px; }
+      .chart-item { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 600; font-size: 6.9px; fill: #1c2026; text-anchor: start; }
+      .chart-num { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 700; font-size: 6.9px; fill: #2d4a6e; text-anchor: start; }
+      .kp-hdr { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 6.8px; fill: #dbe6f5; text-anchor: middle; letter-spacing: 0.4px; }
+      .kp-lbl { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 6.4px; fill: #ffffff; text-anchor: middle; letter-spacing: 0.2px; }
+      .kp-num { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 800; font-size: 8.5px; fill: #ffffff; text-anchor: middle; }
+      .hw-hdr { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.5px; fill: #e6edf3; letter-spacing: 0.6px; }
+      .hw-lbl { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 7.2px; fill: #1c2128; letter-spacing: 0.25px; }
+      .hw-val { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 700; font-size: 7.5px; fill: #10352d; }
+      .insp-hdr { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 9px; fill: #9fb0c4; letter-spacing: 0.8px; }
+      .insp-lbl { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; font-size: 8.5px; fill: #e6edf3; letter-spacing: 0.35px; }
+      .insp-val { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 700; font-size: 13px; fill: #74ffd8; }
+      .insp-path { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-size: 7.2px; fill: #7d8b99; }
+      .kg-lbl { font-family: 'Menlo', 'Monaco', 'Courier New', monospace; font-weight: 700; font-size: 8.5px; text-anchor: middle; }
+      .kg-note { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 600; font-size: 7px; text-anchor: middle; }
+    </style>
+
+    <!-- Brushed Warm-Grey S950 Faceplate Gradient -->
+    <linearGradient id="s950-metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#edf0f2"/>
+      <stop offset="50%" stop-color="#e8eaec"/>
+      <stop offset="100%" stop-color="#dcdfe3"/>
+    </linearGradient>
+
+    <!-- Dark Anodized Header / Inspector Gradient -->
+    <linearGradient id="dark-anodized" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d2228"/>
+      <stop offset="100%" stop-color="#14181d"/>
+    </linearGradient>
+
+    <!-- Akai Slate-Blue Keypad Gradient -->
+    <linearGradient id="akai-blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#325279"/>
+      <stop offset="100%" stop-color="#274162"/>
+    </linearGradient>
+
+    <!-- EL Backlit LCD Gradient -->
+    <linearGradient id="lcd-glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d2c25"/>
+      <stop offset="50%" stop-color="#10352d"/>
+      <stop offset="100%" stop-color="#0e3028"/>
+    </linearGradient>
+
+    <!-- Metallic Jog Wheel Gradient -->
+    <radialGradient id="jog-metal" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#d7dce0"/>
+      <stop offset="60%" stop-color="#b4bbc2"/>
+      <stop offset="100%" stop-color="#8b929a"/>
+    </radialGradient>
+
+    <!-- Knob Cap Gradient -->
+    <radialGradient id="knob-cap" cx="35%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#4e555e"/>
+      <stop offset="65%" stop-color="#2a2f35"/>
+      <stop offset="100%" stop-color="#191c20"/>
+    </radialGradient>
+
+    <!-- Red LED Glow Filter -->
+    <filter id="glow-red" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Reusable 11-tick rotary dial scale (radius 18 to 22) -->
+    <g id="dial-ticks">
+      <line x1="0" y1="-17.5" x2="0" y2="-21.5" stroke="#22262b" stroke-width="1.2" transform="rotate(-135)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#22262b" stroke-width="1" transform="rotate(-108)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#22262b" stroke-width="1" transform="rotate(-81)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#22262b" stroke-width="1" transform="rotate(-54)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#22262b" stroke-width="1" transform="rotate(-27)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-22" stroke="#22262b" stroke-width="1.4" transform="rotate(0)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#22262b" stroke-width="1" transform="rotate(27)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#22262b" stroke-width="1" transform="rotate(54)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#22262b" stroke-width="1" transform="rotate(81)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-20.8" stroke="#22262b" stroke-width="1" transform="rotate(108)"/>
+      <line x1="0" y1="-17.5" x2="0" y2="-21.5" stroke="#22262b" stroke-width="1.2" transform="rotate(135)"/>
+    </g>
+
+    <!-- Reusable 1/4-inch jack -->
+    <g id="jack-sm">
+      <circle cx="0" cy="0" r="10.5" fill="#d3d7dc" stroke="#23272c" stroke-width="1.6"/>
+      <circle cx="0" cy="0" r="7.5" fill="#f0f2f4" stroke="#5b6168" stroke-width="0.9"/>
+      <circle cx="0" cy="0" r="4.3" fill="#14171b"/>
+    </g>
+
+    <!-- Reusable Mode Keycap -->
+    <g id="mode-key">
+      <rect x="-14" y="0" width="28" height="17" rx="1.5" fill="#f4f6f8" stroke="#2a2f36" stroke-width="1.4"/>
+      <line x1="-12.5" y1="15.5" x2="12.5" y2="15.5" stroke="#bcc2c9" stroke-width="1.3"/>
+      <line x1="-12.5" y1="1.5" x2="12.5" y2="1.5" stroke="#ffffff" stroke-width="1"/>
+    </g>
+
+    <!-- Reusable Keypad Keycap -->
+    <g id="kp-key">
+      <rect x="-12" y="0" width="24" height="16" rx="1.5" fill="#eef1f4" stroke="#182a42" stroke-width="1.2"/>
+      <line x1="-10.5" y1="14.5" x2="10.5" y2="14.5" stroke="#b9c3ce" stroke-width="1.2"/>
+    </g>
+  </defs>
+
+  <!-- Outer Canvas Background -->
+  <rect x="0" y="0" width="1200" height="620" fill="#0f1317"/>
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP PLUGIN HEADER BAR (y=0..46)                                    -->
+  <!-- ===================================================================== -->
+  <g id="plugin-header">
+    <rect x="0" y="0" width="1200" height="46" fill="url(#dark-anodized)"/>
+    <line x1="0" y1="45.5" x2="1200" y2="45.5" stroke="#2b333d" stroke-width="1"/>
+
+    <!-- Left: Brand + Status Dot -->
+    <circle cx="22" cy="23" r="4" fill="#74ffd8"/>
+    <text x="34" y="27" class="hdr-title">ATLANTIS &#xB7; AKAI S-SERIES ENGINE</text>
+
+    <!-- Model Selector Pill -->
+    <g id="model-selector" transform="translate(332, 10)">
+      <rect x="0" y="0" width="234" height="26" rx="13" fill="#0d1115" stroke="#2d3640" stroke-width="1"/>
+      <!-- Active S950 Pill -->
+      <rect x="3" y="3" width="116" height="20" rx="10" fill="#15473c" stroke="#4ad9b3" stroke-width="1"/>
+      <text x="61" y="16.5" class="hdr-pill-act">S950 (ACTIVE)</text>
+      <!-- Inactive S1000 Pill -->
+      <text x="175" y="16.5" class="hdr-pill-dim">S1000 (CLASS)</text>
+    </g>
+
+    <!-- Active Program Badge -->
+    <g id="program-badge" transform="translate(604, 10)">
+      <rect x="0" y="0" width="280" height="26" rx="4" fill="#0d1115" stroke="#2a323c" stroke-width="1"/>
+      <text x="140" y="16.5" class="hdr-badge">GOLDIE_TIMELESS_950 &#xB7; 11 KG</text>
+    </g>
+
+    <!-- Voice / Format Telemetry -->
+    <text x="970" y="26.5" class="mono" font-size="9" fill="#7d8b99" text-anchor="middle">12-BIT MONO &#xB7; 8 VOICES</text>
+
+    <!-- IR v2 JSON Indicator -->
+    <g id="ir-badge" transform="translate(1056, 10)">
+      <rect x="0" y="0" width="126" height="26" rx="4" fill="#11221b" stroke="#2a6b48" stroke-width="1"/>
+      <circle cx="16" cy="13" r="3.5" fill="#3bd671"/>
+      <text x="72" y="16.5" class="mono" font-size="9.5" font-weight="700" fill="#a8f0c0" text-anchor="middle">IR v2 JSON</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN 2U AKAI S950 FACEPLATE (y=46..436)                            -->
+  <!-- ===================================================================== -->
+  <g id="s950-faceplate">
+    <!-- Rack Frame Recess -->
+    <rect x="0" y="46" width="1200" height="390" fill="#101419"/>
+
+    <!-- Left Rack Ear -->
+    <rect x="8" y="54" width="38" height="374" rx="2" fill="#23282e" stroke="#111418" stroke-width="1.5"/>
+    <rect x="17" y="128" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+    <rect x="17" y="338" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+
+    <!-- Right Rack Ear -->
+    <rect x="1154" y="54" width="38" height="374" rx="2" fill="#23282e" stroke="#111418" stroke-width="1.5"/>
+    <rect x="1163" y="128" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+    <rect x="1163" y="338" width="20" height="10" rx="5" fill="#0d1014" stroke="#3c444e" stroke-width="1"/>
+
+    <!-- Main Anodized Light Warm-Grey Metal Panel -->
+    <rect x="46" y="54" width="1108" height="374" rx="2" fill="url(#s950-metal)" stroke="#1a1e23" stroke-width="2"/>
+    <!-- Top metallic highlight bevel -->
+    <line x1="48" y1="56" x2="1152" y2="56" stroke="#ffffff" stroke-width="1.2" opacity="0.7"/>
+    <!-- Subtle inner hairline -->
+    <rect x="52" y="60" width="1096" height="362" fill="none" stroke="#c8cdd3" stroke-width="0.9"/>
+
+    <!-- =================================================================== -->
+    <!-- 2A. BRANDING, POWER, CONTRAST                                       -->
+    <!-- =================================================================== -->
+    <g id="branding">
+      <text x="68" y="88" class="brand-akai" font-size="21">AKAI</text>
+      <text x="128" y="88" class="brand-pro" font-size="10">professional</text>
+      <text x="198" y="79" class="brand-sub" font-size="7.5">MIDI</text>
+      <text x="198" y="88" class="brand-sub" font-size="7.5">DIGITAL SAMPLER</text>
+
+      <!-- Iconic Squared Geometric S950 Badge -->
+      <g id="s950-badge" transform="translate(356, 68)" fill="none" stroke="#181c20" stroke-width="2.8" stroke-linecap="square" stroke-linejoin="miter">
+        <!-- S -->
+        <path d="M 18,1.2 H 1.2 V 6.8 H 16.8 V 12.4 H 0"/>
+        <!-- 9 -->
+        <path d="M 24,12.4 H 40.5 V 1.2 H 25.2 V 6.8 H 40.5"/>
+        <!-- 5 -->
+        <path d="M 64,1.2 H 47.5 V 6.8 H 62.8 V 12.4 H 46.3"/>
+        <!-- 0 -->
+        <path d="M 70.5,1.2 H 86.5 V 12.4 H 70.5 Z"/>
+      </g>
+      <text x="456" y="79" class="sans" font-size="7.5" font-weight="700" fill="#4f5761" letter-spacing="0.6">CAPABILITY-DRIVEN FACEPLATE</text>
+    </g>
+
+    <!-- POWER Switch -->
+    <g id="power-switch" transform="translate(68, 108)">
+      <rect x="0" y="0" width="48" height="62" rx="2" fill="#d5d9de" stroke="#252a30" stroke-width="1.8"/>
+      <rect x="4" y="4" width="40" height="54" rx="1" fill="#edf0f2" stroke="#6d747d" stroke-width="0.9"/>
+      <circle cx="24" cy="15" r="3" fill="#2cc96b"/>
+      <text x="24" y="36" class="lbl-panel" font-size="8.2">POWER</text>
+      <line x1="12" y1="46" x2="36" y2="46" stroke="#8a929b" stroke-width="1.5"/>
+    </g>
+
+    <!-- CONTRAST Knob -->
+    <g id="contrast-knob" transform="translate(178, 144)">
+      <text x="0" y="-32" class="lbl-panel" font-size="7.8">CONTRAST</text>
+      <use href="#dial-ticks"/>
+      <circle cx="0" cy="0" r="15" fill="url(#knob-cap)" stroke="#14171a" stroke-width="1.5"/>
+      <circle cx="0" cy="0" r="11" fill="none" stroke="#4f565f" stroke-width="0.8"/>
+      <line x1="0" y1="0" x2="6.5" y2="-9" stroke="#eef2f6" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Compact Engine Status Pill next to Contrast (in upper-left space) -->
+    <g id="ram-status" transform="translate(226, 112)">
+      <rect x="0" y="0" width="106" height="54" rx="2" fill="#dcdfe4" stroke="#9aa2ab" stroke-width="1"/>
+      <text x="8" y="14" class="sans" font-size="6.8" font-weight="700" fill="#3a4149" letter-spacing="0.4">MEMORY / ENGINE</text>
+      <line x1="8" y1="19" x2="98" y2="19" stroke="#b6bdc5" stroke-width="0.8"/>
+      <text x="8" y="31" class="mono" font-size="7.5" font-weight="700" fill="#182026">RAM: 2.25 MB</text>
+      <text x="8" y="43" class="mono" font-size="7.5" font-weight="700" fill="#10352d">MF6: 36dB/OCT</text>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- 2B. HARDWARE SIGNAL PATH BAY (Replaces Floppy Slot cleanly)         -->
+    <!-- =================================================================== -->
+    <g id="hardware-bay" transform="translate(68, 184)">
+      <rect x="0" y="0" width="264" height="224" rx="2.5" fill="#d4d8dd" stroke="#22262c" stroke-width="1.8"/>
+      <!-- Dark Header Strip -->
+      <rect x="0" y="0" width="264" height="20" rx="2" fill="#1b2026"/>
+      <text x="10" y="13" class="hw-hdr">HARDWARE &#xB7; ANALOG &amp; CONVERTER BAY</text>
+      <circle cx="252" cy="10" r="3" fill="#3bd671"/>
+
+      <!-- 2x2 Grid of Authentic Hardware Modules -->
+      <!-- Module 1: 12-BIT ADC -->
+      <g transform="translate(8, 28)">
+        <rect x="0" y="0" width="120" height="78" rx="2" fill="#e8ebee" stroke="#9ba3ac" stroke-width="1"/>
+        <circle cx="10" cy="12" r="2.8" fill="#3bd671"/>
+        <text x="17" y="14.5" class="hw-lbl">12-BIT ADC</text>
+        <text x="10" y="30" class="hw-val">24.0 kHz</text>
+        <text x="10" y="42" class="hw-val">IN: +7.5 dB</text>
+        <text x="10" y="54" class="mono" font-size="6.5" fill="#525b66">AA-FILT: ON</text>
+        <!-- Mini bar meter -->
+        <rect x="10" y="62" width="100" height="7" rx="1.5" fill="#c7cdd4"/>
+        <rect x="10" y="62" width="76" height="7" rx="1.5" fill="#1f6d5a"/>
+        <rect x="88" y="62" width="8" height="7" rx="1" fill="#e09b2d"/>
+      </g>
+
+      <!-- Module 2: ZOH 2X DAC -->
+      <g transform="translate(136, 28)">
+        <rect x="0" y="0" width="120" height="78" rx="2" fill="#e8ebee" stroke="#9ba3ac" stroke-width="1"/>
+        <circle cx="10" cy="12" r="2.8" fill="#3bd671"/>
+        <text x="17" y="14.5" class="hw-lbl">ZOH 2X DAC</text>
+        <text x="10" y="29" class="mono" font-size="6.8" fill="#4b535e">PCM54HP STAIR</text>
+        <!-- Segmented toggle [LIN | ZOH] -->
+        <rect x="10" y="37" width="48" height="15" rx="1.5" fill="#d0d5db" stroke="#8a929b" stroke-width="0.9"/>
+        <text x="34" y="47" class="sans" font-size="6.8" font-weight="700" fill="#555e68" text-anchor="middle">LINEAR</text>
+        <rect x="60" y="37" width="50" height="15" rx="1.5" fill="#10352d" stroke="#225e50" stroke-width="1"/>
+        <text x="85" y="47" class="sans" font-size="6.8" font-weight="700" fill="#74ffd8" text-anchor="middle">ZOH</text>
+        <!-- Oversample pill -->
+        <text x="10" y="68" class="mono" font-size="7" font-weight="700" fill="#1f252c">OS: [1X] </text>
+        <rect x="52" y="58" width="24" height="13" rx="1.5" fill="#2d4a6e"/>
+        <text x="64" y="67.5" class="mono" font-size="7" font-weight="700" fill="#ffffff" text-anchor="middle">2X</text>
+        <text x="82" y="68" class="mono" font-size="7" font-weight="700" fill="#6d7682">[4X]</text>
+      </g>
+
+      <!-- Module 3: MF6 SAT -->
+      <g transform="translate(8, 114)">
+        <rect x="0" y="0" width="120" height="76" rx="2" fill="#e8ebee" stroke="#9ba3ac" stroke-width="1"/>
+        <circle cx="10" cy="12" r="2.8" fill="#3bd671"/>
+        <text x="17" y="14.5" class="hw-lbl">MF6 SAT</text>
+        <text x="10" y="28" class="mono" font-size="6.5" fill="#525b66">MF6CN-50</text>
+        <!-- Mini rotary knob -->
+        <g transform="translate(90, 44)">
+          <circle cx="0" cy="0" r="14" fill="url(#knob-cap)" stroke="#14171a" stroke-width="1.3"/>
+          <line x1="0" y1="0" x2="-4" y2="-10" stroke="#74ffd8" stroke-width="1.8" stroke-linecap="round"/>
+        </g>
+        <text x="10" y="52" class="mono" font-size="13" font-weight="700" fill="#10352d">38%</text>
+        <text x="10" y="67" class="mono" font-size="6.3" fill="#5c6570">36dB ANALOG</text>
+      </g>
+
+      <!-- Module 4: OUT DRV -->
+      <g transform="translate(136, 114)">
+        <rect x="0" y="0" width="120" height="76" rx="2" fill="#e8ebee" stroke="#9ba3ac" stroke-width="1"/>
+        <circle cx="10" cy="12" r="2.8" fill="#3bd671"/>
+        <text x="17" y="14.5" class="hw-lbl">OUT DRV</text>
+        <text x="10" y="28" class="mono" font-size="6.5" fill="#525b66">M5238P BUS</text>
+        <!-- Mini rotary knob -->
+        <g transform="translate(90, 44)">
+          <circle cx="0" cy="0" r="14" fill="url(#knob-cap)" stroke="#14171a" stroke-width="1.3"/>
+          <line x1="0" y1="0" x2="-6" y2="-8.5" stroke="#74ffd8" stroke-width="1.8" stroke-linecap="round"/>
+        </g>
+        <text x="10" y="52" class="mono" font-size="13" font-weight="700" fill="#10352d">32%</text>
+        <text x="10" y="67" class="mono" font-size="6.3" fill="#5c6570">OUTPUT BUS</text>
+      </g>
+
+      <!-- Bottom Footnote replacing Floppy Drive -->
+      <text x="132" y="211" class="mono" font-size="6.8" font-weight="700" fill="#4f5863" text-anchor="middle">FLOPPY OMITTED_BY_DESIGN &#xB7; DAW PRESET / .HFE IMPORT</text>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- 2C. 40x2 BACKLIT EL LCD BEZEL & MIDI RECEIVE LED                    -->
+    <!-- =================================================================== -->
+    <g id="lcd-section" transform="translate(352, 88)">
+      <!-- Dark Recessed Bezel -->
+      <rect x="0" y="0" width="514" height="76" rx="3" fill="#181c21" stroke="#0d1014" stroke-width="2"/>
+      <rect x="3" y="3" width="508" height="70" rx="2" fill="none" stroke="#313842" stroke-width="0.8"/>
+
+      <!-- 40x2 Backlit EL LCD Window -->
+      <rect x="14" y="11" width="424" height="54" rx="2" fill="url(#lcd-glass)" stroke="#091d18" stroke-width="2"/>
+      <rect x="17" y="14" width="418" height="48" rx="1" fill="none" stroke="#1d5649" stroke-width="0.8"/>
+
+      <!-- Active Field Cursor Highlight under FILT:86 -->
+      <rect x="66" y="41" width="20" height="16" rx="1" fill="#74ffd8" opacity="0.22"/>
+      <line x1="66" y1="57" x2="86" y2="57" stroke="#74ffd8" stroke-width="1.5"/>
+
+      <!-- Authentic 40x2 Phosphor Text -->
+      <text x="26" y="33" class="lcd-txt" xml:space="preserve">ED PROG 06  KG:03/11 (ALL)  Z:SOFT/LOUD</text>
+      <text x="26" y="54" class="lcd-txt" xml:space="preserve">FILT:86  VCF:+24  DEC:24  VCA:00/46/15</text>
+
+      <!-- MIDI RECEIVE Indicator -->
+      <text x="476" y="30" class="sans" font-size="7.2" font-weight="700" fill="#cfd6de" text-anchor="middle" letter-spacing="0.3">MIDI</text>
+      <text x="476" y="39" class="sans" font-size="7.2" font-weight="700" fill="#cfd6de" text-anchor="middle" letter-spacing="0.3">RECEIVE</text>
+      <rect x="470" y="45" width="12" height="10" rx="1.5" fill="#2d1717" stroke="#0b0e12" stroke-width="1.2"/>
+      <rect x="472" y="47" width="8" height="6" rx="1" fill="#ff3b3b" filter="url(#glow-red)"/>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- 2D. EXACT 8 MODE SELECT BUTTONS WITH 7 LEDs                         -->
+    <!-- =================================================================== -->
+    <g id="mode-buttons" transform="translate(352, 174)">
+      <!-- 1: PLAY -->
+      <g transform="translate(18, 0)">
+        <text x="0" y="17" class="lbl-mode">PLAY</text>
+        <rect x="-5" y="23" width="10" height="6" rx="1" fill="#3a2323" stroke="#1c1f24" stroke-width="1"/>
+        <use href="#mode-key" y="34"/>
+      </g>
+      <!-- 2: REC -->
+      <g transform="translate(57, 0)">
+        <text x="0" y="17" class="lbl-mode">REC</text>
+        <rect x="-5" y="23" width="10" height="6" rx="1" fill="#3a2323" stroke="#1c1f24" stroke-width="1"/>
+        <use href="#mode-key" y="34"/>
+      </g>
+      <!-- 3: EDIT SAMPLE -->
+      <g transform="translate(96, 0)">
+        <text x="0" y="9" class="lbl-mode">EDIT</text>
+        <text x="0" y="17" class="lbl-mode">SAMPLE</text>
+        <rect x="-5" y="23" width="10" height="6" rx="1" fill="#3a2323" stroke="#1c1f24" stroke-width="1"/>
+        <use href="#mode-key" y="34"/>
+      </g>
+      <!-- 4: EDIT PROGRAM [LIT RED] -->
+      <g transform="translate(135, 0)">
+        <text x="0" y="9" class="lbl-mode">EDIT</text>
+        <text x="0" y="17" class="lbl-mode">PROGRAM</text>
+        <rect x="-5.5" y="22.5" width="11" height="7" rx="1" fill="#ff2e2e" stroke="#7a1111" stroke-width="1" filter="url(#glow-red)"/>
+        <rect x="-14" y="34" width="28" height="17" rx="1.5" fill="#ffffff" stroke="#b32424" stroke-width="1.6"/>
+        <line x1="-12" y1="49" x2="12" y2="49" stroke="#e0b0b0" stroke-width="1.2"/>
+      </g>
+      <!-- 5: MIDI -->
+      <g transform="translate(174, 0)">
+        <text x="0" y="17" class="lbl-mode">MIDI</text>
+        <rect x="-5" y="23" width="10" height="6" rx="1" fill="#3a2323" stroke="#1c1f24" stroke-width="1"/>
+        <use href="#mode-key" y="34"/>
+      </g>
+      <!-- 6: UTILITY [dimmed: omitted_by_design] -->
+      <g transform="translate(213, 0)" opacity="0.42">
+        <text x="0" y="17" class="lbl-mode-dim">UTILITY</text>
+        <rect x="-5" y="23" width="10" height="6" rx="1" fill="#4a4e54" stroke="#6c737d" stroke-width="1"/>
+        <use href="#mode-key" y="34"/>
+        <text x="0" y="60" class="mono" font-size="5.5" fill="#525a64" text-anchor="middle">OMIT</text>
+      </g>
+      <!-- 7: DISK [dimmed: omitted_by_design] -->
+      <g transform="translate(252, 0)" opacity="0.42">
+        <text x="0" y="17" class="lbl-mode-dim">DISK</text>
+        <rect x="-5" y="23" width="10" height="6" rx="1" fill="#4a4e54" stroke="#6c737d" stroke-width="1"/>
+        <use href="#mode-key" y="34"/>
+        <text x="0" y="60" class="mono" font-size="5.5" fill="#525a64" text-anchor="middle">HOST</text>
+      </g>
+      <!-- 8: MASTER TUNE (no LED) -->
+      <g transform="translate(291, 0)">
+        <text x="0" y="9" class="lbl-mode">MASTER</text>
+        <text x="0" y="17" class="lbl-mode">TUNE</text>
+        <use href="#mode-key" y="34"/>
+      </g>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- 2E. CORRECTED 3-COLUMN FRONT-PANEL QUICK-REFERENCE CHART            -->
+    <!-- =================================================================== -->
+    <g id="quick-ref-chart" transform="translate(352, 242)">
+      <rect x="0" y="0" width="314" height="166" rx="2" fill="#f7f8fa" stroke="#1e2228" stroke-width="1.6"/>
+      <!-- Black Header Bar -->
+      <rect x="0" y="0" width="314" height="18" rx="1.5" fill="#181c22"/>
+      <text x="54" y="12" class="chart-hdr">EDIT SAMPLE</text>
+      <text x="159" y="12" class="chart-hdr">EDIT PROGRAM</text>
+      <text x="263" y="12" class="chart-hdr">HARDWARE</text>
+
+      <!-- Column Dividers -->
+      <line x1="108" y1="18" x2="108" y2="166" stroke="#c0c6ce" stroke-width="0.9"/>
+      <line x1="212" y1="18" x2="212" y2="166" stroke="#c0c6ce" stroke-width="0.9"/>
+
+      <!-- Col 1: EDIT SAMPLE (verified against official manual) -->
+      <g transform="translate(6, 33)">
+        <text x="0" y="0" class="chart-num">01</text><text x="14" y="0" class="chart-item">NAME/SEL</text>
+        <text x="0" y="17.5" class="chart-num">05</text><text x="14" y="17.5" class="chart-item">REVERSE</text>
+        <text x="0" y="35" class="chart-num">06</text><text x="14" y="35" class="chart-item">START</text>
+        <text x="0" y="52.5" class="chart-num">07</text><text x="14" y="52.5" class="chart-item">END</text>
+        <text x="0" y="70" class="chart-num">08</text><text x="14" y="70" class="chart-item">LOOP LEN</text>
+        <text x="0" y="87.5" class="chart-num">09</text><text x="14" y="87.5" class="chart-item">X-FADE LOOP</text>
+        <text x="0" y="105" class="chart-num">13</text><text x="14" y="105" class="chart-item">SPLICE</text>
+        <text x="0" y="122.5" class="chart-num">14</text><text x="14" y="122.5" class="chart-item">TIME STRETCH</text>
+      </g>
+
+      <!-- Col 2: EDIT PROGRAM (verified against official manual) -->
+      <g transform="translate(114, 33)">
+        <text x="0" y="0" class="chart-num">01</text><text x="14" y="0" class="chart-item">PROG NAME</text>
+        <text x="0" y="17.5" class="chart-num">03</text><text x="14" y="17.5" class="chart-item">KG#/ALL</text>
+        <text x="0" y="35" class="chart-num">04</text><text x="14" y="35" class="chart-item">VEL SW</text>
+        <text x="0" y="52.5" class="chart-num">05</text><text x="14" y="52.5" class="chart-item">SOFT SAMP</text>
+        <!-- Active page 06 highlight -->
+        <rect x="-4" y="61" width="98" height="14" rx="1.5" fill="#10352d"/>
+        <text x="0" y="70" class="mono" font-size="6.9" font-weight="700" fill="#74ffd8">06</text>
+        <text x="14" y="70" class="sans" font-size="6.9" font-weight="700" fill="#74ffd8">FILTER/EG</text>
+        <text x="0" y="87.5" class="chart-num">07</text><text x="14" y="87.5" class="chart-item">LOUD SAMP</text>
+        <text x="0" y="105" class="chart-num">09</text><text x="14" y="105" class="chart-item">LFO/WARP</text>
+        <text x="0" y="122.5" class="mono" font-size="6.3" fill="#6b7480">10-17 VCA/OUT</text>
+      </g>
+
+      <!-- Col 3: HARDWARE (cleanly replaces floppy/disk column) -->
+      <g transform="translate(218, 33)">
+        <text x="0" y="0" class="chart-item" font-weight="700">12-BIT ADC</text>
+        <text x="0" y="11" class="mono" font-size="6.3" fill="#2d4a6e">24kHz / +7.5dB</text>
+
+        <text x="0" y="31" class="chart-item" font-weight="700">ZOH 2X DAC</text>
+        <text x="0" y="42" class="mono" font-size="6.3" fill="#2d4a6e">PCM54HP 2X</text>
+
+        <text x="0" y="62" class="chart-item" font-weight="700">MF6 SAT</text>
+        <text x="0" y="73" class="mono" font-size="6.3" fill="#2d4a6e">38% ANALOG LP</text>
+
+        <text x="0" y="93" class="chart-item" font-weight="700">OUT DRV</text>
+        <text x="0" y="104" class="mono" font-size="6.3" fill="#2d4a6e">32% BUS SAT</text>
+
+        <text x="0" y="122.5" class="mono" font-size="6.3" fill="#1f6d5a" font-weight="700">CAP: SUPPORTED</text>
+      </g>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- 2F. AUTHENTIC AKAI SLATE-BLUE NUMERIC KEYPAD & CURSOR/ENTRY         -->
+    <!-- =================================================================== -->
+    <g id="blue-keypad" transform="translate(680, 174)">
+      <rect x="0" y="0" width="186" height="234" rx="2.5" fill="url(#akai-blue)" stroke="#1b304a" stroke-width="1.6"/>
+      <text x="58" y="15" class="kp-hdr">PAGE / NUMBER</text>
+      <text x="148" y="15" class="kp-hdr">CURSOR / ENTRY</text>
+      <line x1="112" y1="8" x2="112" y2="224" stroke="#4d719c" stroke-width="0.9"/>
+
+      <!-- 3x4 Numeric Keypad (cols: 24, 58, 92) -->
+      <!-- Row 1: 7 8 9 -->
+      <text x="24" y="34" class="kp-num">7</text><use href="#kp-key" x="24" y="38"/>
+      <text x="58" y="34" class="kp-num">8</text><use href="#kp-key" x="58" y="38"/>
+      <text x="92" y="34" class="kp-num">9</text><use href="#kp-key" x="92" y="38"/>
+
+      <!-- Row 2: 4 5 6 -->
+      <text x="24" y="84" class="kp-num">4</text><use href="#kp-key" x="24" y="88"/>
+      <text x="58" y="84" class="kp-num">5</text><use href="#kp-key" x="58" y="88"/>
+      <text x="92" y="84" class="kp-num">6</text><use href="#kp-key" x="92" y="88"/>
+
+      <!-- Row 3: 1 2 3 -->
+      <text x="24" y="134" class="kp-num">1</text><use href="#kp-key" x="24" y="138"/>
+      <text x="58" y="134" class="kp-num">2</text><use href="#kp-key" x="58" y="138"/>
+      <text x="92" y="134" class="kp-num">3</text><use href="#kp-key" x="92" y="138"/>
+
+      <!-- Row 4: OFF/-  0  ON/+ -->
+      <text x="24" y="184" class="kp-lbl">OFF/-</text><use href="#kp-key" x="24" y="188"/>
+      <text x="58" y="184" class="kp-num">0</text><use href="#kp-key" x="58" y="188"/>
+      <text x="92" y="184" class="kp-lbl">ON/+</text><use href="#kp-key" x="92" y="188"/>
+
+      <!-- 2x4 Cursor / Entry Block (cols: 132, 166) -->
+      <!-- Row 1: PAGE UP / PAGE DOWN -->
+      <text x="132" y="34" class="kp-lbl">PAGE &#x25B2;</text><use href="#kp-key" x="132" y="38"/>
+      <text x="166" y="34" class="kp-lbl">PAGE &#x25BC;</text><use href="#kp-key" x="166" y="38"/>
+
+      <!-- Row 2: CURSOR < / CURSOR > -->
+      <text x="132" y="84" class="kp-lbl">CUR &#x25C4;</text><use href="#kp-key" x="132" y="88"/>
+      <text x="166" y="84" class="kp-lbl">CUR &#x25BA;</text><use href="#kp-key" x="166" y="88"/>
+
+      <!-- Row 3: LETTER / SPACE -->
+      <text x="132" y="134" class="kp-lbl">LETTER</text><use href="#kp-key" x="132" y="138"/>
+      <text x="166" y="134" class="kp-lbl">SPACE</text><use href="#kp-key" x="166" y="138"/>
+
+      <!-- Row 4: ENT / PB -->
+      <text x="132" y="184" class="kp-lbl">ENT</text><use href="#kp-key" x="132" y="188"/>
+      <text x="166" y="184" class="kp-lbl">PB</text><use href="#kp-key" x="166" y="188"/>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- 2G. GREY CONTROL JOG WHEEL & AUDIO KNOBS (REC / MONITOR / OUTPUT)   -->
+    <!-- =================================================================== -->
+    <g id="right-controls">
+      <!-- CONTROL Jog Wheel -->
+      <g transform="translate(1012, 152)">
+        <text x="0" y="-60" class="lbl-panel" font-size="9">CONTROL</text>
+        <!-- Outer bezel ring -->
+        <circle cx="0" cy="0" r="51" fill="#23272d" stroke="#111418" stroke-width="1.5"/>
+        <!-- Metallic grey wheel -->
+        <circle cx="0" cy="0" r="46" fill="url(#jog-metal)" stroke="#5c636b" stroke-width="1.2"/>
+        <circle cx="0" cy="0" r="39" fill="none" stroke="#9ea6ae" stroke-width="1"/>
+        <circle cx="0" cy="0" r="31" fill="none" stroke="#cfd5db" stroke-width="0.8"/>
+        <!-- Finger dimple -->
+        <circle cx="20" cy="-16" r="10.5" fill="#9098a0" stroke="#6d747d" stroke-width="1.2"/>
+        <circle cx="21.5" cy="-17.5" r="7.5" fill="#7c848c" opacity="0.5"/>
+      </g>
+
+      <!-- 3 Audio Knobs + Front Jacks -->
+      <!-- REC LEVEL -->
+      <g transform="translate(924, 294)">
+        <text x="0" y="-32" class="lbl-panel" font-size="7.6">REC LEVEL</text>
+        <use href="#dial-ticks"/>
+        <circle cx="0" cy="0" r="14.5" fill="url(#knob-cap)" stroke="#14171a" stroke-width="1.5"/>
+        <line x1="0" y1="0" x2="7.5" y2="-8" stroke="#eef2f6" stroke-width="2" stroke-linecap="round"/>
+        <text x="-18" y="25" class="lbl-minmax">MIN</text>
+        <text x="18" y="25" class="lbl-minmax">MAX</text>
+        <text x="0" y="45" class="lbl-panel" font-size="7">MIC</text>
+        <use href="#jack-sm" y="64"/>
+      </g>
+
+      <!-- MONITOR -->
+      <g transform="translate(1012, 294)">
+        <text x="0" y="-32" class="lbl-panel" font-size="7.6">MONITOR</text>
+        <use href="#dial-ticks"/>
+        <circle cx="0" cy="0" r="14.5" fill="url(#knob-cap)" stroke="#14171a" stroke-width="1.5"/>
+        <line x1="0" y1="0" x2="0" y2="-11" stroke="#eef2f6" stroke-width="2" stroke-linecap="round"/>
+        <text x="-18" y="25" class="lbl-minmax">MIN</text>
+        <text x="18" y="25" class="lbl-minmax">MAX</text>
+        <text x="0" y="45" class="lbl-panel" font-size="7">LINE</text>
+        <use href="#jack-sm" y="64"/>
+      </g>
+
+      <!-- OUTPUT -->
+      <g transform="translate(1100, 294)">
+        <text x="0" y="-40" class="lbl-panel" font-size="7.6">OUTPUT</text>
+        <text x="0" y="-31" class="lbl-panel" font-size="6.4">MIX / PHONES</text>
+        <use href="#dial-ticks"/>
+        <circle cx="0" cy="0" r="14.5" fill="url(#knob-cap)" stroke="#14171a" stroke-width="1.5"/>
+        <line x1="0" y1="0" x2="8.5" y2="-6.5" stroke="#eef2f6" stroke-width="2" stroke-linecap="round"/>
+        <text x="-18" y="25" class="lbl-minmax">MIN</text>
+        <text x="18" y="25" class="lbl-minmax">MAX</text>
+        <text x="0" y="45" class="lbl-panel" font-size="7">PHONES</text>
+        <use href="#jack-sm" y="64"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 3. COMPACT LOWER CAPABILITY-CHECKED PAGE INSPECTOR (y=436..620)       -->
+  <!-- ===================================================================== -->
+  <g id="capability-inspector" transform="translate(0, 436)">
+    <rect x="0" y="0" width="1200" height="184" fill="#13171c"/>
+    <line x1="0" y1="0.5" x2="1200" y2="0.5" stroke="#2d3540" stroke-width="1"/>
+
+    <!-- Inspector Title & Capability Status Legend -->
+    <text x="20" y="21" class="insp-hdr">CAPABILITY-CHECKED PAGE INSPECTOR &#xB7; EDIT PROGRAM 06 (SOFT/LOUD MIX &amp; FILTER/EG)</text>
+
+    <g transform="translate(808, 12)">
+      <circle cx="0" cy="5" r="3.5" fill="#3bd671"/>
+      <text x="9" y="8.5" class="mono" font-size="8" fill="#a8b5c4">SUPPORTED</text>
+      <circle cx="88" cy="5" r="3.5" fill="#f5a623"/>
+      <text x="97" y="8.5" class="mono" font-size="8" fill="#a8b5c4">PARTIAL</text>
+      <circle cx="164" cy="5" r="3.5" fill="#6e7782"/>
+      <text x="173" y="8.5" class="mono" font-size="8" fill="#a8b5c4">OMITTED_BY_DESIGN</text>
+    </g>
+
+    <!-- 5 IR v2 Bound Parameter Cards (y=32..110) -->
+    <!-- Card 1: FILTER (SOFT) -->
+    <g transform="translate(20, 32)">
+      <rect x="0" y="0" width="224" height="76" rx="4" fill="#1a2028" stroke="#2c3542" stroke-width="1"/>
+      <circle cx="13" cy="14" r="3.5" fill="#3bd671"/>
+      <text x="23" y="17" class="insp-lbl">FILTER (SOFT)</text>
+      <text x="212" y="17" class="mono" font-size="7.5" fill="#7d8b99" text-anchor="end">00..99</text>
+      <text x="13" y="42" class="insp-val">86</text>
+      <!-- Mini progress bar -->
+      <rect x="54" y="34" width="156" height="6" rx="3" fill="#0f1419"/>
+      <rect x="54" y="34" width="134" height="6" rx="3" fill="#3bd671"/>
+      <text x="13" y="63" class="insp-path">program.keygroups[2].zones[0].filter</text>
+    </g>
+
+    <!-- Card 2: VCF ENV AMNT / DEC -->
+    <g transform="translate(254, 32)">
+      <rect x="0" y="0" width="224" height="76" rx="4" fill="#1a2028" stroke="#2c3542" stroke-width="1"/>
+      <circle cx="13" cy="14" r="3.5" fill="#3bd671"/>
+      <text x="23" y="17" class="insp-lbl">VCF ENV AMNT / DEC</text>
+      <text x="212" y="17" class="mono" font-size="7.5" fill="#7d8b99" text-anchor="end">P.09</text>
+      <text x="13" y="42" class="insp-val">+24 / 24</text>
+      <rect x="108" y="34" width="102" height="6" rx="3" fill="#0f1419"/>
+      <rect x="108" y="34" width="76" height="6" rx="3" fill="#3bd671"/>
+      <text x="13" y="63" class="insp-path">program.keygroups[2].vcf_env.{amt,dec}</text>
+    </g>
+
+    <!-- Card 3: VCA ENV A/D/R -->
+    <g transform="translate(488, 32)">
+      <rect x="0" y="0" width="224" height="76" rx="4" fill="#1a2028" stroke="#2c3542" stroke-width="1"/>
+      <circle cx="13" cy="14" r="3.5" fill="#3bd671"/>
+      <text x="23" y="17" class="insp-lbl">VCA ENV A / D / R</text>
+      <text x="212" y="17" class="mono" font-size="7.5" fill="#7d8b99" text-anchor="end">P.10</text>
+      <text x="13" y="42" class="insp-val">00 / 46 / 15</text>
+      <!-- Mini ADSR sparkline -->
+      <polyline points="146,43 150,28 174,36 194,36 208,43" fill="none" stroke="#74ffd8" stroke-width="1.5"/>
+      <text x="13" y="63" class="insp-path">program.keygroups[2].vca_env.{a,d,r}</text>
+    </g>
+
+    <!-- Card 4: LOUDNESS / TRANSPOSE (SOFT) -->
+    <g transform="translate(722, 32)">
+      <rect x="0" y="0" width="224" height="76" rx="4" fill="#1a2028" stroke="#2c3542" stroke-width="1"/>
+      <circle cx="13" cy="14" r="3.5" fill="#3bd671"/>
+      <text x="23" y="17" class="insp-lbl">ZONE LOUD / TRANSPOSE</text>
+      <text x="212" y="17" class="mono" font-size="7.5" fill="#7d8b99" text-anchor="end">Z:SOFT</text>
+      <text x="13" y="42" class="insp-val">+00 / +00st</text>
+      <text x="13" y="63" class="insp-path">program.keygroups[2].zones[0].loudness</text>
+    </g>
+
+    <!-- Card 5: VEL SWITCH / LOUD ZONE (PARTIAL) -->
+    <g transform="translate(956, 32)">
+      <rect x="0" y="0" width="224" height="76" rx="4" fill="#1a2028" stroke="#473b24" stroke-width="1"/>
+      <circle cx="13" cy="14" r="3.5" fill="#f5a623"/>
+      <text x="23" y="17" class="insp-lbl">VEL SW / LOUD ZONE</text>
+      <text x="212" y="17" class="mono" font-size="7.5" fill="#f5a623" text-anchor="end">PARTIAL</text>
+      <text x="13" y="42" class="mono" font-size="13" font-weight="700" fill="#ffd27d">SW:100 · Z1</text>
+      <text x="13" y="63" class="insp-path">keygroups[2].velocity_switch_threshold</text>
+    </g>
+
+    <!-- Clickable 11-Keygroup Keyboard Strip (y=120..172) -->
+    <g id="keygroup-strip" transform="translate(20, 120)">
+      <!-- Scope Box & [ALL] Toggle -->
+      <rect x="0" y="0" width="166" height="50" rx="4" fill="#1a2028" stroke="#2c3542" stroke-width="1"/>
+      <text x="10" y="18" class="sans" font-size="7.5" font-weight="700" fill="#8b9bb0" letter-spacing="0.5">KEYGROUP SCOPE</text>
+      <text x="10" y="38" class="mono" font-size="11" font-weight="700" fill="#74ffd8">KG:03/11</text>
+      <!-- [ALL] Toggle Button -->
+      <rect x="96" y="14" width="60" height="26" rx="3" fill="#15473c" stroke="#4ad9b3" stroke-width="1.2"/>
+      <text x="126" y="30.5" class="mono" font-size="9.5" font-weight="700" fill="#74ffd8" text-anchor="middle">[ALL]</text>
+
+      <!-- 11 Clickable Keygroups (KG01..KG11, each 88px wide, 3px gap -> 11*91 - 3 = 998px, fits 178..1176) -->
+      <g transform="translate(176, 0)">
+        <!-- KG01 -->
+        <g transform="translate(0, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="43" y="20" class="kg-lbl" fill="#c9d4e0">KG01</text>
+          <text x="43" y="36" class="kg-note" fill="#7a8a9c">C1 · KICK</text>
+        </g>
+        <!-- KG02 -->
+        <g transform="translate(90, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="43" y="20" class="kg-lbl" fill="#c9d4e0">KG02</text>
+          <text x="43" y="36" class="kg-note" fill="#7a8a9c">D1 · SNARE</text>
+        </g>
+        <!-- KG03 [ACTIVE] -->
+        <g transform="translate(180, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#10352d" stroke="#74ffd8" stroke-width="1.6"/>
+          <text x="43" y="20" class="kg-lbl" fill="#74ffd8">KG03</text>
+          <text x="43" y="36" class="kg-note" fill="#c7fff0">E1 · BREAK1</text>
+        </g>
+        <!-- KG04 -->
+        <g transform="translate(270, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="43" y="20" class="kg-lbl" fill="#c9d4e0">KG04</text>
+          <text x="43" y="36" class="kg-note" fill="#7a8a9c">F1 · BREAK2</text>
+        </g>
+        <!-- KG05 -->
+        <g transform="translate(360, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="43" y="20" class="kg-lbl" fill="#c9d4e0">KG05</text>
+          <text x="43" y="36" class="kg-note" fill="#7a8a9c">G1 · HAT_CL</text>
+        </g>
+        <!-- KG06 -->
+        <g transform="translate(450, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="43" y="20" class="kg-lbl" fill="#c9d4e0">KG06</text>
+          <text x="43" y="36" class="kg-note" fill="#7a8a9c">A1 · HAT_OP</text>
+        </g>
+        <!-- KG07 -->
+        <g transform="translate(540, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="43" y="20" class="kg-lbl" fill="#c9d4e0">KG07</text>
+          <text x="43" y="36" class="kg-note" fill="#7a8a9c">B1 · RIDE</text>
+        </g>
+        <!-- KG08 -->
+        <g transform="translate(630, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="43" y="20" class="kg-lbl" fill="#c9d4e0">KG08</text>
+          <text x="43" y="36" class="kg-note" fill="#7a8a9c">C2 · SUB808</text>
+        </g>
+        <!-- KG09 -->
+        <g transform="translate(720, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="43" y="20" class="kg-lbl" fill="#c9d4e0">KG09</text>
+          <text x="43" y="36" class="kg-note" fill="#7a8a9c">D2 · REESE</text>
+        </g>
+        <!-- KG10 -->
+        <g transform="translate(810, 0)">
+          <rect x="0" y="0" width="86" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="43" y="20" class="kg-lbl" fill="#c9d4e0">KG10</text>
+          <text x="43" y="36" class="kg-note" fill="#7a8a9c">E2 · PAD_A</text>
+        </g>
+        <!-- KG11 -->
+        <g transform="translate(900, 0)">
+          <rect x="0" y="0" width="84" height="50" rx="3" fill="#1b222a" stroke="#2f3a47" stroke-width="1"/>
+          <text x="42" y="20" class="kg-lbl" fill="#c9d4e0">KG11</text>
+          <text x="42" y="36" class="kg-note" fill="#7a8a9c">F2 · VOX_FX</text>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
