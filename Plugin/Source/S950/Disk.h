@@ -103,7 +103,9 @@ namespace s950
             int         length = 0;      // bytes, including the 60-byte file header
             int         startBlock = 0;
             int         chainBlocks = 0;
-            bool        chainOk = false; // the allocation covers the declared length
+            bool        chainOk = false;    // the allocation covers the declared length
+            int         osver = 0;          // S900/S950 directory bytes 22..23 (non-zero on 'S' = compressed sample)
+            bool        compressed = false; // true for Akai S900 OS 4.0 bit-compressed sample format
 
             // Samples only, from the file's own 60-byte header.
             long long sampleCount = 0;

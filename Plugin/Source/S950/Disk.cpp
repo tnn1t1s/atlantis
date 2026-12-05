@@ -140,6 +140,7 @@ namespace s950
                             | (static_cast<int> (image[o + 18]) << 8)
                             | (static_cast<int> (image[o + 19]) << 16);
             const int start = static_cast<int> (u16 (o + 20));
+            const int osver = static_cast<int> (u16 (o + 22));
 
             if (start < 0 || start >= totalBlocks()) continue;
 
@@ -149,6 +150,8 @@ namespace s950
             e.type       = type;
             e.length     = len;
             e.startBlock = start;
+            e.osver      = osver;
+            e.compressed = (type == 'S' && osver != 0);
 
             e.chainBlocks = static_cast<int> (chain (start).size());
             const int needed = (len + BlockSize - 1) / BlockSize;
@@ -957,12 +960,13 @@ namespace s950
     }
 
     /*
-     * A sample as stored: signed 12-bit, in the split-nibble layout of section 6.2.
+     * A sample as stored: signed 12-bit.
      *
-     * Three bytes hold two words, and the two halves of the sample are interleaved rather
-     * than laid out one after another: word i and word half+i share a byte of nibbles. The
-     * count is rounded down to a pair, and a truncated file gives back what it does hold
-     * rather than reading past the end.
+     * Supports BOTH:
+     *   1. Standard uncompressed S900/S950 split-nibble layout (3 bytes = 2 words across halves).
+     *   2. Akai S900 OS 4.0 compressed sample format (directory osver != 0): big-endian
+     *      bitstream of 4-bit opcodes driving a 2nd-order delta-PCM integrator over 10-sample
+     *      groups (verified against akaiutil's akai_sample900compr_sample2wav).
      */
     std::vector<short> Disk::sampleWords12 (const Entry& e) const
     {
@@ -972,14 +976,86 @@ namespace s950
         const int payload = static_cast<int> (raw.size()) - HeaderSize;
         if (payload <= 0) return {};
 
+        auto signed12 = [] (int w) -> short
+        {
+            const int masked = w & 0x0FFF;
+            return static_cast<short> (masked >= 2048 ? masked - 4096 : masked);
+        };
+
+        if (e.compressed)
+        {
+            constexpr int GroupSamples = 10;
+            constexpr int BitNumOff    = 16;
+            constexpr int BitNumMax    = 12;
+
+            const unsigned char* sbuf = raw.data() + HeaderSize;
+            const std::size_t totalBits = static_cast<std::size_t> (payload) * 8u;
+            const std::size_t maxSamples = e.sampleCount > 0
+                                             ? static_cast<std::size_t> (e.sampleCount)
+                                             : static_cast<std::size_t> (payload) * 4u;
+
+            auto getBits = [sbuf] (std::size_t bitPos, int bitNum) -> int
+            {
+                int val = 0;
+                for (int i = 0; i < bitNum; ++i, ++bitPos)
+                {
+                    const unsigned char mask = static_cast<unsigned char> (1u << (7u - (bitPos & 7u)));
+                    val <<= 1;
+                    if ((sbuf[bitPos >> 3] & mask) != 0)
+                        val |= 1;
+                }
+                return val;
+            };
+
+            std::vector<short> pcm;
+            pcm.reserve (maxSamples);
+
+            int curVal = 0;
+            int curInc = 0;
+            std::size_t bitPos = 0;
+
+            while (bitPos + 4u <= totalBits && pcm.size() < maxSamples)
+            {
+                const int code = getBits (bitPos, 4);
+                bitPos += 4u;
+
+                if (code < (BitNumOff - BitNumMax))
+                {
+                    const int run = (code == 0) ? GroupSamples : code;
+                    for (int i = 0; i < run && pcm.size() < maxSamples; ++i)
+                    {
+                        curVal += curInc;
+                        pcm.push_back (signed12 (curVal));
+                    }
+                }
+                else
+                {
+                    const int n = BitNumOff - code;
+                    const std::size_t need = static_cast<std::size_t> (GroupSamples * (1 + n));
+                    if (bitPos + need > totalBits)
+                        break;
+
+                    for (int i = 0; i < GroupSamples && pcm.size() < maxSamples; ++i)
+                    {
+                        const int upSign = getBits (bitPos + static_cast<std::size_t> (i), 1);
+                        const int upMag  = getBits (bitPos + static_cast<std::size_t> (GroupSamples + i * n), n);
+                        curInc += (upSign == 0) ? upMag : -upMag;
+                        curVal += curInc;
+                        pcm.push_back (signed12 (curVal));
+                    }
+                    bitPos += need;
+                }
+            }
+
+            return pcm;
+        }
+
         long long n = std::min<long long> (e.sampleCount, payload * 2 / 3);
         n &= ~1LL;
         if (n <= 0) return {};
 
         const int half = static_cast<int> (n / 2);
         std::vector<short> pcm (static_cast<std::size_t> (n));
-
-        auto signed12 = [] (int w) { return static_cast<short> (w >= 2048 ? w - 4096 : w); };
 
         for (int i = 0; i < half; ++i)
         {

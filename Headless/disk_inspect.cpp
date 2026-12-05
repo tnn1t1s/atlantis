@@ -1,0 +1,145 @@
+#include "ProgramLoader.h"
+#include "WavIO.h"
+
+#include "../Plugin/Source/S950/Disk.h"
+#include "../Plugin/Source/S950/Engine.h"
+
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace
+{
+    void printUsage (const char* argv0)
+    {
+        std::cerr << "Usage: " << argv0 << " <disk.img|disk.hfe> [--export-ir <out.json>] [--render <out.wav>]\n";
+    }
+}
+
+int main (int argc, char** argv)
+{
+    if (argc < 2)
+    {
+        printUsage (argv[0]);
+        return 1;
+    }
+
+    const std::string diskPath = argv[1];
+    std::string exportIrPath;
+    std::string renderWavPath;
+
+    for (int i = 2; i < argc; ++i)
+    {
+        const std::string arg = argv[i];
+        if (arg == "--export-ir" && i + 1 < argc)
+            exportIrPath = argv[++i];
+        else if (arg == "--render" && i + 1 < argc)
+            renderWavPath = argv[++i];
+    }
+
+    s950::Disk disk;
+    std::string error;
+    if (! disk.loadFile (diskPath, error))
+    {
+        std::cerr << "Error loading disk: " << error << "\n";
+        return 2;
+    }
+
+    std::cout << "Disk: " << disk.getName()
+              << " (" << disk.getImage().size() << " bytes"
+              << (disk.wasHfe() ? ", HFE" : ", IMG") << ")\n";
+    if (disk.wasHfe())
+        std::cout << "  HFE recovery: badCRC=" << disk.getBadCrcSectors()
+                  << " missing=" << disk.getMissingSectors() << "\n";
+
+    std::cout << "\nDirectory (" << disk.getEntries().size() << " entries):\n";
+    const s950::Disk::Entry* firstProg = nullptr;
+
+    for (const auto& e : disk.getEntries())
+    {
+        std::cout << "  [" << e.slot << "] " << e.type << "  " << e.name
+                  << "  len=" << e.length
+                  << "  blk=" << e.startBlock
+                  << "  chain=" << (e.chainOk ? "OK" : "BROKEN");
+        if (e.type == 'S')
+        {
+            std::cout << "  sr=" << e.sampleRate << "Hz"
+                      << "  frames=" << e.sampleCount
+                      << "  loop=" << e.loopMode
+                      << "  compr=" << (e.compressed ? "ON" : "OFF");
+        }
+        else if (e.type == 'P')
+        {
+            std::cout << "  keygroups=" << s950::Disk::keygroupCount (e);
+            if (firstProg == nullptr) firstProg = &e;
+        }
+        std::cout << "\n";
+    }
+
+    if (firstProg != nullptr)
+    {
+        const auto kgs = disk.keygroups (*firstProg);
+        std::cout << "\nFirst Program: " << firstProg->name << " (" << kgs.size() << " keygroups)\n";
+        for (const auto& kg : kgs)
+        {
+            std::cout << "  KG" << (kg.index + 1)
+                      << "  keys=" << kg.lowKey << "-" << kg.highKey
+                      << "  velSw=" << kg.velocitySwitch
+                      << "  z1=" << (kg.zone1.inUse() ? kg.zone1.name : "-")
+                      << "(flt=" << kg.zone1.filter << ",ld=" << kg.zone1.loudness << ")"
+                      << "  z2=" << (kg.zone2.inUse() ? kg.zone2.name : "-")
+                      << "\n";
+        }
+
+        auto patch = disk.buildPatch (*firstProg);
+        if (patch != nullptr && ! exportIrPath.empty())
+        {
+            std::vector<s950::headless::LoadedProgram::SampleMeta> metas;
+            for (size_t i = 0; i < patch->keygroups.size(); ++i)
+            {
+                const auto& kp = patch->keygroups[i];
+                s950::headless::LoadedProgram::SampleMeta m;
+                m.id           = "SAMPLE_" + std::to_string (i + 1);
+                m.name         = kp.sound ? kp.sound->name : m.id;
+                m.sourceUri    = m.name + ".wav";
+                m.nominalPitch = kp.sound ? kp.sound->rootPitch : 60.0;
+                m.sourceRate   = kp.sound ? kp.sound->sourceRate : 40000;
+                m.endFrame     = kp.sound ? static_cast<int> (kp.sound->audio.size()) : 0;
+                m.loops        = kp.sound && kp.sound->loops;
+                m.alternates   = kp.sound && kp.sound->alternates;
+                metas.push_back (std::move (m));
+            }
+            const std::string json = s950::headless::serializeProgramV2 (
+                *patch, metas, 44100.0, 0.8, 1, 2, 0.0f, 0.0f, 2.0, 0.0, s950::Trims {});
+            std::ofstream out (exportIrPath);
+            out << json;
+            std::cout << "\nExported IR v2 JSON to " << exportIrPath << "\n";
+        }
+
+        if (patch != nullptr && ! renderWavPath.empty())
+        {
+            constexpr int sr = 44100;
+            constexpr int nFrames = sr * 2;
+            s950::Engine eng (sr);
+            eng.setPatch (patch);
+            const int trigNote = ! patch->keygroups.empty()
+                                   ? (patch->keygroups[0].lowKey + patch->keygroups[0].highKey) / 2
+                                   : 60;
+            eng.noteOn (trigNote, 110, 0);
+            eng.noteOff (trigNote, sr);
+            std::vector<float> l (nFrames, 0.0f), r (nFrames, 0.0f);
+            eng.render (l.data(), r.data(), nFrames);
+            if (! s950::headless::writeWav (renderWavPath, l.data(), r.data(), nFrames, sr, false, error))
+            {
+                std::cerr << "Error writing render WAV: " << error << "\n";
+                return 3;
+            }
+            std::cout << "Rendered audition WAV (note " << trigNote << ") to " << renderWavPath << "\n";
+        }
+    }
+
+    return 0;
+}

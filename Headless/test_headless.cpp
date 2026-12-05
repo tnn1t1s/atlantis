@@ -2,6 +2,7 @@
 #include "InputStage.h"
 #include "TimeStretch.h"
 #include "WavIO.h"
+#include "../Plugin/Source/S950/Disk.h"
 
 #include <chrono>
 #include <cmath>
@@ -530,6 +531,76 @@ int main()
                "IR v2 reverse sample renders cleanly");
         check (rmsRange (outRev, 200, 3000) > 0.3 && rmsRange (outRev, 5000, 7500) < 0.05,
                "IR v2 time_direction=reverse plays audio backwards");
+    }
+
+    // 8. Test S900 OS 4.0 Compressed Sample Format decoding in Disk.cpp
+    {
+        // Build a minimal valid 800K S900 DD floppy image containing 1 compressed sample (osver = 1)
+        std::vector<unsigned char> img (819200, 0);
+
+        // Directory slot 0 at offset 0x000 (24 bytes): name="COMPRTEST ", type='S', len=60+16, startBlock=4, osver=1
+        const char* name = "COMPRTEST ";
+        for (int i = 0; i < 10; ++i) img[static_cast<size_t> (i)] = static_cast<unsigned char> (name[i]);
+        img[16] = 'S';
+        const int fileLen = 60 + 16;
+        img[17] = static_cast<unsigned char> (fileLen & 0xFF);
+        img[18] = static_cast<unsigned char> ((fileLen >> 8) & 0xFF);
+        img[19] = static_cast<unsigned char> ((fileLen >> 16) & 0xFF);
+        img[20] = 4; // startBlock = 4
+        img[21] = 0;
+        img[22] = 1; // osver = 1 -> S900 compressed sample flag!
+        img[23] = 0;
+
+        // FAT entry for block 4 at 0x600 + 4*2 = 0x8000 (end of chain)
+        img[0x600 + 8] = 0x00;
+        img[0x600 + 9] = 0x80;
+
+        // Sample header at block 4 (offset 4096): sampleCount=14, sampleRate=40000, tuning=960 (C3)
+        const size_t blk = 4u * 1024u;
+        for (int i = 0; i < 10; ++i) img[blk + static_cast<size_t> (i)] = static_cast<unsigned char> (name[i]);
+        img[blk + 0x10] = 14; // sampleCount = 14
+        img[blk + 0x14] = static_cast<unsigned char> (40000 & 0xFF);
+        img[blk + 0x15] = static_cast<unsigned char> ((40000 >> 8) & 0xFF);
+        img[blk + 0x16] = static_cast<unsigned char> (960 & 0xFF);
+        img[blk + 0x17] = static_cast<unsigned char> ((960 >> 8) & 0xFF);
+        img[blk + 0x1A] = 'O';
+
+        // Encode 14 compressed samples into big-endian bitstream at blk + 60:
+        // Group 1: code = 12 (n = 16 - 12 = 4 bits per magnitude)
+        //   10 sign bits: all 0 (+)
+        //   10 magnitudes (4-bit each): [1, 1, 1, 1, 1, 0, 0, 0, 0, 0]
+        //   curInc becomes: 1, 2, 3, 4, 5, 5, 5, 5, 5, 5
+        //   curVal becomes: 1, 3, 6, 10, 15, 20, 25, 30, 35, 40
+        // Group 2: code = 4? No, code = 3 (run of 3 samples with curInc=5 -> 45, 50, 55) + code = 1 (1 sample -> 60)
+        size_t bitPos = 0;
+        auto putBits = [&] (int val, int numBits)
+        {
+            for (int i = 0; i < numBits; ++i, ++bitPos)
+            {
+                if (((val >> (numBits - 1 - i)) & 1) != 0)
+                    img[blk + 60u + (bitPos >> 3)] |= static_cast<unsigned char> (1u << (7u - (bitPos & 7u)));
+            }
+        };
+
+        putBits (12, 4);        // opcode 12 -> n = 4 bits
+        putBits (0, 10);        // 10 positive sign bits
+        const int mags[10] = { 1, 1, 1, 1, 1, 0, 0, 0, 0, 0 };
+        for (int i = 0; i < 10; ++i) putBits (mags[i], 4);
+        putBits (3, 4);         // opcode 3 -> 3 linear-ramp samples (45, 50, 55)
+        putBits (1, 4);         // opcode 1 -> 1 linear-ramp sample (60)
+
+        s950::Disk d;
+        std::string derr;
+        check (d.loadBytes ("COMPR_TEST.IMG", std::move (img), derr), "Load synthetic 800K S900 compressed disk");
+        const auto* e = d.find ("COMPRTEST", 'S');
+        check (e != nullptr && e->compressed, "Directory osver!=0 detected as S900 compressed sample");
+
+        const auto words = e != nullptr ? d.sampleWords12 (*e) : std::vector<short> {};
+        const short expected[14] = { 1, 3, 6, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60 };
+        bool exactMatch = (words.size() == 14);
+        for (size_t i = 0; i < 14 && exactMatch; ++i)
+            if (words[i] != expected[i]) exactMatch = false;
+        check (exactMatch, "S900 compressed sample 2nd-order delta-PCM decodes bit-exact 12-bit words");
     }
 
     if (failures > 0)
