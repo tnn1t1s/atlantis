@@ -109,13 +109,16 @@ private:
 
     struct FlatParam
     {
-        juce::String        name;
-        s950::KeygroupParam kgParam = s950::KeygroupParam::Zone1Filter;
-        juce::String        apvtsId;
-        bool                isKg = true;
-        double              minV = 0.0;
-        double              maxV = 99.0;
-        double              value = 0.0;
+        enum class Kind { Keygroup = 0, Apvts, Custom };
+
+        juce::String         name;
+        Kind                 kind    = Kind::Keygroup;
+        s950::KeygroupParam  kgParam = s950::KeygroupParam::Zone1Filter;
+        juce::String         apvtsId;
+        double               minV    = 0.0;
+        double               maxV    = 99.0;
+        double               value   = 0.0;
+        bool                 isBool  = false;
         juce::Rectangle<int> bounds;
     };
 
@@ -170,6 +173,13 @@ private:
     int      lastDiskGen     = -1;
     int      lastEditRev     = -1;
     int      previewNote     = -1;
+
+    // Authentic S950 keypad 2-digit page entry & SPACE 2-page bookmark (Manual p. 10)
+    int      pendingPageDigit  = -1;
+    int      pendingPageTicks  = 0;
+    Mode     bookmarkMode      = Mode::Play;
+    int      bookmarkPage      = 1;
+    bool     hasBookmark       = false;
 
     // Hit-test rectangles
     juce::Rectangle<int> modelS950Rect, modelS1000Rect;

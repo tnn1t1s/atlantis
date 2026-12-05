@@ -694,21 +694,36 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
      * over with its position already worked out, so passing it on costs nothing and a note
      * lands where the host put it rather than on the block boundary.
      */
+    const bool omniOn  = midiOmni.load (std::memory_order_relaxed);
+    const int  baseCh  = midiBaseChannel.load (std::memory_order_relaxed);
+    const bool cc7On   = midiCc7Loudness.load (std::memory_order_relaxed);
+
     for (const auto meta : midi)
     {
         const auto m  = meta.getMessage();
         const int  at = meta.samplePosition;
 
+        if (! omniOn && m.getChannel() > 0 && m.getChannel() != baseCh)
+            continue;
+
         if (m.isNoteOn())
         {
             engine->noteOn (m.getNoteNumber(), m.getVelocity(), at);
             holdNote (m.getNoteNumber(), true);
+            lastMidiRxChannel.store (m.getChannel(), std::memory_order_relaxed);
+            lastMidiRxKey.store (m.getNoteNumber(), std::memory_order_relaxed);
+            lastMidiRxVel.store (m.getVelocity(), std::memory_order_relaxed);
             midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
         }
         else if (m.isNoteOff())
         {
             engine->noteOff (m.getNoteNumber(), at);
             holdNote (m.getNoteNumber(), false);
+        }
+        else if (cc7On && m.isController() && m.getControllerNumber() == 7)
+        {
+            engine->gain.store ((static_cast<float> (m.getControllerValue()) / 127.0f) * 1.4f,
+                                std::memory_order_relaxed);
         }
         else if (m.isController() && m.getControllerNumber() == 1)
             engine->modwheel (m.getControllerValue(), at);
@@ -1166,25 +1181,54 @@ void VirtualS950Processor::setActiveKeygroupValue (int keygroup, s950::KeygroupP
         auto& kg = copy->keygroups[static_cast<size_t> (k)];
         switch (p)
         {
-            case s950::KeygroupParam::Zone1Filter:   kg.zoneFilter   = juce::jlimit (0, 99, value); break;
-            case s950::KeygroupParam::Zone1Loudness: kg.zoneLoudness = juce::jlimit (-50, 50, value); break;
-            case s950::KeygroupParam::VcfAmount:     kg.vcfAmount    = juce::jlimit (-50, 50, value); kg.vcfWritten = true; break;
-            case s950::KeygroupParam::VcaAttack:     kg.vcaAttack    = juce::jlimit (0, 99, value); break;
-            case s950::KeygroupParam::VcaDecay:      kg.vcaDecay     = juce::jlimit (0, 99, value); break;
-            case s950::KeygroupParam::VcaSustain:    kg.vcaSustain   = juce::jlimit (0, 99, value); break;
-            case s950::KeygroupParam::VcaRelease:    kg.vcaRelease   = juce::jlimit (0, 99, value); break;
-            case s950::KeygroupParam::VcfAttack:     kg.vcfAttack    = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
-            case s950::KeygroupParam::VcfDecay:      kg.vcfDecay     = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
-            case s950::KeygroupParam::VcfSustain:    kg.vcfSustain   = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
-            case s950::KeygroupParam::VcfRelease:    kg.vcfRelease   = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
-            case s950::KeygroupParam::LfoRate:       kg.lfoRate      = juce::jlimit (0, 99, value); break;
-            case s950::KeygroupParam::LfoDepth:      kg.lfoDepth     = juce::jlimit (0, 99, value); break;
-            case s950::KeygroupParam::LfoDelay:      kg.lfoDelay     = juce::jlimit (0, 99, value); break;
-            case s950::KeygroupParam::VelToFilter:   kg.velToFilter  = juce::jlimit (-50, 50, value); break;
-            case s950::KeygroupParam::VelToLoudness: kg.velToLoudness = juce::jlimit (-50, 50, value); break;
-            case s950::KeygroupParam::KeyToFilter:   kg.keyToFilter  = juce::jlimit (-50, 50, value); break;
-            case s950::KeygroupParam::LowKey:        kg.lowKey       = juce::jlimit (0, 127, value); break;
-            case s950::KeygroupParam::HighKey:       kg.highKey      = juce::jlimit (0, 127, value); break;
+            case s950::KeygroupParam::Zone1Filter:       kg.zoneFilter       = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::Zone1Loudness:     kg.zoneLoudness     = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::Zone1Transpose:
+            {
+                const double fine = kg.zoneTranspose - std::round (kg.zoneTranspose);
+                kg.zoneTranspose = static_cast<double> (juce::jlimit (-50, 50, value)) + fine;
+                break;
+            }
+            case s950::KeygroupParam::Zone1Fine:
+            {
+                const double semi = std::round (kg.zoneTranspose);
+                kg.zoneTranspose = semi + static_cast<double> (juce::jlimit (-50, 50, value)) * 0.01;
+                break;
+            }
+            case s950::KeygroupParam::Zone2Filter:       kg.zoneFilter       = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::Zone2Loudness:     kg.zoneLoudness     = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::Zone2Transpose:    kg.zoneTranspose    = static_cast<double> (juce::jlimit (-50, 50, value)); break;
+            case s950::KeygroupParam::Zone2Fine:         kg.zoneTranspose    = std::round (kg.zoneTranspose) + static_cast<double> (juce::jlimit (-50, 50, value)) * 0.01; break;
+            case s950::KeygroupParam::VelocitySwitch:    kg.velocityTo       = juce::jlimit (0, 128, value); break;
+            case s950::KeygroupParam::VcfAmount:         kg.vcfAmount        = juce::jlimit (-50, 50, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::VcaAttack:         kg.vcaAttack        = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VcaDecay:          kg.vcaDecay         = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VcaSustain:        kg.vcaSustain       = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VcaRelease:        kg.vcaRelease       = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VcfAttack:         kg.vcfAttack        = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::VcfDecay:          kg.vcfDecay         = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::VcfSustain:        kg.vcfSustain       = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::VcfRelease:        kg.vcfRelease       = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::LfoRate:           kg.lfoRate          = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::LfoDepth:          kg.lfoDepth         = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::LfoDelay:          kg.lfoDelay         = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::LfoDesync:         kg.lfoDesync        = (value != 0); break;
+            case s950::KeygroupParam::LfoAftertouch:     kg.lfoAftertouchDepth = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::LfoModwheel:       kg.lfoModwheelDepth   = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VelToFilter:       kg.velToFilter      = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::VelToLoudness:     kg.velToLoudness    = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::VelToAttack:       kg.velToAttack      = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VelToRelease:      kg.velToRelease     = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::VelocityReleaseOn: kg.velocityReleaseOn = (value != 0); break;
+            case s950::KeygroupParam::KeyToFilter:       kg.keyToFilter      = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::WarpVelocity:      kg.warpVelocity     = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::WarpTime:          kg.warpTime         = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::WarpDepth:         kg.warpDepth        = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::ConstantPitch:     kg.constantPitch    = (value != 0); break;
+            case s950::KeygroupParam::OneShot:           kg.oneShot          = (value != 0); break;
+            case s950::KeygroupParam::OutputPort:        kg.outputPort       = juce::jlimit (0, 10, value); break;
+            case s950::KeygroupParam::LowKey:            kg.lowKey           = juce::jlimit (0, 127, value); break;
+            case s950::KeygroupParam::HighKey:           kg.highKey          = juce::jlimit (0, 127, value); break;
             default: break;
         }
     }
@@ -1236,6 +1280,12 @@ void VirtualS950Processor::setActiveModelName (const juce::String& model)
     if (activeModelName == m) return;
     activeModelName = m;
 
+    // Hardware-authentic DAC & filter defaults: S950 = ZOH 2x + 36 dB/oct MF6; S1000 = 16-bit VLSI + 18 dB/oct digital
+    jsonDacMode.store (m == "s1000" ? 0 : 1, std::memory_order_relaxed);
+    jsonDacOversample.store (2, std::memory_order_relaxed);
+    jsonFilterSaturation.store (0.0f, std::memory_order_relaxed);
+    jsonOutputDrive.store (0.0f, std::memory_order_relaxed);
+
     if (patch != nullptr)
     {
         auto copy = std::make_shared<s950::Patch> (*patch);
@@ -1244,6 +1294,36 @@ void VirtualS950Processor::setActiveModelName (const juce::String& model)
         patch = copy;
         sendPatch();
     }
+    ++editRevision;
+}
+
+bool VirtualS950Processor::getPositionalCrossfade() const
+{
+    return patch != nullptr && patch->positionalCrossfade;
+}
+
+void VirtualS950Processor::setPositionalCrossfade (bool on)
+{
+    if (patch == nullptr) return;
+    auto copy = std::make_shared<s950::Patch> (*patch);
+    copy->positionalCrossfade = on;
+    patch = copy;
+    sendPatch();
+    ++editRevision;
+}
+
+void VirtualS950Processor::setMasterTuneCents (int cents)
+{
+    const int clamped = juce::jlimit (-50, 50, cents);
+    const int prev    = masterTuneCents.exchange (clamped, std::memory_order_relaxed);
+    const int delta   = clamped - prev;
+    if (delta == 0 || patch == nullptr) return;
+
+    auto copy = std::make_shared<s950::Patch> (*patch);
+    for (auto& kg : copy->keygroups)
+        kg.zoneTranspose += static_cast<double> (delta) * 0.01;
+    patch = copy;
+    sendPatch();
     ++editRevision;
 }
 

@@ -279,6 +279,33 @@ public:
     bool isPoweredOn() const { return poweredOn.load (std::memory_order_relaxed); }
     void setPoweredOn (bool on);
 
+    // Authentic S950/S1000 hardware controls (Manual Pass 1)
+    bool  getPositionalCrossfade() const;
+    void  setPositionalCrossfade (bool on);
+    int   getMasterTuneCents() const          { return masterTuneCents.load (std::memory_order_relaxed); }
+    void  setMasterTuneCents (int cents);
+    int   getMidiBaseChannel() const          { return midiBaseChannel.load (std::memory_order_relaxed); }
+    void  setMidiBaseChannel (int ch)         { midiBaseChannel.store (juce::jlimit (1, 16, ch), std::memory_order_relaxed); }
+    bool  getMidiOmni() const                 { return midiOmni.load (std::memory_order_relaxed); }
+    void  setMidiOmni (bool on)               { midiOmni.store (on, std::memory_order_relaxed); }
+    bool  getMidiProgChange() const           { return midiProgChange.load (std::memory_order_relaxed); }
+    void  setMidiProgChange (bool on)         { midiProgChange.store (on, std::memory_order_relaxed); }
+    bool  getMidiCc7Loudness() const          { return midiCc7Loudness.load (std::memory_order_relaxed); }
+    void  setMidiCc7Loudness (bool on)        { midiCc7Loudness.store (on, std::memory_order_relaxed); }
+    int   getMidiTestChannel() const          { return midiTestChannel.load (std::memory_order_relaxed); }
+    void  setMidiTestChannel (int ch)         { midiTestChannel.store (juce::jlimit (1, 16, ch), std::memory_order_relaxed); }
+    int   getMidiTestKey() const              { return midiTestKey.load (std::memory_order_relaxed); }
+    void  setMidiTestKey (int key)            { midiTestKey.store (juce::jlimit (0, 127, key), std::memory_order_relaxed); }
+    int   getMidiTestVel() const              { return midiTestVel.load (std::memory_order_relaxed); }
+    void  setMidiTestVel (int vel)            { midiTestVel.store (juce::jlimit (1, 127, vel), std::memory_order_relaxed); }
+    int   getLastMidiRxChannel() const        { return lastMidiRxChannel.load (std::memory_order_relaxed); }
+    int   getLastMidiRxKey() const            { return lastMidiRxKey.load (std::memory_order_relaxed); }
+    int   getLastMidiRxVel() const            { return lastMidiRxVel.load (std::memory_order_relaxed); }
+    float getRecInputLevel() const            { return recInputLevel.load (std::memory_order_relaxed); }
+    void  setRecInputLevel (float v)          { recInputLevel.store (juce::jlimit (0.0f, 1.0f, v), std::memory_order_relaxed); }
+    float getMonitorLevel() const             { return monitorLevel.load (std::memory_order_relaxed); }
+    void  setMonitorLevel (float v)           { monitorLevel.store (juce::jlimit (0.0f, 1.0f, v), std::memory_order_relaxed); }
+
 private:
     /// The directory entry of the programme that is playing, or nullptr.
     const s950::Disk::Entry* selectedEntry() const;
@@ -463,12 +490,27 @@ private:
     juce::String         activeModelName     { "s950" };
     juce::String         activeSchemaVersion { "2.0.0" };
     std::vector<std::string> activeSamplePaths;
-    std::atomic<int>     jsonDacMode          { 0 };
+    std::atomic<int>     jsonDacMode          { 1 }; // S950 default: ZOH variable-rate DAC
     std::atomic<int>     jsonDacOversample    { 2 };
     std::atomic<float>   jsonFilterSaturation { 0.0f };
     std::atomic<float>   jsonOutputDrive      { 0.0f };
     std::atomic<unsigned> midiActivityCounter { 0 };
     std::atomic<bool>    poweredOn            { true };
+
+    // Authentic S950/S1000 MIDI, Master Tune, and REC/Monitor state
+    std::atomic<int>     masterTuneCents      { 0 };
+    std::atomic<int>     midiBaseChannel      { 1 };
+    std::atomic<bool>    midiOmni             { true };
+    std::atomic<bool>    midiProgChange       { true };
+    std::atomic<bool>    midiCc7Loudness      { false };
+    std::atomic<int>     midiTestChannel      { 1 };
+    std::atomic<int>     midiTestKey          { 60 };
+    std::atomic<int>     midiTestVel          { 110 };
+    std::atomic<int>     lastMidiRxChannel    { 1 };
+    std::atomic<int>     lastMidiRxKey        { 60 };
+    std::atomic<int>     lastMidiRxVel        { 0 };
+    std::atomic<float>   recInputLevel        { 0.5f };
+    std::atomic<float>   monitorLevel         { 0.5f };
 
     // Lock-free SPSC preview queue: GUI thread produces, audio thread drains in processBlock.
     struct PreviewEvent { uint8_t note = 60; uint8_t velocity = 0; bool isOn = false; };
