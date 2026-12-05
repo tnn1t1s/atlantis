@@ -269,6 +269,23 @@ namespace s950::headless
                 out.dacOversample    = hw->getInt ("dac_oversample", 2);
                 out.filterSaturation = static_cast<float> (hw->getNumber ("filter_saturation", 0.0));
                 out.outputDrive      = static_cast<float> (hw->getNumber ("output_drive", 0.0));
+                if (hw->getString ("filter_topology", "") == "digital_18db_lowpass" || out.model == "s1000")
+                    patch->filterTopology = s950::FilterTopology::Digital18dB;
+                if (hw->has ("polyphony"))
+                    patch->defaultPolyphony = std::max (1, std::min (s950::Engine::Polyphony, hw->getInt ("polyphony", 16)));
+                else if (out.model == "s1000")
+                    patch->defaultPolyphony = 16;
+            }
+            else if (out.model == "s1000")
+            {
+                patch->filterTopology   = s950::FilterTopology::Digital18dB;
+                patch->defaultPolyphony = 16;
+                out.sampleRate = prog.getNumber ("sample_rate", 44100.0);
+                if (prog.has ("gain")) { out.hasGain = true; out.gain = prog.getNumber ("gain", 0.7); }
+                out.dacMode          = (prog.getString ("dac_mode", "linear") == "zoh") ? 1 : 0;
+                out.dacOversample    = prog.getInt ("dac_oversample", 2);
+                out.filterSaturation = static_cast<float> (prog.getNumber ("filter_saturation", 0.0));
+                out.outputDrive      = static_cast<float> (prog.getNumber ("output_drive", 0.0));
             }
             else
             {
@@ -358,8 +375,12 @@ namespace s950::headless
 
                 const std::string id = s.getString ("id", "SAMPLE_" + std::to_string (si + 1));
                 std::string uri;
+                std::string uriRight;
                 if (const Json* src = s.get ("source"); src != nullptr && src->isObject())
-                    uri = src->getString ("uri", src->getString ("name", ""));
+                {
+                    uri      = src->getString ("uri", src->getString ("name", ""));
+                    uriRight = src->getString ("uri_right", "");
+                }
                 if (uri.empty())
                     uri = s.getString ("uri", s.getString ("sample", ""));
 
@@ -397,6 +418,21 @@ namespace s950::headless
                 else
                 {
                     sound->audio.assign (srcPtr + startFrame, srcPtr + endFrame);
+                }
+
+                // Optional S1000 stereo right channel (uri_right)
+                if (! uriRight.empty())
+                {
+                    const float* rPtr = nullptr;
+                    int rLen = 0, rRate = 44100;
+                    if (resolveSample (uriRight, rPtr, rLen, rRate))
+                    {
+                        const int rStart = std::max (0, std::min (rLen, startFrame));
+                        const int rEnd   = std::max (rStart, std::min (rLen, endFrame));
+                        sound->audioR.assign (rPtr + rStart, rPtr + rEnd);
+                        if (sound->audioR.size() != sound->audio.size())
+                            sound->audioR.resize (sound->audio.size(), 0.0f);
+                    }
                 }
 
                 double stretchScale = 1.0;
@@ -489,6 +525,17 @@ namespace s950::headless
             patch->name                = progObj->getString ("name", "ATLANTIS");
             patch->positionalCrossfade = progObj->getBool ("positional_crossfade", false);
             out.midiProgramNum         = progObj->getInt ("midi_program_number", 1);
+            if (progObj->has ("polyphony"))
+                patch->defaultPolyphony = std::max (1, std::min (s950::Engine::Polyphony, progObj->getInt ("polyphony", patch->defaultPolyphony)));
+
+            const int progPan = progObj->getInt ("pan", 0);
+            int progPanRate = 0, progPanDepth = 0, progPanDelay = 0;
+            if (const Json* l2 = progObj->get ("lfo2_pan"); l2 != nullptr && l2->isObject())
+            {
+                progPanRate  = l2->getInt ("rate", 0);
+                progPanDepth = l2->getInt ("depth", 0);
+                progPanDelay = l2->getInt ("delay", 0);
+            }
 
             const Json* kgs = progObj->get ("keygroups");
             if (kgs == nullptr || ! kgs->isArray())
@@ -553,10 +600,19 @@ namespace s950::headless
                     base.lfoModwheelDepth   = lfo->getInt ("modwheel_depth", 0);
                 }
 
-                base.keyToFilter   = k.getInt ("key_to_filter", 0);
-                base.constantPitch = k.getBool ("constant_pitch", false);
-                base.oneShot       = k.getBool ("one_shot", false);
-                base.outputPort    = k.getInt ("output_port", 0);
+                base.keyToFilter       = k.getInt ("key_to_filter", 0);
+                base.constantPitch     = k.getBool ("constant_pitch", false);
+                base.oneShot           = k.getBool ("one_shot", false);
+                base.outputPort        = k.getInt ("output_port", 0);
+                base.velocityCrossfade = k.getBool ("velocity_crossfade", false);
+                base.panLfoRate        = progPanRate;
+                base.panLfoDepth       = progPanDepth;
+                base.panLfoDelay       = progPanDelay;
+                if (const Json* e2 = k.get ("env2"); e2 != nullptr && e2->isObject())
+                {
+                    base.vcfAmount   = e2->getInt ("to_filter", base.vcfAmount);
+                    base.env2ToPitch = e2->getInt ("to_pitch", 0);
+                }
 
                 if (const Json* kext = k.get ("extensions"); kext != nullptr && kext->isObject())
                     base.chokeGroup = kext->getInt ("choke_group", 0);
@@ -590,6 +646,11 @@ namespace s950::headless
                     entry.zoneLoudness  = z.getInt ("loudness", 0) + sit->second.loudness;
                     entry.zoneTranspose = z.getNumber ("transpose_semitones", 0.0)
                                         + (z.getNumber ("fine_cents", 0.0) + sit->second.finePitchCents + out.masterTuneCents) * 0.01;
+                    if (out.model == "s1000" || z.has ("pan") || progPan != 0 || progPanDepth > 0)
+                    {
+                        entry.usePan = true;
+                        entry.pan    = std::max (-1.0f, std::min (1.0f, static_cast<float> (progPan + z.getInt ("pan", 0)) / 50.0f));
+                    }
                     patch->keygroups.push_back (std::move (entry));
                     return true;
                 };

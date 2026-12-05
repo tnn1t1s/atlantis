@@ -657,6 +657,8 @@ namespace s1000
         auto patch = std::make_shared<s950::Patch>();
         patch->name                = hdr.name.empty() ? programEntry.name : hdr.name;
         patch->positionalCrossfade = hdr.keygroupCrossfade;
+        patch->filterTopology      = s950::FilterTopology::Digital18dB;
+        patch->defaultPolyphony    = hdr.polyphony;
 
         std::vector<std::pair<std::string, s950::SoundPtr>> cache;
         auto loadSound = [&] (const std::string& sname) -> s950::SoundPtr
@@ -690,6 +692,22 @@ namespace s1000
             s->audio.resize (endF - startF);
             for (std::size_t i = startF; i < endF; ++i)
                 s->audio[i - startF] = static_cast<float> (words[i]) / 32768.0f;
+
+            // Auto-pair S1000 stereo samples ("NAME-L" + sibling "NAME-R" in the same volume)
+            if (key.size() >= 2 && key.substr (key.size() - 2) == "-L")
+            {
+                const std::string rightName = key.substr (0, key.size() - 2) + "-R";
+                if (const FileEntry* rEntry = findFile (vol, rightName, 's'))
+                {
+                    const auto rWords = sampleWords16 (partitionIndex, *rEntry);
+                    if (rWords.size() >= endF)
+                    {
+                        s->audioR.resize (endF - startF);
+                        for (std::size_t i = startF; i < endF; ++i)
+                            s->audioR[i - startF] = static_cast<float> (rWords[i]) / 32768.0f;
+                    }
+                }
+            }
 
             // Map first active S1000 loop if playType allows looping
             if (se->sampleHeader.valid && se->sampleHeader.activeLoops > 0 && se->sampleHeader.playType <= 1)
@@ -758,8 +776,15 @@ namespace s1000
                 kp.zoneTranspose = static_cast<double> (hdr.octaveShift + kg.tuneSemis)
                                  + static_cast<double> (kg.tuneCents) * 0.01
                                  + zone.pitchOffsetSemis();
-                kp.constantPitch = zone.constantPitch;
-                kp.oneShot       = (zone.playMode == 4);
+                kp.constantPitch     = zone.constantPitch;
+                kp.oneShot           = (zone.playMode == 4);
+                kp.usePan            = true;
+                kp.pan               = std::max (-1.0f, std::min (1.0f, static_cast<float> (hdr.pan + zone.panOffset) / 50.0f));
+                kp.panLfoRate        = hdr.panLfoRate;
+                kp.panLfoDepth       = hdr.panLfoDepth;
+                kp.panLfoDelay       = hdr.panLfoDelay;
+                kp.velocityCrossfade = kg.velocityCrossfade;
+                kp.env2ToPitch       = kg.env2ToPitch;
 
                 patch->keygroups.push_back (std::move (kp));
             }

@@ -32,7 +32,8 @@ namespace s950
          * in place (Voice::adopt keeps a note only on the sound it started with).
          */
         unsigned long long fingerprint = 0;
-        std::vector<float> audio;            // -1 .. +1
+        std::vector<float> audio;            // -1 .. +1 (mono, or Left channel for S1000 stereo)
+        std::vector<float> audioR;           // optional Right channel for S1000 stereo pairs (empty = mono)
         int                sourceRate = 40000;   // hertz, as stored on the disk
         double             rootPitch  = 60.0;    // the MIDI note at which it plays at sourceRate
 
@@ -143,6 +144,15 @@ namespace s950
         /// triggers, any currently active voice in the same choke group is cut immediately.
         int  chokeGroup    = 0;
 
+        // ---- Akai S1000 extensions (all zero/false by default -> zero impact on S950 patches) ----
+        bool  usePan            = false;   // true = continuous stereo pan (-1..+1) instead of hard S950 port
+        float pan               = 0.0f;    // -1.0 hard L .. 0.0 center .. +1.0 hard R
+        int   panLfoRate        = 0;       // S1000 LFO2 (Pan) rate 0..99
+        int   panLfoDepth       = 0;       // S1000 LFO2 (Pan) depth 0..99
+        int   panLfoDelay       = 0;       // S1000 LFO2 (Pan) delay 0..99
+        bool  velocityCrossfade = false;   // S1000 VXFADE across overlapping velocity zones
+        int   env2ToPitch       = 0;       // S1000 ENV2 -> Pitch (-50..+50)
+
         /*
          * The four VCF bytes read as ASCII spaces means the program was written by an S900,
          * which had no filter envelope at all - not an envelope that happens to be set to
@@ -155,6 +165,8 @@ namespace s950
         }
     };
 
+    enum class FilterTopology { Analog36dB = 0, Digital18dB = 1 };
+
     /// A program: the keygroups a note might land in.
     struct Patch
     {
@@ -165,7 +177,9 @@ namespace s950
          * Program header byte 21: fade overlapping keygroups into one another rather than
          * sounding both at full level. See cal::XfadeDb.
          */
-        bool positionalCrossfade = false;
+        bool           positionalCrossfade = false;
+        FilterTopology filterTopology      = FilterTopology::Analog36dB;
+        int            defaultPolyphony    = 8; // 8 on S950, 16 on S1000
 
         /*
          * Every entry this note and velocity should sound.

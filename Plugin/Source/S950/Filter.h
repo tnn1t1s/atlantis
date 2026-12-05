@@ -238,4 +238,72 @@ namespace s950
         double satDrive = 0.0, satInv = 1.0;
         double lastFc = -1.0, lastFs = -1.0, lastRes = -1.0, lastSat = -1.0;
     };
+
+    /*
+     * Akai S1000 3rd-order (18 dB/oct) non-resonant digital Butterworth low-pass filter.
+     *
+     * Cascaded bilinear 1-pole section + 2nd-order Butterworth biquad (Q = 1.0, exact 60-deg
+     * pole placement). Zero analog saturation, zero resonance.
+     */
+    class Filter18dB
+    {
+    public:
+        void reset()
+        {
+            p1x1 = p1y1 = 0.0;
+            b2x1 = b2x2 = b2y1 = b2y2 = 0.0;
+            lastFc = -1.0;
+        }
+
+        void setCutoff (double fc, double fs)
+        {
+            if (fc == lastFc && fs == lastFs)
+                return;
+
+            lastFc = fc;
+            lastFs = fs;
+
+            const double nyq  = fs * 0.5;
+            const double f    = fc < 10.0 ? 10.0 : (fc > nyq * 0.995 ? nyq * 0.995 : fc);
+            const double pi   = 3.14159265358979323846;
+
+            // Section 1: bilinear 1-pole low-pass
+            const double k    = std::tan (pi * f / fs);
+            const double norm = 1.0 / (1.0 + k);
+            p1b0 = k * norm;
+            p1b1 = p1b0;
+            p1a1 = (k - 1.0) * norm;
+
+            // Section 2: 2nd-order Butterworth biquad (Q = 1.0)
+            const double w  = 2.0 * pi * f / fs;
+            const double cw = std::cos (w);
+            const double sw = std::sin (w);
+            const double al = sw * 0.5;
+            const double a0 = 1.0 + al;
+            b0 = (1.0 - cw) * 0.5 / a0;
+            b1 = (1.0 - cw) / a0;
+            b2 = b0;
+            a1 = -2.0 * cw / a0;
+            a2 = (1.0 - al) / a0;
+        }
+
+        double process (double x)
+        {
+            const double y1 = p1b0 * x + p1b1 * p1x1 - p1a1 * p1y1;
+            p1x1 = x;
+            p1y1 = std::fabs (y1) < 1e-20 ? 0.0 : y1;
+
+            const double y2 = b0 * p1y1 + b1 * b2x1 + b2 * b2x2 - a1 * b2y1 - a2 * b2y2;
+            b2x2 = b2x1; b2x1 = p1y1;
+            b2y2 = b2y1; b2y1 = std::fabs (y2) < 1e-20 ? 0.0 : y2;
+            return b2y1;
+        }
+
+    private:
+        double p1b0 = 1.0, p1b1 = 0.0, p1a1 = 0.0;
+        double p1x1 = 0.0, p1y1 = 0.0;
+        double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
+        double b2x1 = 0.0, b2x2 = 0.0, b2y1 = 0.0, b2y2 = 0.0;
+        double lastFc = -1.0, lastFs = -1.0;
+    };
 }

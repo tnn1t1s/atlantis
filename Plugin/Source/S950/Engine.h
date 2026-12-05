@@ -24,8 +24,8 @@ namespace s950
     class Engine
     {
     public:
-        /// What the machine has. Voices past this steal the oldest.
-        static constexpr int Polyphony = 8;
+        /// Maximum voice pool: 16 voices (S950 defaults to 8 via voiceLimit; S1000 uses up to 16).
+        static constexpr int Polyphony = 16;
 
         explicit Engine (double sampleRate);
 
@@ -421,7 +421,7 @@ namespace s950
             keygroupHits[keygroupIndex].fetch_add (1u, std::memory_order_relaxed);
         }
 
-        int  voiceLimit = Polyphony;     // in NOTES - see getNoteLimit
+        int  voiceLimit = 8;             // 8 default for S950; raised to 16 for S1000 patches
         bool wideOn     = false;
 
         /// Kill voice i, and its twin with it if it is half of a pair. See Engine::wide.

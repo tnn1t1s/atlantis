@@ -115,6 +115,10 @@ namespace s950
         if (had != now)
             for (auto& memory : glideFrom)
                 memory = GlideMemory {};
+
+        // Raise voice limit automatically for S1000 patches (defaultPolyphony = 16)
+        if (audioPatch != nullptr && audioPatch->defaultPolyphony > voiceLimit)
+            voiceLimit = std::min (Polyphony, audioPatch->defaultPolyphony);
     }
 
     // ---------------------------------------------------------------------- the ring
@@ -355,10 +359,10 @@ namespace s950
             // between keygroups and there is no second one here to balance against.
             if (mono && index > 0) break;
 
-            const double fade = (! mono && audioPatch->positionalCrossfade && index < fadeCount)
-                                  ? cal::crossfadeGain (note, fadeLow, fadeHigh,
-                                                        fadeCount, index)
-                                  : 1.0;
+            double fade = (! mono && audioPatch->positionalCrossfade && index < fadeCount)
+                            ? cal::crossfadeGain (note, fadeLow, fadeHigh,
+                                                  fadeCount, index)
+                            : 1.0;
 
             /*
              * What the two performance controllers add, in cents.
@@ -429,11 +433,39 @@ namespace s950
                         killPair (vi);
             }
 
+            // S1000 VXFADE: compute velocity crossfade gain across overlapping zones in the same keygroup
+            if (kg->velocityCrossfade && matched.size() > 1)
+            {
+                double vxf = 1.0;
+                for (const KeygroupPatch* other : matched)
+                {
+                    if (other == kg || other->keygroupIndex != kg->keygroupIndex)
+                        continue;
+                    const int ovLo = std::max (kg->velocityFrom, other->velocityFrom);
+                    const int ovHi = std::min (kg->velocityTo,   other->velocityTo);
+                    if (ovHi <= ovLo) continue;
+
+                    const double span = static_cast<double> (ovHi - ovLo);
+                    if (other->velocityFrom < kg->velocityFrom)
+                    {
+                        // Other zone is softer -> this zone fades IN across [ovLo, ovHi]
+                        vxf = std::min (vxf, cal::clamp ((velocity - ovLo) / span, 0.0, 1.0));
+                    }
+                    else if (other->velocityTo > kg->velocityTo)
+                    {
+                        // Other zone is louder -> this zone fades OUT across [ovLo, ovHi]
+                        vxf = std::min (vxf, cal::clamp ((ovHi - velocity) / span, 0.0, 1.0));
+                    }
+                }
+                fade *= vxf;
+            }
+
             Voice& v = take (drum);
             v.setTrims (trims.read());
             v.setDac (dacMode.load (std::memory_order_relaxed) != 0 ? DacMode::ZOH : DacMode::Linear,
                       dacOversample.load (std::memory_order_relaxed),
                       filterSaturation.load (std::memory_order_relaxed));
+            v.setFilterTopology (audioPatch->filterTopology);
 
             const int first = static_cast<int> (&v - voices);
 

@@ -81,23 +81,47 @@ namespace s950
         vcfReleaseT   = 0.0;
 
         filter.reset();
+        filterR.reset();
+        filter18L.reset();
+        filter18R.reset();
         const double filterFs = dacMode == DacMode::ZOH ? sampleRate * dacOversample : sampleRate;
-        filter.setCutoff (cutoffNow(), filterFs, trims.resonance / 100.0, filterSaturation);
+        const double fc0 = cutoffNow();
+        if (useDigital18dB)
+        {
+            filter18L.setCutoff (fc0, filterFs);
+            filter18R.setCutoff (fc0, filterFs);
+        }
+        else
+        {
+            filter.setCutoff (fc0, filterFs, trims.resonance / 100.0, filterSaturation);
+            if (sound->audioR.size() == sound->audio.size())
+                filterR.setCutoff (fc0, filterFs, trims.resonance / 100.0, filterSaturation);
+        }
 
         // --- the LFO. Phase and fade start here; rate, depth and delay come from applyLfo,
         // which the trims can move while the note sounds.
-        wheelCents = wheel;
-        ownLfo     = group.lfoDesync;
-        lfoPhase   = 0.0;
-        lfoCycle   = 0;
-        lfoNow     = 0.0;
-        lfoSeed    = static_cast<unsigned> (sequence) * 2654435761u;    // each note its own S&H
-        fadeT      = 0.0;
-        sinceOn    = 0.0;
+        wheelCents  = wheel;
+        ownLfo      = group.lfoDesync;
+        lfoPhase    = 0.0;
+        panLfoPhase = 0.0;
+        lfoCycle    = 0;
+        lfoNow      = 0.0;
+        lfoSeed     = static_cast<unsigned> (sequence) * 2654435761u;    // each note its own S&H
+        fadeT       = 0.0;
+        sinceOn     = 0.0;
 
-        // Which output the keygroup goes to. Settled at the strike, like the peak: nothing
-        // moves a sounding note from one socket to another on the machine either.
-        cal::outputGains (group.outputPort, outL, outR);
+        // Which output the keygroup goes to: S1000 continuous equal-power pan vs S950 hard port.
+        if (group.usePan)
+        {
+            const double pClamped = cal::clamp (static_cast<double> (group.pan), -1.0, 1.0);
+            const double theta    = 3.14159265358979323846 * 0.25 * (pClamped + 1.0);
+            outL = std::cos (theta);
+            outR = std::sin (theta);
+        }
+        else
+        {
+            cal::outputGains (group.outputPort, outL, outR);
+        }
         applyLfo();
     }
 
@@ -393,9 +417,11 @@ namespace s950
         const float panR   = stereo ? static_cast<float> (outR * wideGainR) : 0.0f;
         float* const buffer = left;
 
-        const float* audio = sound->audio.data();
-        const int    last  = static_cast<int> (sound->audio.size()) - 1;
-        const double dt    = 1.0 / sampleRate;
+        const float* audio  = sound->audio.data();
+        const bool   hasR   = (sound->audioR.size() == sound->audio.size() && ! sound->audioR.empty());
+        const float* audioR = hasR ? sound->audioR.data() : nullptr;
+        const int    last   = static_cast<int> (sound->audio.size()) - 1;
+        const double dt     = 1.0 / sampleRate;
 
         int done = 0;
         while (done < count && stage != Stage::idle)
@@ -461,7 +487,35 @@ namespace s950
             lfoNow = wave * fade;
             const int    os       = dacMode == DacMode::ZOH ? dacOversample : 1;
             const double filterFs = sampleRate * os;
-            filter.setCutoff (cutoffNow(), filterFs, trims.resonance / 100.0, filterSaturation);
+            const double fcNow    = cutoffNow();
+            if (useDigital18dB)
+            {
+                filter18L.setCutoff (fcNow, filterFs);
+                if (hasR) filter18R.setCutoff (fcNow, filterFs);
+            }
+            else
+            {
+                filter.setCutoff (fcNow, filterFs, trims.resonance / 100.0, filterSaturation);
+                if (hasR) filterR.setCutoff (fcNow, filterFs, trims.resonance / 100.0, filterSaturation);
+            }
+
+            // S1000 LFO2 (Pan): modulate continuous equal-power pan when active
+            float blkPanL = panL;
+            float blkPanR = panR;
+            if (stereo && kg->usePan && kg->panLfoDepth > 0)
+            {
+                const double panDelay = lfo::fadeSeconds (kg->panLfoDelay);
+                const double panFade  = panDelay > 0.0005 ? std::min (1.0, sinceOn / panDelay) : 1.0;
+                const double panHz    = lfo::rateHz (kg->panLfoRate, 0.0);
+                const double panMod   = std::sin (panLfoPhase) * (kg->panLfoDepth / 99.0) * panFade;
+                const double pNow     = cal::clamp (static_cast<double> (kg->pan) + panMod, -1.0, 1.0);
+                const double theta    = 3.14159265358979323846 * 0.25 * (pNow + 1.0);
+                blkPanL = static_cast<float> (std::cos (theta) * wideGainL);
+                blkPanR = static_cast<float> (std::sin (theta) * wideGainR);
+                panLfoPhase += 2.0 * 3.14159265358979323846 * panHz * n * dt;
+                if (panLfoPhase >= 2.0 * 3.14159265358979323846)
+                    panLfoPhase -= 2.0 * 3.14159265358979323846;
+            }
             /*
              * WARP rides on top of the LFO, both as multipliers on the playback rate.
              *
@@ -500,7 +554,16 @@ namespace s950
                                                 : std::min (0.0, glideOffset + by);
             }
 
-            const double stepNow = step * bend * warp * wheelBend * glide * wideRatio;
+            // S1000 ENV2 -> Pitch modulation (zero overhead when env2ToPitch == 0)
+            double env2Pitch = 1.0;
+            if (kg->env2ToPitch != 0)
+            {
+                const double env2 = vcfReleasing
+                    ? (vcfRelease > 0.0005 ? std::max (0.0, vcfReleaseFrom - vcfReleaseT / vcfRelease) : 0.0)
+                    : vcfEnvelopeHeld (vcfT);
+                env2Pitch = std::pow (2.0, (kg->env2ToPitch / 50.0) * env2);
+            }
+            const double stepNow = step * bend * warp * wheelBend * glide * wideRatio * env2Pitch;
 
             double       gainNow  = gain;
             const double gainEnd  = envelopeAfter (n * dt);
@@ -588,11 +651,23 @@ namespace s950
                     if (i1 > last) i1 = loops ? sound->loopFrom : last;
 
                     const double frac = pos - i0;
-                    const double x    = audio[i0] + (audio[i1] - audio[i0]) * frac;
+                    const double xL   = audio[i0] + (audio[i1] - audio[i0]) * frac;
 
-                    const float s = static_cast<float> (filter.process (x) * gainNow);
-                    buffer[done + j] += s * panL;
-                    if (stereo) right[done + j] += s * panR;
+                    if (hasR)
+                    {
+                        const double xR = audioR[i0] + (audioR[i1] - audioR[i0]) * frac;
+                        const double fL = useDigital18dB ? filter18L.process (xL) : filter.process (xL);
+                        const double fR = useDigital18dB ? filter18R.process (xR) : filterR.process (xR);
+                        buffer[done + j] += static_cast<float> (fL * gainNow) * blkPanL;
+                        if (stereo) right[done + j] += static_cast<float> (fR * gainNow) * blkPanR;
+                    }
+                    else
+                    {
+                        const double fL = useDigital18dB ? filter18L.process (xL) : filter.process (xL);
+                        const float s = static_cast<float> (fL * gainNow);
+                        buffer[done + j] += s * blkPanL;
+                        if (stereo) right[done + j] += s * blkPanR;
+                    }
                     gainNow += gainStep;
 
                     pos += stepNow * dir;

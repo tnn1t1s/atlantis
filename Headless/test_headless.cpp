@@ -735,6 +735,107 @@ int main()
                "S1000 exportProgramToIrV2 emits valid IR v2.1 JSON");
     }
 
+    // 10. Test Akai S1000 Phase 2 DSP: Filter18dB vs 36dB slope, Stereo audioR + Pan, 16-voice polyphony, VXFADE
+    {
+        // 10a. Verify Filter18dB (3-pole 18 dB/oct) rolls off ~18 dB gentler than Butterworth (6-pole 36 dB/oct) at 2x cutoff
+        s950::Filter18dB  f18;
+        s950::Butterworth f36;
+        f18.reset(); f18.setCutoff (1000.0, 44100.0);
+        f36.reset(); f36.setCutoff (1000.0, 44100.0, 0.0, 0.0);
+
+        auto tone2k = makeSine (4000, 2000.0, 44100.0, 0.8f); // 1 octave above 1000 Hz cutoff
+        std::vector<float> o18 (4000), o36 (4000);
+        for (size_t i = 0; i < 4000; ++i)
+        {
+            o18[i] = static_cast<float> (f18.process (tone2k[i]));
+            o36[i] = static_cast<float> (f36.process (tone2k[i]));
+        }
+        const double r18 = rmsRange (o18, 1000, 3800);
+        const double r36 = rmsRange (o36, 1000, 3800);
+        const double dbDiff = 20.0 * std::log10 (std::max (1e-9, r18) / std::max (1e-9, r36));
+        std::cout << "INFO: 1 oct above 1kHz cutoff -> 18dB=" << r18 << ", 36dB=" << r36 << " (diff=" << dbDiff << " dB)\n";
+        check (dbDiff > 14.0 && dbDiff < 22.0, "S1000 Filter18dB rolls off ~18 dB/oct gentler than S950 36 dB/oct");
+
+        // 10b. Stereo audioR + Pan + 16-voice polyphony + VXFADE via IR v2.1 JSON
+        auto leftTone  = makeSine (8000, 330.0, sr, 0.8f);
+        auto rightTone = makeSine (8000, 990.0, sr, 0.8f);
+        std::vector<float> zeroBuf (8000, 0.0f);
+
+        const float* bufs[3]  = { leftTone.data(), rightTone.data(), zeroBuf.data() };
+        const int    lens[3]  = { 8000, 8000, 8000 };
+        const int    rates[3] = { sr, sr, sr };
+        const char*  names[3] = { "st_L", "st_R", "silent" };
+
+        const std::string s1000Json = R"({
+            "schema_version": "2.1.0",
+            "model": "s1000",
+            "hardware": { "sample_rate_hz": 44100, "output_gain": 1.0, "polyphony": 16, "filter_topology": "digital_18db_lowpass" },
+            "samples": [
+                { "id": "ST", "name": "STEREO", "source": { "type": "memory", "uri": "st_L", "uri_right": "st_R" }, "nominal_pitch": 60, "replay_mode": "one_shot" },
+                { "id": "Z0", "name": "SILENT", "source": { "type": "memory", "uri": "silent" }, "nominal_pitch": 60, "replay_mode": "one_shot" }
+            ],
+            "program": {
+                "name": "S1000_DSP_TEST",
+                "polyphony": 16,
+                "pan": 0,
+                "keygroups": [
+                    {
+                        "index": 1, "low_key": 36, "high_key": 84,
+                        "velocity_crossfade": true,
+                        "zones": [
+                            { "sample_id": "Z0", "velocity_low": 0,  "velocity_high": 80,  "filter": 99, "pan": 0 },
+                            { "sample_id": "ST", "velocity_low": 40, "velocity_high": 127, "filter": 99, "pan": 0 }
+                        ],
+                        "one_shot": true
+                    }
+                ]
+            }
+        })";
+
+        // Verify VXFADE: vel=60 is midpoint of [40,80] overlap (50% of ST) vs vel=100 (100% of ST)
+        const std::string mMid  = R"([{ "type": "note_on", "note": 60, "velocity": 60,  "sample": 0 }])";
+        const std::string mFull = R"([{ "type": "note_on", "note": 60, "velocity": 100, "sample": 0 }])";
+        std::vector<float> lMid (4000), rMid (4000), lFull (4000), rFull (4000);
+        char eb[256] {};
+        check (s950_render_memory (s1000Json.c_str(), mMid.c_str(),  bufs, lens, rates, names, 3, lMid.data(),  rMid.data(),  4000, sr, eb, 256) == 0,
+               "S1000 IR v2.1 stereo VXFADE midpoint render succeeds");
+        check (s950_render_memory (s1000Json.c_str(), mFull.c_str(), bufs, lens, rates, names, 3, lFull.data(), rFull.data(), 4000, sr, eb, 256) == 0,
+               "S1000 IR v2.1 stereo VXFADE full render succeeds");
+
+        const double rmsMid  = rmsRange (lMid,  200, 3500);
+        const double rmsFull = rmsRange (lFull, 200, 3500);
+        const double ratio   = rmsMid / std::max (1e-9, rmsFull);
+        std::cout << "INFO: S1000 VXFADE midpoint ratio=" << ratio << " (expected ~0.50)\n";
+        check (ratio > 0.35 && ratio < 0.65, "S1000 VXFADE crossfades overlapping velocity zone cleanly");
+
+        // Verify L and R stereo channels are distinct (330 Hz on L vs 990 Hz on R)
+        double diffSq = 0.0;
+        for (int i = 200; i < 3500; ++i)
+        {
+            const double d = lFull[static_cast<size_t> (i)] - rFull[static_cast<size_t> (i)];
+            diffSq += d * d;
+        }
+        check (std::sqrt (diffSq / 3300.0) > 0.2, "S1000 stereo audioR preserves distinct Left and Right channels");
+
+        // 10c. Verify 16-voice polyphony (12 simultaneous notes stay active without stealing!)
+        auto p16 = std::make_shared<s950::Patch>();
+        p16->name = "POLY16";
+        p16->filterTopology = s950::FilterTopology::Digital18dB;
+        p16->defaultPolyphony = 16;
+        auto s16 = std::make_shared<s950::Sound>();
+        s16->name = "T"; s16->audio = leftTone; s16->sourceRate = sr; s16->rootPitch = 60.0;
+        s950::KeygroupPatch kg16;
+        kg16.keygroupIndex = 0; kg16.lowKey = 0; kg16.highKey = 127; kg16.sound = s16; kg16.zoneFilter = 99;
+        p16->keygroups.push_back (kg16);
+
+        s950::Engine e16 (sr);
+        e16.setPatch (p16);
+        for (int n = 48; n < 60; ++n) e16.noteOn (n, 100, 0); // 12 simultaneous notes
+        std::vector<float> tmpL (512), tmpR (512);
+        e16.render (tmpL.data(), tmpR.data(), 512);
+        check (e16.getActiveVoices() == 12, "S1000 16-voice engine sustains 12 simultaneous voices without stealing");
+    }
+
     if (failures > 0)
     {
         std::cerr << failures << " test(s) failed.\n";

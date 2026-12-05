@@ -238,6 +238,7 @@ namespace s950
 
         /// The audio this voice is reading, so a caller can ask what is really sounding.
         const SoundPtr& getSound() const { return sound; }
+        void setFilterTopology (FilterTopology topo) { useDigital18dB = (topo == FilterTopology::Digital18dB); }
 
         /// Start this voice. Nothing here allocates.
         ///
@@ -619,6 +620,10 @@ namespace s950
         DacMode dacMode = DacMode::Linear;
         int     dacOversample = 2;
         double  filterSaturation = 0.0;
+        bool    useDigital18dB = false;
+        Butterworth filterR;
+        Filter18dB  filter18L, filter18R;
+        double      panLfoPhase = 0.0;
 
         /// The key has gone up; `pendingRelease` samples remain before the envelope releases.
         bool keyUp = false;
