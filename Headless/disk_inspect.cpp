@@ -30,6 +30,7 @@ int main (int argc, char** argv)
     const std::string diskPath = argv[1];
     std::string exportIrPath;
     std::string renderWavPath;
+    std::string renderMidiPath;
 
     for (int i = 2; i < argc; ++i)
     {
@@ -38,6 +39,8 @@ int main (int argc, char** argv)
             exportIrPath = argv[++i];
         else if (arg == "--render" && i + 1 < argc)
             renderWavPath = argv[++i];
+        else if (arg == "--render-midi" && i + 1 < argc)
+            renderMidiPath = argv[++i];
     }
 
     s950::Disk disk;
@@ -122,22 +125,64 @@ int main (int argc, char** argv)
         if (patch != nullptr && ! renderWavPath.empty())
         {
             constexpr int sr = 44100;
-            constexpr int nFrames = sr * 2;
             s950::Engine eng (sr);
             eng.setPatch (patch);
-            const int trigNote = ! patch->keygroups.empty()
-                                   ? (patch->keygroups[0].lowKey + patch->keygroups[0].highKey) / 2
-                                   : 60;
-            eng.noteOn (trigNote, 110, 0);
-            eng.noteOff (trigNote, sr);
-            std::vector<float> l (nFrames, 0.0f), r (nFrames, 0.0f);
-            eng.render (l.data(), r.data(), nFrames);
+
+            struct Ev { int sample; int note; int vel; bool isOn; };
+            std::vector<Ev> evs;
+            int nFrames = sr * 2;
+
+            if (! renderMidiPath.empty())
+            {
+                std::ifstream mf (renderMidiPath);
+                std::string mtxt ((std::istreambuf_iterator<char> (mf)), std::istreambuf_iterator<char>());
+                s950::headless::Json mj;
+                std::string jerr;
+                if (s950::headless::parseJson (mtxt, mj, jerr) && mj.isArray())
+                {
+                    int maxOff = 0;
+                    for (const auto& item : mj.arr)
+                    {
+                        const int off = static_cast<int> (std::llround (item.getNumber ("time", 0.0) * sr));
+                        const bool isOn = (item.getString ("type", "note_on") == "note_on");
+                        evs.push_back ({ std::max (0, off), item.getInt ("note", 36), item.getInt ("velocity", 110), isOn });
+                        if (off > maxOff) maxOff = off;
+                    }
+                    std::stable_sort (evs.begin(), evs.end(), [] (const Ev& a, const Ev& b) { return a.sample < b.sample; });
+                    nFrames = maxOff + sr * 2;
+                }
+            }
+            else
+            {
+                const int trigNote = ! patch->keygroups.empty()
+                                       ? (patch->keygroups[0].lowKey + patch->keygroups[0].highKey) / 2
+                                       : 60;
+                evs.push_back ({ 0, trigNote, 110, true });
+                evs.push_back ({ sr, trigNote, 0, false });
+            }
+
+            std::vector<float> l (static_cast<size_t> (nFrames), 0.0f), r (static_cast<size_t> (nFrames), 0.0f);
+            constexpr int Block = 2048;
+            size_t ei = 0;
+            for (int pos = 0; pos < nFrames; pos += Block)
+            {
+                const int n = std::min (Block, nFrames - pos);
+                while (ei < evs.size() && evs[ei].sample < pos + n)
+                {
+                    const int at = std::max (0, evs[ei].sample - pos);
+                    if (evs[ei].isOn) eng.noteOn (evs[ei].note, evs[ei].vel, at);
+                    else              eng.noteOff (evs[ei].note, at);
+                    ++ei;
+                }
+                eng.render (l.data() + pos, r.data() + pos, n);
+            }
+
             if (! s950::headless::writeWav (renderWavPath, l.data(), r.data(), nFrames, sr, false, error))
             {
                 std::cerr << "Error writing render WAV: " << error << "\n";
                 return 3;
             }
-            std::cout << "Rendered audition WAV (note " << trigNote << ") to " << renderWavPath << "\n";
+            std::cout << "Rendered WAV (" << nFrames << " frames, " << evs.size() << " MIDI events) to " << renderWavPath << "\n";
         }
     }
 
