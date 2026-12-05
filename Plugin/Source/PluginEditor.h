@@ -10,11 +10,11 @@
 #include <vector>
 
 /**
- * Faithful Akai S950 Hardware-Driven AU/VST3 Plugin Editor
+ * Exact 1:1 Flat Vector Akai S950 Plugin UI
  *
- * Grounded in the official Akai S950 Owner's Manual and driven by the
- * Akai S-Series JSON IR v2 capability manifest (docs/ir/akai-s-series-capabilities.json).
- * Designed for the S-Series UI class (S950 40x2 LCD active today; S1000 40x8 class slot ready).
+ * Implements two selectable flat, zero-3D visual themes derived directly from:
+ *  - Version 1 (Hardware Flat): docs/ui/atlantis-s950-v1-flat.svg
+ *  - Version 2 (1988 Manual Print, ghostlike B&W only): docs/ui/atlantis-s950-v2-manual-print.svg
  */
 class VirtualS950Editor : public juce::AudioProcessorEditor,
                           private juce::Timer
@@ -31,6 +31,8 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
+    enum class Theme { V1FlatHardware = 0, V2ManualPrint = 1 };
+
     enum class Mode
     {
         Play = 0,
@@ -43,111 +45,144 @@ private:
         MasterTune
     };
 
-    struct ChartRow
+    struct Palette
     {
-        Mode        mode;
-        int         page;
-        const char* code;
-        const char* label;
-        bool        supported;
-        juce::Rectangle<int> bounds;
+        juce::Colour bg;
+        juce::Colour earBg;
+        juce::Colour plate;
+        juce::Colour ink;
+        juce::Colour inkMuted;
+        juce::Colour brandRed;
+        juce::Colour lcdBezel;
+        juce::Colour lcdScreen;
+        juce::Colour lcdText;
+        juce::Colour ledOn;
+        juce::Colour ledOff;
+        juce::Colour modeCap;
+        juce::Colour chartHeaderBg;
+        juce::Colour chartHeaderInk;
+        juce::Colour chartGrid;
+        juce::Colour keypadBg;
+        juce::Colour keypadNumCap;
+        juce::Colour keypadNavCap;
+        juce::Colour keypadText;
+        juce::Colour wheelFill;
+        juce::Colour wheelDimple;
+        juce::Colour knobFill;
+        juce::Colour knobRecBar;
+        juce::Colour knobMonBar;
+        juce::Colour knobOutBar;
+        juce::Colour floppyBg;
+        juce::Colour floppySlot;
+        juce::Colour barBg;
+        juce::Colour barFill;
+        bool         isManualPrint = false;
     };
 
-    struct ModeButtonArea
+    struct ModeKey
     {
         Mode                 mode;
-        const char*          label;
+        const char*          line1;
+        const char*          line2;
+        bool                 hasLed;
         bool                 omitted;
         juce::Rectangle<int> bounds;
     };
+
+    struct ChartRow
+    {
+        Mode                 mode;
+        int                  page;
+        const char*          label;
+        const char*          code;
+        juce::Rectangle<int> bounds;
+    };
+
+    struct KeypadBtn
+    {
+        int                  id;      // 0..9 digits, 10=ON/+, 11=OFF/-, 12=LEFT, 13=RIGHT, 14=PG_UP, 15=PG_DN, 16=SPACE, 17=LETTER, 18=ENT, 19=PB
+        const char*          label;
+        bool                 isBlue;
+        juce::Rectangle<int> bounds;
+    };
+
+    struct FlatParam
+    {
+        juce::String        name;
+        s950::KeygroupParam kgParam = s950::KeygroupParam::Zone1Filter;
+        juce::String        apvtsId;
+        bool                isKg = true;
+        double              minV = 0.0;
+        double              maxV = 99.0;
+        double              value = 0.0;
+        juce::Rectangle<int> bounds;
+    };
+
+    Palette activePalette() const;
 
     void timerCallback() override;
     void selectModeAndPage (Mode m, int page);
     void stepPage (int delta);
     void stepKeygroup (int delta);
-    void nudgePrimaryParam (int delta);
-
-    void rebuildInspectorControls();
-    void syncInspectorFromProcessor();
+    void rebuildPageParams();
+    void syncParamsFromProcessor();
+    void setParamValue (size_t idx, double newVal);
     void updateLcdText();
 
     void triggerDiskLoad();
     void triggerDiskSaveJson();
     void triggerDiskClear();
+    void cycleDacMode();
 
-    void drawRackHeader (juce::Graphics& g, juce::Rectangle<int> area);
-    void drawFaceplate (juce::Graphics& g, juce::Rectangle<int> area);
-    void drawLcdScreen (juce::Graphics& g, juce::Rectangle<int> area);
-    void drawModeButtons (juce::Graphics& g);
-    void drawFrontPanelChart (juce::Graphics& g, juce::Rectangle<int> area);
-    void drawKeypadAndJogWheel (juce::Graphics& g, juce::Rectangle<int> area);
-    void drawInspectorFrame (juce::Graphics& g, juce::Rectangle<int> area);
+    void drawTopBar (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
+    void drawFaceplate (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
+    void drawS950Logo (juce::Graphics& g, const Palette& pal, float x, float y);
+    void drawFlatKnob (juce::Graphics& g, const Palette& pal, juce::Point<float> centre, float radius,
+                       float norm01, juce::Colour pointerCol, const char* title, const char* subtitle, bool showMinMax);
+    void drawFlatJack (juce::Graphics& g, const Palette& pal, juce::Point<float> centre, const char* label);
+    void drawBottomStrip (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
 
     VirtualS950Processor& processor;
 
-    // Active Akai S950 navigation state
-    Mode activeMode       = Mode::EditProgram;
-    int  activePage       = 6;   // EDIT PROGRAM 06: Filter / Loudness
-    int  selectedKeygroup = 0;   // 0-based index, or -1 for ALL
-    bool editAllScope     = false;
+    Theme theme            = Theme::V1FlatHardware;
+    Mode  activeMode       = Mode::EditProgram;
+    int   activePage       = 6;
+    int   selectedKeygroup = 0;
+    bool  editAllScope     = false;
+    int   selectedParamIdx = 0;
+    float lcdContrast      = 0.85f;
 
-    // Live LCD lines (40x2 hardware display)
     juce::String lcdLine1;
     juce::String lcdLine2;
     juce::String statusBanner;
     int          statusBannerTicks = 0;
 
-    // Live telemetry
     unsigned lastMidiCounter = 0;
     int      midiLedTicks    = 0;
     int      lastDiskGen     = -1;
     int      lastEditRev     = -1;
+    int      previewNote     = -1;
 
-    // Interactive hardware regions
-    std::array<ModeButtonArea, 8> modeButtons;
-    std::vector<ChartRow>         chartRows;
-    juce::Rectangle<int>          lcdRect;
-    juce::Rectangle<int>          jogWheelRect;
-    juce::Rectangle<int>          keyPageUpRect, keyPageDownRect;
-    juce::Rectangle<int>          keyLeftRect, keyRightRect;
-    juce::Rectangle<int>          keyEntPlayRect, keyAllRect;
-    juce::Rectangle<int>          s950PillRect, s1000PillRect;
+    // Hit-test rectangles
+    juce::Rectangle<int> themeV1Rect, themeV2Rect, dacPillRect;
+    juce::Rectangle<int> powerRect, contrastRect, floppyRect, lcdRect;
+    juce::Rectangle<int> jogRect, recKnobRect, monKnobRect, outKnobRect;
+    juce::Rectangle<int> micJackRect, lineJackRect, trigJackRect;
+    std::array<ModeKey, 8>  modeKeys;
+    std::vector<ChartRow>   chartRows;
+    std::vector<KeypadBtn>  keypadBtns;
     std::vector<juce::Rectangle<int>> kgPadRects;
+    std::vector<FlatParam>  pageParams;
+    std::array<juce::Rectangle<int>, 3> diskActionRects;
 
-    // Jog wheel drag state
-    bool  draggingJog  = false;
-    float jogAngle     = 0.0f;
-    float jogLastY     = 0.0f;
-    float jogAccum     = 0.0f;
-    int   previewNote  = -1;
-
-    // Always-visible Hardware · Analog & Converter Bay + Rig Controls
-    juce::ComboBox dacModeBox;
-    juce::Slider   mf6SatSlider, outDriveSlider;
-    juce::Slider   outputGainSlider, bendRangeSlider, cutoffTrimSlider, resoTrimSlider;
-    juce::Label    dacModeLbl, mf6SatLbl, outDriveLbl, outputGainLbl, bendRangeLbl, cutoffTrimLbl, resoTrimLbl;
-
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bendAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> cutoffAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> resoAttach;
-
-    // Dynamic lower Page Inspector controls (up to 6 parameter sliders + 3 action buttons)
-    struct InspectorParam
-    {
-        juce::Slider      slider;
-        juce::Label       label;
-        s950::KeygroupParam kgParam = s950::KeygroupParam::Zone1Filter;
-        juce::String      apvtsId;
-        bool              isKeygroupParam = false;
-        bool              active          = false;
-    };
-    std::array<InspectorParam, 6> inspectorParams;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 6> inspectorAttachments;
-
-    juce::TextButton actionBtn1, actionBtn2, actionBtn3;
-    juce::ComboBox   programCombo;
-    juce::Label      inspectorNoteLabel;
+    // Drag tracking (completely flat direct manipulation, zero JUCE chrome)
+    enum class DragTarget { None, JogWheel, ContrastKnob, RecKnob, MonKnob, OutKnob, ParamBar };
+    DragTarget dragTarget     = DragTarget::None;
+    int        dragParamIndex = -1;
+    float      dragStartY     = 0.0f;
+    double     dragStartVal   = 0.0;
+    float      jogAngle       = -0.65f;
+    float      jogAccum       = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VirtualS950Editor)
 };
