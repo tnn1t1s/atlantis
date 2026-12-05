@@ -138,6 +138,7 @@ private:
     void triggerDiskClear();
     void cycleDacMode();
     void executeActiveSampleAction();
+    void showSettingsMenu();
 
     void drawTopBar (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
     void drawFaceplate (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
@@ -196,8 +197,7 @@ private:
     int      resamplePreset    = 0; // 0=1/2 BW, 1=2/3 (-7st), 2=3/4 (-5st)
 
     // Hit-test rectangles
-    juce::Rectangle<int> modelS950Rect, modelS1000Rect;
-    juce::Rectangle<int> themeV1Rect, themeV2Rect, dacPillRect, flipPillRect;
+    juce::Rectangle<int> settingsBtnRect;
     juce::Rectangle<int> powerRect, contrastRect, floppyRect, lcdRect;
     juce::Rectangle<int> jogRect, recKnobRect, monKnobRect, outKnobRect;
     juce::Rectangle<int> micJackRect, lineJackRect, trigJackRect;

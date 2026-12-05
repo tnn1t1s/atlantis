@@ -158,9 +158,9 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
     rebuildPageParams();
     updateLcdText();
 
-    // 1200 x 380 pure exact S950 chassis + 32px minimal flat top bar = 1200 x 412
-    // Double-click any empty greyspace to flip between Front Faceplate and Back Parameter Panel.
-    setSize (1200, 412);
+    // Pure 1200 x 380 flat Akai rackmount chassis (V1: FLAT).
+    // Double-click empty greyspace to flip Front/Back; right-click anywhere for Settings.
+    setSize (1200, 380);
     startTimerHz (24);
 }
 
@@ -1107,18 +1107,48 @@ void VirtualS950Editor::cycleDacMode()
     repaint();
 }
 
+void VirtualS950Editor::showSettingsMenu()
+{
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Settings");
+    menu.addItem (1, "Akai S950  (12-bit · 36 dB/oct LPF · 8 voices)",  true, ! isS1000Model());
+    menu.addItem (2, "Akai S1000 (16-bit · 18 dB/oct LPF · 16 voices)", true,   isS1000Model());
+    menu.addSeparator();
+    menu.addItem (3, showingBack ? "Flip to Front Faceplate" : "Flip to Rear Parameter Panel");
+
+    menu.showMenuAsync (juce::PopupMenu::Options {}.withTargetComponent (this),
+        [safe = juce::Component::SafePointer<VirtualS950Editor> (this)] (int result)
+        {
+            if (safe == nullptr || result == 0) return;
+            if (result == 1)
+            {
+                safe->processor.setActiveModelName ("s950");
+                safe->rebuildPageParams();
+                safe->updateLcdText();
+                safe->resized();
+                safe->repaint();
+            }
+            else if (result == 2)
+            {
+                safe->processor.setActiveModelName ("s1000");
+                safe->rebuildPageParams();
+                safe->updateLcdText();
+                safe->resized();
+                safe->repaint();
+            }
+            else if (result == 3)
+            {
+                safe->showingBack = ! safe->showingBack;
+                safe->repaint();
+            }
+        });
+}
+
 void VirtualS950Editor::resized()
 {
-    // Top bar: y = 0..32
-    modelS950Rect  = { 196, 5, 58,  22 };
-    modelS1000Rect = { 258, 5, 64,  22 };
-    themeV1Rect    = { 334, 5, 118, 22 };
-    themeV2Rect    = { 456, 5, 134, 22 };
-    dacPillRect    = {};
-    flipPillRect   = { 602, 5, 108, 22 };
-
-    // Exact S950 faceplate coordinate space offset by top bar y = 32
-    const int oy = 32;
+    // Pure 1200 x 380 faceplate coordinate space (no top bar)
+    const int oy = 0;
+    settingsBtnRect = { 1064, oy + 14, 96, 22 };
     powerRect    = { 32,  oy + 58,  62, 76 };
     contrastRect = { 226, oy + 80,  56, 56 };
     floppyRect   = { 32,  oy + 252, 292, 78 };
@@ -1210,51 +1240,17 @@ void VirtualS950Editor::paint (juce::Graphics& g)
     const auto pal = activePalette();
     g.fillAll (pal.bg);
 
-    drawTopBar (g, pal, { 0, 0, getWidth(), 32 });
+    const auto full = getLocalBounds();
     if (showingBack)
-        drawBackPanel (g, pal, { 0, 32, getWidth(), 380 });
+        drawBackPanel (g, pal, full);
     else if (isS1000Model())
-        drawS1000Faceplate (g, pal, { 0, 32, getWidth(), 380 });
+        drawS1000Faceplate (g, pal, full);
     else
-        drawFaceplate (g, pal, { 0, 32, getWidth(), 380 });
+        drawFaceplate (g, pal, full);
 }
 
-void VirtualS950Editor::drawTopBar (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area)
+void VirtualS950Editor::drawTopBar (juce::Graphics&, const Palette&, juce::Rectangle<int>)
 {
-    g.setColour (pal.barBg);
-    g.fillRect (area);
-    g.setColour (pal.ink);
-    g.drawHorizontalLine (area.getBottom() - 1, 0.0f, static_cast<float> (area.getWidth()));
-
-    g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
-    g.drawText ("ATLANTIS · S-SERIES", 18, 0, 174, area.getHeight(), juce::Justification::centredLeft);
-
-    auto drawPill = [&] (juce::Rectangle<int> r, const char* txt, bool active)
-    {
-        g.setColour (active ? pal.ink : pal.plate);
-        g.fillRect (r);
-        g.setColour (pal.ink);
-        g.drawRect (r, 1);
-        g.setColour (active ? pal.plate : pal.ink);
-        g.setFont (juce::FontOptions (9.8f, juce::Font::bold));
-        g.drawText (txt, r, juce::Justification::centred);
-    };
-
-    drawPill (modelS950Rect,  "S950",             ! isS1000Model());
-    drawPill (modelS1000Rect, "S1000",            isS1000Model());
-    drawPill (themeV1Rect,    "V1: FLAT",         theme == Theme::V1FlatHardware);
-    drawPill (themeV2Rect,    "V2: MANUAL PRINT", theme == Theme::V2ManualPrint);
-    drawPill (flipPillRect,   showingBack ? "VIEW: BACK" : "VIEW: FRONT", showingBack);
-
-    const int maxV = isS1000Model() ? 16 : 8;
-    const juce::String rightInfo = processor.isPoweredOn()
-                                 ? ((processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase() : "PLACEHOLDER")
-                                    + "   [IR v" + processor.getActiveSchemaVersion() + "]   "
-                                    + juce::String (processor.getActiveVoices()) + "/" + juce::String (maxV) + "V")
-                                 : "POWER: OFF (BYPASSED)";
-    g.setColour (pal.ink);
-    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
-    g.drawText (rightInfo, area.getWidth() - 370, 0, 352, area.getHeight(), juce::Justification::centredRight);
 }
 
 void VirtualS950Editor::drawS950Logo (juce::Graphics& g, const Palette& pal, float x, float y)
@@ -2093,11 +2089,23 @@ void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, ju
     // Rear panel header
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
-    g.drawText ("AKAI S950  ·  REAR PARAMETER & KEYGROUP PANEL", 40, oy + 18, 460, 18, juce::Justification::centredLeft);
+    g.drawText (isS1000Model()
+                    ? "AKAI S1000  ·  REAR PARAMETER & KEYGROUP PANEL"
+                    : "AKAI S950  ·  REAR PARAMETER & KEYGROUP PANEL",
+                40, oy + 16, 460, 18, juce::Justification::centredLeft);
 
     g.setColour (pal.inkMuted);
     g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
-    g.drawText ("DOUBLE-CLICK EMPTY GREYSPACE TO FLIP BACK TO FRONT FACEPLATE", 560, oy + 20, 600, 14, juce::Justification::centredRight);
+    g.drawText ("DOUBLE-CLICK EMPTY GREYSPACE TO FLIP  ·  RIGHT-CLICK FOR SETTINGS",
+                500, oy + 18, 550, 14, juce::Justification::centredRight);
+
+    // Flat Settings button in rear header
+    g.setColour (pal.plate);
+    g.fillRect (settingsBtnRect);
+    g.setColour (pal.ink);
+    g.drawRect (settingsBtnRect, 1);
+    g.setFont (juce::FontOptions (9.8f, juce::Font::bold));
+    g.drawText ("SETTINGS", settingsBtnRect, juce::Justification::centred);
 
     // Compact mirrored LCD status line so you always know which mode/page you are editing on the back
     juce::Rectangle<int> miniLcd (40, oy + 44, 1120, 30);
@@ -2210,7 +2218,6 @@ void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, ju
 
 bool VirtualS950Editor::isPointOnFrontControl (juce::Point<int> pt) const
 {
-    if (pt.y < 32) return true;
     if (powerRect.contains (pt) || contrastRect.contains (pt) || floppyRect.contains (pt))
         return true;
     if (recKnobRect.contains (pt) || monKnobRect.contains (pt) || outKnobRect.contains (pt))
@@ -2241,7 +2248,7 @@ bool VirtualS950Editor::isPointOnFrontControl (juce::Point<int> pt) const
 
 bool VirtualS950Editor::isPointOnBackControl (juce::Point<int> pt) const
 {
-    if (pt.y < 32) return true;
+    if (settingsBtnRect.contains (pt)) return true;
     for (const auto& r : kgPadRects)
         if (r.contains (pt)) return true;
     if (activeMode == Mode::Disk)
@@ -2269,16 +2276,17 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
 {
     const auto pt = e.getPosition();
 
-    // Top bar model, theme & Front/Back flip switches
-    if (modelS950Rect.contains (pt))  { processor.setActiveModelName ("s950");  rebuildPageParams(); updateLcdText(); repaint(); return; }
-    if (modelS1000Rect.contains (pt)) { processor.setActiveModelName ("s1000"); rebuildPageParams(); updateLcdText(); repaint(); return; }
-    if (themeV1Rect.contains (pt))    { theme = Theme::V1FlatHardware; repaint(); return; }
-    if (themeV2Rect.contains (pt))    { theme = Theme::V2ManualPrint;  repaint(); return; }
-    if (flipPillRect.contains (pt))   { showingBack = ! showingBack; repaint(); return; }
+    // Right-click anywhere opens the Settings menu (S950 / S1000 model toggle & Front/Back flip)
+    if (e.mods.isPopupMenu())
+    {
+        showSettingsMenu();
+        return;
+    }
 
     // Back panel interactions
     if (showingBack)
     {
+        if (settingsBtnRect.contains (pt)) { showSettingsMenu(); return; }
         if (! processor.isPoweredOn()) return;
 
         for (size_t i = 0; i < kgPadRects.size(); ++i)
@@ -2352,6 +2360,7 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
         {
             if (s1kModeRects[static_cast<size_t> (i)].contains (pt))
             {
+                if (i == 7) { showSettingsMenu(); return; } // S1000 OPTION -> Settings menu
                 s1kSubPage = 0;
                 const Mode m = s1kModeMap[i];
                 selectModeAndPage (m, m == Mode::EditProgram ? 6 : (m == Mode::Disk ? 2 : 1));
