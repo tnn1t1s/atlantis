@@ -90,9 +90,6 @@ VirtualS950Editor::Palette VirtualS950Editor::activePalette() const
 VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
-    // 1200 x 380 exact S950 faceplate + 32px flat top bar + 88px flat bottom strip = 1200 x 500
-    setSize (1200, 500);
-
     modeKeys = {{
         { Mode::Play,        "PLAY",   "",       true,  false, {} },
         { Mode::Rec,         "REC",    "",       true,  false, {} },
@@ -144,6 +141,10 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
     lastMidiCounter = processor.getMidiActivityCount();
     rebuildPageParams();
     updateLcdText();
+
+    // 1200 x 380 exact S950 faceplate + 32px flat top bar + 88px flat bottom strip = 1200 x 500
+    // Call setSize AFTER vectors are populated so resized() lays out every control safely.
+    setSize (1200, 500);
     startTimerHz (24);
 }
 
