@@ -133,7 +133,8 @@ target_sources(VirtualS950 PRIVATE
     Source/S950/Disk.cpp
     Source/S950/Synth.cpp
     Source/S950/SynthPatch.cpp
-    Source/S950/Hfe.cpp)
+    Source/S950/Hfe.cpp
+    Source/S1000/Disk.cpp)
 
 target_include_directories(VirtualS950 PRIVATE Source "${CMAKE_CURRENT_SOURCE_DIR}/../Headless")
 

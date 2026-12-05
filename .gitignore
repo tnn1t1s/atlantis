@@ -3,6 +3,7 @@ Headless/libs950_headless.dylib
 Headless/libs950_headless.so
 Headless/s950_render
 Headless/s950_disk_inspect
+Headless/s1000_disk_inspect
 Headless/s950_test
 Plugin/build/
 

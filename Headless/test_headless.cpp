@@ -3,6 +3,8 @@
 #include "TimeStretch.h"
 #include "WavIO.h"
 #include "../Plugin/Source/S950/Disk.h"
+#include "../Plugin/Source/S1000/Disk.h"
+#include "../Plugin/Source/S950/Engine.h"
 
 #include <chrono>
 #include <cmath>
@@ -601,6 +603,136 @@ int main()
         for (size_t i = 0; i < 14 && exactMatch; ++i)
             if (words[i] != expected[i]) exactMatch = false;
         check (exactMatch, "S900 compressed sample 2nd-order delta-PCM decodes bit-exact 12-bit words");
+    }
+
+    // 9. Test Akai S1000 AKAII encoding, HD/CD-ROM ISO 8KB filesystem, 150B headers, buildPatch & IR v2.1 export
+    {
+        // 9a. AKAII 12-byte encode/decode round-trip
+        unsigned char ak[12] {};
+        s1000::Disk::encodeAkaii ("PIANO C3  -L", ak, 12);
+        check (s1000::Disk::decodeAkaii (ak, 12) == "PIANO C3  -L", "S1000 AKAII 12-byte encode/decode round-trip");
+
+        // 9b. Build a valid synthetic S1000 8KB-block HD/ISO image (8 blocks = 64 KB)
+        constexpr size_t B = 8192u;
+        std::vector<unsigned char> iso (8u * B, 0);
+        auto put16 = [&] (size_t at, uint16_t v) { iso[at] = v & 0xFF; iso[at + 1] = (v >> 8) & 0xFF; };
+        auto put24 = [&] (size_t at, uint32_t v) { iso[at] = v & 0xFF; iso[at + 1] = (v >> 8) & 0xFF; iso[at + 2] = (v >> 16) & 0xFF; };
+        auto put32 = [&] (size_t at, uint32_t v) {
+            for (size_t i = 0; i < 4; ++i) iso[at + i] = static_cast<unsigned char> ((v >> (8 * i)) & 0xFF);
+        };
+
+        // Partition A: 8 blocks, declared at 0x0000 and Partition Table at 0x4500
+        put16 (0x0000, 8);
+        put16 (0x4500, 8);
+        put16 (0x4502, 0x0FFF);
+
+        // Volume 0 at 0x00CA: name="FACTORY VOL", type=1 (S1000), startBlock=3
+        s1000::Disk::encodeAkaii ("FACTORY VOL", iso.data() + 0x00CA, 12);
+        put16 (0x00CA + 12, 1);
+        put16 (0x00CA + 14, 3);
+
+        // Partition FAT at 0x070A: blocks 0..2 reserved (0x4000), block 3 vol-dir EOF (0xC000),
+        // block 4 sample EOF (0x8000), block 5 program EOF (0x8000)
+        put16 (0x070A + 0 * 2, 0x4000);
+        put16 (0x070A + 1 * 2, 0x4000);
+        put16 (0x070A + 2 * 2, 0x4000);
+        put16 (0x070A + 3 * 2, 0xC000);
+        put16 (0x070A + 4 * 2, 0x8000);
+        put16 (0x070A + 5 * 2, 0x8000);
+
+        // Volume Directory at block 3 (2 entries: sample 's' at block 4, program 'p' at block 5)
+        const size_t volAt = 3u * B;
+        s1000::Disk::encodeAkaii ("SINE440", iso.data() + volAt, 12);
+        iso[volAt + 16] = 's';
+        put24 (volAt + 17, 150 + 2000 * 2); // 150B header + 2000 16-bit frames
+        put16 (volAt + 20, 4);
+
+        s1000::Disk::encodeAkaii ("GRAND PIANO", iso.data() + volAt + 24, 12);
+        iso[volAt + 24 + 16] = 'p';
+        put24 (volAt + 24 + 17, 300); // 150B program header + 150B keygroup
+        put16 (volAt + 24 + 20, 5);
+
+        // Block 4: 150-byte S1000 Sample Header (SHIDENT=3) + 2000 16-bit LE 440 Hz sine frames
+        const size_t sAt = 4u * B;
+        iso[sAt + 0]  = 3;    // SHIDENT
+        iso[sAt + 1]  = 1;    // SBANDW = 20 kHz
+        iso[sAt + 2]  = 60;   // SPITCH = C3
+        s1000::Disk::encodeAkaii ("SINE440", iso.data() + sAt + 3, 12);
+        iso[sAt + 15] = 0x80; // SSRVLD
+        iso[sAt + 16] = 1;    // SLOOPS = 1
+        iso[sAt + 19] = 0;    // SPTYPE = loop in release
+        put32 (sAt + 26, 2000); // SLNGTH
+        put32 (sAt + 30, 0);    // SSTART
+        put32 (sAt + 34, 2000); // SMPEND
+        put32 (sAt + 38, 1900); // LOOP[0].loopAt
+        put32 (sAt + 44, 500);  // LOOP[0].length
+        put16 (sAt + 48, 9999); // LOOP[0].dwellMs = HOLD
+        put16 (sAt + 138, 44100); // SSRATE
+
+        for (int i = 0; i < 2000; ++i)
+        {
+            const int16_t v = static_cast<int16_t> (22000.0 * std::sin (2.0 * 3.14159265358979323846 * 440.0 * i / 44100.0));
+            put16 (sAt + 150u + static_cast<size_t> (i) * 2u, static_cast<uint16_t> (v));
+        }
+
+        // Block 5: 150-byte S1000 Program Header (PRIDENT=1) + 150-byte Keygroup (KIDENT=2)
+        const size_t pAt = 5u * B;
+        iso[pAt + 0]  = 1;    // PRIDENT
+        s1000::Disk::encodeAkaii ("GRAND PIANO", iso.data() + pAt + 3, 12);
+        iso[pAt + 17] = 15;   // POLYPH -> 16 voices
+        iso[pAt + 19] = 21;   // PLAYLO
+        iso[pAt + 20] = 127;  // PLAYHI
+        iso[pAt + 23] = 99;   // STEREO
+        iso[pAt + 25] = 99;   // PRLOUD
+        iso[pAt + 41] = 1;    // KXFADE = ON
+        iso[pAt + 42] = 1;    // GROUPS = 1
+
+        const size_t kAt = pAt + 150u;
+        iso[kAt + 0]  = 2;    // KIDENT
+        iso[kAt + 3]  = 36;   // LONOTE
+        iso[kAt + 4]  = 84;   // HINOTE
+        iso[kAt + 7]  = 99;   // FILFRQ
+        iso[kAt + 14] = 99;   // SUSTN1
+        iso[kAt + 142] = 1;   // VXFADE = ON
+
+        // Zone 1 (0..63) & Zone 2 (64..127)
+        s1000::Disk::encodeAkaii ("SINE440", iso.data() + kAt + 34, 12);
+        iso[kAt + 34 + 12] = 0;   iso[kAt + 34 + 13] = 63;
+        s1000::Disk::encodeAkaii ("SINE440", iso.data() + kAt + 58, 12);
+        iso[kAt + 58 + 12] = 64;  iso[kAt + 58 + 13] = 127;
+
+        s1000::Disk s1k;
+        std::string s1err;
+        check (s1000::Disk::looksLikeS1000 (iso), "looksLikeS1000 detects 8KB HD/ISO partition image");
+        check (s1k.loadBytes ("TEST_S1000.ISO", std::move (iso), s1err), "s1000::Disk loads synthetic S1000 HD/ISO image");
+        check (s1k.getPartitions().size() == 1 && s1k.getPartitions()[0].volumes.size() == 1
+               && s1k.getPartitions()[0].volumes[0].name == "FACTORY VOL",
+               "S1000 Partition A -> Volume FACTORY VOL parsed cleanly");
+
+        const auto& files = s1k.getPartitions()[0].volumes[0].files;
+        check (files.size() == 2 && files[0].type == 's' && files[1].type == 'p',
+               "S1000 volume file directory parsed sample and program entries");
+
+        s1000::Disk::ProgramHeader ph;
+        std::vector<s1000::Disk::Keygroup> kgs;
+        check (s1k.parseProgram (0, files[1], ph, kgs) && ph.polyphony == 16 && kgs.size() == 1 && kgs[0].velocityCrossfade,
+               "S1000 150B Program & Keygroup headers (poly=16, VXFADE=ON, 2 zones) parsed cleanly");
+
+        auto patch = s1k.buildPatch (0, 0, files[1]);
+        check (patch != nullptr && patch->keygroups.size() == 2, "S1000 buildPatch compiles 2 velocity-zone KeygroupPatch entries");
+
+        s950::Engine eng (44100.0);
+        eng.setPatch (patch);
+        eng.noteOn (60, 100, 0);
+        std::vector<float> s1l (4000, 0.0f), s1r (4000, 0.0f);
+        eng.render (s1l.data(), s1r.data(), 4000);
+        check (rmsRange (s1l, 200, 3500) > 0.15, "S1000 ISO program renders audible 16-bit PCM through Engine");
+
+        const std::string ir21 = s1k.exportProgramToIrV2 (0, 0, files[1]);
+        check (ir21.find ("\"schema_version\": \"2.1.0\"") != std::string::npos
+               && ir21.find ("\"model\": \"s1000\"") != std::string::npos
+               && ir21.find ("\"digital_18db_lowpass\"") != std::string::npos,
+               "S1000 exportProgramToIrV2 emits valid IR v2.1 JSON");
     }
 
     if (failures > 0)
