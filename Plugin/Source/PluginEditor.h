@@ -137,13 +137,17 @@ private:
 
     void drawTopBar (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
     void drawFaceplate (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
+    void drawS1000Faceplate (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
     void drawBackPanel (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
     void drawS950Logo (juce::Graphics& g, const Palette& pal, float x, float y);
+    void drawS1000Logo (juce::Graphics& g, const Palette& pal, float x, float y);
     void drawFlatKnob (juce::Graphics& g, const Palette& pal, juce::Point<float> centre, float radius,
                        float norm01, juce::Colour pointerCol, const char* title, const char* subtitle, bool showMinMax);
     void drawFlatJack (juce::Graphics& g, const Palette& pal, juce::Point<float> centre, const char* label);
     bool isPointOnFrontControl (juce::Point<int> pt) const;
     bool isPointOnBackControl (juce::Point<int> pt) const;
+    bool isS1000Model() const { return processor.getActiveModelName() == "s1000"; }
+    void handleS1000Softkey (int fIdx);
 
     VirtualS950Processor& processor;
 
@@ -168,10 +172,15 @@ private:
     int      previewNote     = -1;
 
     // Hit-test rectangles
+    juce::Rectangle<int> modelS950Rect, modelS1000Rect;
     juce::Rectangle<int> themeV1Rect, themeV2Rect, dacPillRect, flipPillRect;
     juce::Rectangle<int> powerRect, contrastRect, floppyRect, lcdRect;
     juce::Rectangle<int> jogRect, recKnobRect, monKnobRect, outKnobRect;
     juce::Rectangle<int> micJackRect, lineJackRect, trigJackRect;
+    juce::Rectangle<int> s1kLcdRect, s1kCursorWheelRect, s1kDataWheelRect, s1kEntRect;
+    std::array<juce::Rectangle<int>, 8> s1kSoftkeyRects;
+    std::array<juce::Rectangle<int>, 8> s1kModeRects;
+    int s1kSubPage = 0; // active F1..F8 sub-page in S1000 mode
     std::array<ModeKey, 8>  modeKeys;
     std::vector<ChartRow>   chartRows;
     std::vector<KeypadBtn>  keypadBtns;

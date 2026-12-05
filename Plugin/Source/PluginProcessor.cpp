@@ -1202,6 +1202,145 @@ void VirtualS950Processor::setPoweredOn (bool on)
     }
 }
 
+void VirtualS950Processor::setActiveModelName (const juce::String& model)
+{
+    const juce::String m = (model == "s1000") ? "s1000" : "s950";
+    if (activeModelName == m) return;
+    activeModelName = m;
+
+    if (patch != nullptr)
+    {
+        auto copy = std::make_shared<s950::Patch> (*patch);
+        copy->filterTopology   = (m == "s1000") ? s950::FilterTopology::Digital18dB : s950::FilterTopology::Analog36dB;
+        copy->defaultPolyphony = (m == "s1000") ? 16 : 8;
+        patch = copy;
+        sendPatch();
+    }
+    ++editRevision;
+}
+
+void VirtualS950Processor::getActiveSampleWaveform (int keygroup, std::vector<float>& outPeaks, int numBins) const
+{
+    outPeaks.assign (static_cast<size_t> (juce::jmax (1, numBins)), 0.0f);
+    if (patch == nullptr || patch->keygroups.empty() || numBins <= 0)
+        return;
+
+    const int idx = juce::jlimit (0, static_cast<int> (patch->keygroups.size()) - 1, keygroup);
+    const auto& snd = patch->keygroups[static_cast<size_t> (idx)].sound;
+    if (snd == nullptr || snd->audio.empty())
+        return;
+
+    const size_t total = snd->audio.size();
+    for (int b = 0; b < numBins; ++b)
+    {
+        const size_t s0 = (static_cast<size_t> (b) * total) / static_cast<size_t> (numBins);
+        const size_t s1 = std::max (s0 + 1, (static_cast<size_t> (b + 1) * total) / static_cast<size_t> (numBins));
+        float peak = 0.0f;
+        const size_t step = std::max<size_t> (1, (s1 - s0) / 32);
+        for (size_t i = s0; i < s1 && i < total; i += step)
+            peak = std::max (peak, std::abs (snd->audio[i]));
+        outPeaks[static_cast<size_t> (b)] = peak;
+    }
+}
+
+bool VirtualS950Processor::loadS1000Disk (const juce::File& file, juce::String& error)
+{
+    auto opened = std::make_unique<s1000::Disk>();
+    std::string why;
+    if (! opened->loadFile (file.getFullPathName().toStdString(), why))
+    {
+        error = juce::String (why);
+        return false;
+    }
+
+    // Find first partition & volume containing a program
+    int foundP = -1, foundV = -1;
+    const s1000::Disk::FileEntry* foundProg = nullptr;
+    for (const auto& part : opened->getPartitions())
+    {
+        for (size_t vi = 0; vi < part.volumes.size(); ++vi)
+        {
+            for (const auto& f : part.volumes[vi].files)
+            {
+                if (f.type == 'p')
+                {
+                    foundP = part.index;
+                    foundV = static_cast<int> (vi);
+                    foundProg = &f;
+                    break;
+                }
+            }
+            if (foundProg != nullptr) break;
+        }
+        if (foundProg != nullptr) break;
+    }
+
+    if (foundProg == nullptr)
+    {
+        error = "S1000 disk contains no programs";
+        return false;
+    }
+
+    auto built = opened->buildPatch (foundP, foundV, *foundProg);
+    if (built == nullptr || built->keygroups.empty())
+    {
+        error = "Could not build S1000 program patch";
+        return false;
+    }
+
+    disk.reset();
+    programNames.clear();
+    selectedProgram = -1;
+    jsonProgramState.clear();
+    s1000Disk           = std::move (opened);
+    s1000PartIdx        = foundP;
+    s1000VolIdx         = foundV;
+    diskPath            = file.getFullPathName();
+    activeModelName     = "s1000";
+    activeSchemaVersion = "2.1.0";
+    patch               = built;
+    sendPatch();
+    ++editRevision;
+    diskGeneration.fetch_add (1, std::memory_order_relaxed);
+    return true;
+}
+
+juce::String VirtualS950Processor::getS1000VolumeLabel() const
+{
+    if (s1000Disk == nullptr || s1000PartIdx < 0 || s1000PartIdx >= static_cast<int> (s1000Disk->getPartitions().size()))
+        return "NO S1000 VOL";
+    const auto& part = s1000Disk->getPartitions()[static_cast<size_t> (s1000PartIdx)];
+    if (s1000VolIdx < 0 || s1000VolIdx >= static_cast<int> (part.volumes.size()))
+        return "NO S1000 VOL";
+    return juce::String::charToString (part.letter) + ":" + juce::String (part.volumes[static_cast<size_t> (s1000VolIdx)].name);
+}
+
+void VirtualS950Processor::stepS1000Volume (int delta)
+{
+    if (s1000Disk == nullptr || s1000Disk->getPartitions().empty()) return;
+    const auto& part = s1000Disk->getPartitions()[static_cast<size_t> (s1000PartIdx)];
+    if (part.volumes.empty()) return;
+
+    const int n = static_cast<int> (part.volumes.size());
+    s1000VolIdx = (s1000VolIdx + delta + n) % n;
+
+    const auto& vol = part.volumes[static_cast<size_t> (s1000VolIdx)];
+    for (const auto& f : vol.files)
+    {
+        if (f.type == 'p')
+        {
+            if (auto built = s1000Disk->buildPatch (s1000PartIdx, s1000VolIdx, f))
+            {
+                patch = built;
+                sendPatch();
+                ++editRevision;
+                diskGeneration.fetch_add (1, std::memory_order_relaxed);
+            }
+            break;
+        }
+    }
+}
+
 void VirtualS950Processor::getStateInformation (juce::MemoryBlock& destination)
 {
     if (! jsonProgramState.empty())
@@ -1368,20 +1507,36 @@ void VirtualS950Processor::setStateInformation (const void* data, int size)
 
 bool VirtualS950Processor::loadDisk (const juce::File& file, juce::String& error)
 {
+    // Auto-detect S1000 ISO/HD/floppy images before falling back to S900/S950 floppy
+    const auto ext = file.getFileExtension().toLowerCase();
+    if (ext == ".iso" || ext == ".hda" || ext == ".bin")
+        return loadS1000Disk (file, error);
+
     auto opened = std::make_unique<s950::Disk>();
 
     std::string why;
     if (! opened->loadFile (file.getFullPathName().toStdString(), why))
     {
+        // Try S1000 floppy loader if S950 rejected it
+        juce::String s1kErr;
+        if (loadS1000Disk (file, s1kErr))
+            return true;
         error = juce::String (why);
         return false;
     }
 
     if (! adoptDisk (std::move (opened), error))
+    {
+        juce::String s1kErr;
+        if (loadS1000Disk (file, s1kErr))
+            return true;
         return false;
+    }
 
-    diskPath  = file.getFullPathName();
-    synthDisk = false;
+    s1000Disk.reset();
+    activeModelName = "s950";
+    diskPath        = file.getFullPathName();
+    synthDisk       = false;
 
     // A render asked for before this disk was opened would land on top of it.
     renderWanted  = false;

@@ -538,9 +538,9 @@ void VirtualS950Editor::triggerDiskLoad()
 
     nativeDialog::chooseFileToOpen (
         *this,
-        "DISK 02: Load Atlantis IR JSON, WAV Sample, or S950 Disk",
+        "DISK LOAD: Atlantis IR JSON, WAV Sample, or S950/S1000 Disk/ISO",
         startDir,
-        { "S950 / Atlantis Files", "*.json;*.wav;*.img;*.hfe;*.akai" },
+        { "Akai S950 / S1000 / Atlantis", "*.json;*.wav;*.img;*.hfe;*.akai;*.iso;*.hda" },
         [this] (const juce::File& chosen)
         {
             if (! chosen.existsAsFile()) return;
@@ -619,10 +619,12 @@ void VirtualS950Editor::cycleDacMode()
 void VirtualS950Editor::resized()
 {
     // Top bar: y = 0..32
-    themeV1Rect  = { 210, 5, 134, 22 };
-    themeV2Rect  = { 350, 5, 148, 22 };
-    dacPillRect  = { 508, 5, 108, 22 };
-    flipPillRect = { 624, 5, 114, 22 };
+    modelS950Rect  = { 196, 5, 58,  22 };
+    modelS1000Rect = { 258, 5, 64,  22 };
+    themeV1Rect    = { 334, 5, 118, 22 };
+    themeV2Rect    = { 456, 5, 134, 22 };
+    dacPillRect    = { 602, 5, 104, 22 };
+    flipPillRect   = { 712, 5, 108, 22 };
 
     // Exact S950 faceplate coordinate space offset by top bar y = 32
     const int oy = 32;
@@ -630,6 +632,17 @@ void VirtualS950Editor::resized()
     contrastRect = { 226, oy + 80,  56, 56 };
     floppyRect   = { 32,  oy + 252, 292, 78 };
     lcdRect      = { 342, oy + 54,  566, 80 };
+
+    // S1000 40x8 / 240x64 Graphic LCD + F1..F8 Softkeys + 8 Mode Buttons + Dual Wheels
+    s1kLcdRect         = { 336, oy + 44,  544, 184 };
+    for (int i = 0; i < 8; ++i)
+    {
+        s1kSoftkeyRects[static_cast<size_t> (i)] = { 340 + i * 68, oy + 236, 60, 26 };
+        s1kModeRects[static_cast<size_t> (i)]    = { 340 + i * 68, oy + 292, 60, 32 };
+    }
+    s1kCursorWheelRect = { 916,  oy + 64,  92, 92 };
+    s1kDataWheelRect   = { 1044, oy + 64,  92, 92 };
+    s1kEntRect         = { 1044, oy + 286, 114, 38 };
 
     // 8 mode buttons
     const int mStartX = 344;
@@ -709,6 +722,8 @@ void VirtualS950Editor::paint (juce::Graphics& g)
     drawTopBar (g, pal, { 0, 0, getWidth(), 32 });
     if (showingBack)
         drawBackPanel (g, pal, { 0, 32, getWidth(), 380 });
+    else if (isS1000Model())
+        drawS1000Faceplate (g, pal, { 0, 32, getWidth(), 380 });
     else
         drawFaceplate (g, pal, { 0, 32, getWidth(), 380 });
 }
@@ -721,7 +736,7 @@ void VirtualS950Editor::drawTopBar (juce::Graphics& g, const Palette& pal, juce:
     g.drawHorizontalLine (area.getBottom() - 1, 0.0f, static_cast<float> (area.getWidth()));
 
     g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
-    g.drawText ("ATLANTIS  ·  AKAI S-SERIES", 18, 0, 190, area.getHeight(), juce::Justification::centredLeft);
+    g.drawText ("ATLANTIS · S-SERIES", 18, 0, 174, area.getHeight(), juce::Justification::centredLeft);
 
     auto drawPill = [&] (juce::Rectangle<int> r, const char* txt, bool active)
     {
@@ -730,12 +745,14 @@ void VirtualS950Editor::drawTopBar (juce::Graphics& g, const Palette& pal, juce:
         g.setColour (pal.ink);
         g.drawRect (r, 1);
         g.setColour (active ? pal.plate : pal.ink);
-        g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+        g.setFont (juce::FontOptions (9.8f, juce::Font::bold));
         g.drawText (txt, r, juce::Justification::centred);
     };
 
-    drawPill (themeV1Rect, "V1: S950 FLAT",    theme == Theme::V1FlatHardware);
-    drawPill (themeV2Rect, "V2: MANUAL PRINT", theme == Theme::V2ManualPrint);
+    drawPill (modelS950Rect,  "S950",             ! isS1000Model());
+    drawPill (modelS1000Rect, "S1000",            isS1000Model());
+    drawPill (themeV1Rect,    "V1: FLAT",         theme == Theme::V1FlatHardware);
+    drawPill (themeV2Rect,    "V2: MANUAL PRINT", theme == Theme::V2ManualPrint);
 
     const juce::String dacTxt = processor.getDacMode() == 0
                                   ? "DAC: LINEAR"
@@ -743,14 +760,15 @@ void VirtualS950Editor::drawTopBar (juce::Graphics& g, const Palette& pal, juce:
     drawPill (dacPillRect, dacTxt.toRawUTF8(), false);
     drawPill (flipPillRect, showingBack ? "VIEW: BACK" : "VIEW: FRONT", showingBack);
 
+    const int maxV = isS1000Model() ? 16 : 8;
     const juce::String rightInfo = processor.isPoweredOn()
                                  ? ((processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase() : "PLACEHOLDER")
-                                    + "   [IR v" + processor.getActiveSchemaVersion() + "]   VOICES "
-                                    + juce::String (processor.getActiveVoices()) + "/8")
+                                    + "   [IR v" + processor.getActiveSchemaVersion() + "]   "
+                                    + juce::String (processor.getActiveVoices()) + "/" + juce::String (maxV) + "V")
                                  : "POWER: OFF (BYPASSED)";
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
-    g.drawText (rightInfo, area.getWidth() - 420, 0, 400, area.getHeight(), juce::Justification::centredRight);
+    g.drawText (rightInfo, area.getWidth() - 370, 0, 352, area.getHeight(), juce::Justification::centredRight);
 }
 
 void VirtualS950Editor::drawS950Logo (juce::Graphics& g, const Palette& pal, float x, float y)
@@ -785,6 +803,28 @@ void VirtualS950Editor::drawS950Logo (juce::Graphics& g, const Palette& pal, flo
     g.strokePath (p5, juce::PathStrokeType (2.6f));
     // 0
     g.drawRect (x + 83, y, 20.0f, 17.0f, 2.6f);
+}
+
+void VirtualS950Editor::drawS1000Logo (juce::Graphics& g, const Palette& pal, float x, float y)
+{
+    // Squared geometric Akai S1000 vector glyphs (flat, crisp at any DPI)
+    g.setColour (pal.isManualPrint ? pal.ink : pal.inkMuted);
+    juce::Path sPath;
+    sPath.startNewSubPath (x + 20, y);
+    sPath.lineTo (x, y);
+    sPath.lineTo (x, y + 8);
+    sPath.lineTo (x + 20, y + 8);
+    sPath.lineTo (x + 20, y + 17);
+    sPath.lineTo (x, y + 17);
+    g.strokePath (sPath, juce::PathStrokeType (2.6f));
+
+    g.setColour (pal.ink);
+    // 1
+    g.drawLine (x + 32, y, x + 32, y + 17, 2.6f);
+    // 0 0 0
+    g.drawRect (x + 42, y, 18.0f, 17.0f, 2.6f);
+    g.drawRect (x + 66, y, 18.0f, 17.0f, 2.6f);
+    g.drawRect (x + 90, y, 18.0f, 17.0f, 2.6f);
 }
 
 void VirtualS950Editor::drawFlatKnob (juce::Graphics& g, const Palette& pal, juce::Point<float> c, float r,
@@ -1107,6 +1147,399 @@ void VirtualS950Editor::drawFaceplate (juce::Graphics& g, const Palette& pal, ju
     drawFlatJack (g, pal, trigJackRect.getCentre().toFloat(), "REC/PB TRIG");
 }
 
+void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area)
+{
+    const int oy = area.getY();
+    const bool isOn = processor.isPoweredOn();
+
+    // Pure flat Akai S1000 chassis
+    g.setColour (pal.plate);
+    g.fillRect (area);
+    g.setColour (pal.ink);
+    g.drawRect (area.reduced (1, 1), 2);
+
+    if (pal.isManualPrint)
+    {
+        g.drawVerticalLine (16, static_cast<float> (area.getY()), static_cast<float> (area.getBottom()));
+        g.drawVerticalLine (area.getWidth() - 16, static_cast<float> (area.getY()), static_cast<float> (area.getBottom()));
+        for (int sx : { 5, area.getWidth() - 13 })
+            for (int sy : { oy + 105, oy + 265 })
+                g.fillRoundedRectangle (static_cast<float> (sx), static_cast<float> (sy), 8.0f, 10.0f, 2.0f);
+    }
+
+    // Left column branding + S1000 squared logo
+    g.setColour (pal.brandRed);
+    g.setFont (juce::FontOptions (21.0f, juce::Font::bold));
+    g.drawText ("AKAI", 30, oy + 18, 72, 24, juce::Justification::centredLeft);
+    g.setFont (juce::FontOptions (12.0f, juce::Font::italic));
+    g.drawText ("professional", 98, oy + 22, 82, 18, juce::Justification::centredLeft);
+    g.setColour (pal.ink);
+    g.setFont (juce::FontOptions (8.8f, juce::Font::bold));
+    g.drawText ("MIDI STEREO DIGITAL SAMPLER", 30, oy + 42, 190, 12, juce::Justification::centredLeft);
+    drawS1000Logo (g, pal, 336.0f, static_cast<float> (oy + 18));
+
+    // POWER rocker switch
+    g.setColour (pal.isManualPrint ? pal.plate : juce::Colour (0xff191c1f));
+    g.fillRect (powerRect);
+    g.setColour (pal.ink);
+    g.drawRect (powerRect, 1);
+    auto rocker = powerRect.reduced (6, 6);
+    g.setColour (pal.isManualPrint
+                     ? (isOn ? pal.plate : juce::Colour (0xffe5e4de))
+                     : (isOn ? juce::Colour (0xff2e3237) : juce::Colour (0xff1a1d20)));
+    g.fillRect (rocker);
+    g.setColour (pal.ink);
+    g.drawRect (rocker, 1);
+    g.drawHorizontalLine (isOn ? rocker.getY() + 14 : rocker.getBottom() - 14,
+                          static_cast<float> (rocker.getX() + 4), static_cast<float> (rocker.getRight() - 4));
+    g.setColour (isOn ? (pal.isManualPrint ? pal.ink : pal.brandRed) : pal.inkMuted);
+    g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+    g.drawText (isOn ? "POWER" : "OFF", powerRect, juce::Justification::centred);
+
+    // LCD CONTRAST flat knob
+    drawFlatKnob (g, pal, contrastRect.getCentre().toFloat(), 19.0f, lcdContrast,
+                  pal.isManualPrint ? pal.ink : juce::Colour (0xffcfd3d8), "LCD", "CONTRAST", false);
+
+    // Floppy Disk Drive slot (loads JSON/WAV/IMG/HFE/AKAI/ISO/HDA)
+    g.setColour (pal.ink);
+    g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+    g.drawText ("FLOPPY / SCSI / CD-ROM", floppyRect.getX(), floppyRect.getY() - 15, floppyRect.getWidth(), 13, juce::Justification::centred);
+    g.setColour (pal.floppyBg);
+    g.fillRect (floppyRect);
+    g.setColour (pal.ink);
+    g.drawRect (floppyRect, 1);
+    g.setColour (pal.floppySlot);
+    g.fillRect (floppyRect.getX() + 14, floppyRect.getY() + 26, floppyRect.getWidth() - 28, 7);
+    g.fillRect (floppyRect.getCentreX() - 36, floppyRect.getY() + 18, 72, 23);
+    g.fillRect (floppyRect.getRight() - 62, floppyRect.getBottom() - 20, 38, 11);
+    if (pal.isManualPrint)
+    {
+        g.setColour (pal.plate);
+        g.fillRect (floppyRect.getX() + 16, floppyRect.getY() + 28, floppyRect.getWidth() - 32, 3);
+        g.fillRect (floppyRect.getCentreX() - 34, floppyRect.getY() + 20, 68, 19);
+        g.fillRect (floppyRect.getRight() - 60, floppyRect.getBottom() - 18, 34, 7);
+    }
+
+    // ---- Center: 40x8 / 240x64 Backlit Graphic LCD ----
+    const juce::Colour s1kScreenBg  = pal.isManualPrint ? juce::Colour (0xfff2f1ec) : juce::Colour (0xff153d7a);
+    const juce::Colour s1kScreenOff = pal.isManualPrint ? juce::Colour (0xffe6e5df) : juce::Colour (0xff0c1930);
+    const juce::Colour s1kInk       = pal.isManualPrint ? juce::Colour (0xff141414) : juce::Colour (0xffeaf4ff);
+
+    g.setColour (pal.lcdBezel);
+    g.fillRect (s1kLcdRect);
+    g.setColour (pal.ink);
+    g.drawRect (s1kLcdRect, 2);
+
+    auto scr = s1kLcdRect.reduced (12, 10);
+    g.setColour (isOn ? s1kScreenBg : s1kScreenOff);
+    g.fillRect (scr);
+    g.setColour (pal.isManualPrint ? pal.ink : juce::Colour (0xff2d62b3));
+    g.drawRect (scr, 1);
+
+    // Softkey legends per mode (F1..F8)
+    std::array<const char*, 8> fLabels { "KGRP", "SPAN", "FILT", "ENV-1", "ENV2", "SMP1", "OUT", "PTCH" };
+    if (activeMode == Mode::EditSample)
+        fLabels = { "SLCT", "TRIM", "LOOP", "REV", "TIME", "RATE", "LOAD", "PLAY" };
+    else if (activeMode == Mode::Disk)
+        fLabels = { "LOAD", "SAVE", "VOL-", "VOL+", "CLR", "HDSK", "S900", "INFO" };
+    else if (activeMode == Mode::Play)
+        fLabels = { "PROG", "POLY", "PAN", "FILT", "VCA", "RESO", "DAC", "PLAY" };
+    else if (activeMode == Mode::Midi)
+        fLabels = { "OMNI", "BEND", "POLY", "VELF", "VELL", "TEST", "DUMP", "SCSI" };
+
+    if (isOn)
+    {
+        const float alpha = pal.isManualPrint ? 1.0f : juce::jlimit (0.45f, 1.0f, 0.45f + 0.55f * lcdContrast);
+        const auto inkCol = s1kInk.withAlpha (alpha);
+
+        // Top inverted LCD header row
+        auto topRow = scr.removeFromTop (20);
+        g.setColour (inkCol);
+        g.fillRect (topRow);
+        g.setColour (s1kScreenBg);
+        g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::bold));
+        const juce::String pName = processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase().substring (0, 12) : "PLACEHOLDER";
+        const juce::String kgStr = editAllScope ? "ALL " : ("KG" + fmtUnsigned2 (selectedKeygroup + 1));
+        g.drawText (" S1000 " + pName.paddedRight (' ', 12) + "  " + kgStr + "  18dB LPF  "
+                    + juce::String (processor.getActiveVoices()) + "/16V",
+                    topRow.reduced (4, 0), juce::Justification::centredLeft, false);
+
+        // Bottom F1..F8 legend row inside graphic LCD
+        auto botRow = scr.removeFromBottom (18);
+        const int fw = botRow.getWidth() / 8;
+        for (int i = 0; i < 8; ++i)
+        {
+            juce::Rectangle<int> cell (botRow.getX() + i * fw + 2, botRow.getY() + 1, fw - 4, botRow.getHeight() - 2);
+            const bool activeF = (i == s1kSubPage);
+            if (activeF)
+            {
+                g.setColour (inkCol);
+                g.fillRect (cell);
+                g.setColour (s1kScreenBg);
+            }
+            else
+            {
+                g.setColour (inkCol);
+                g.drawRect (cell, 1);
+            }
+            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 9.5f, juce::Font::bold));
+            g.drawText (fLabels[static_cast<size_t> (i)], cell, juce::Justification::centred);
+        }
+
+        // Middle 240x64 graphic canvas!
+        auto canvas = scr.reduced (8, 6);
+        g.setColour (inkCol);
+        const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+
+        if (activeMode == Mode::EditSample)
+        {
+            // Real live sample waveform plot!
+            std::vector<float> peaks;
+            processor.getActiveSampleWaveform (selectedKeygroup, peaks, 120);
+            auto waveArea = canvas.withTrimmedTop (16);
+            g.drawRect (waveArea, 1);
+            const float midY = waveArea.getCentreY();
+            g.drawHorizontalLine (static_cast<int> (midY), static_cast<float> (waveArea.getX()), static_cast<float> (waveArea.getRight()));
+            const float stepX = static_cast<float> (waveArea.getWidth() - 4) / static_cast<float> (peaks.size());
+            const float halfH = static_cast<float> (waveArea.getHeight()) * 0.44f;
+            for (size_t i = 0; i < peaks.size(); ++i)
+            {
+                const float x = static_cast<float> (waveArea.getX() + 2) + static_cast<float> (i) * stepX;
+                const float h = peaks[i] * halfH;
+                g.drawVerticalLine (static_cast<int> (x), midY - h, midY + h);
+            }
+            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold));
+            const juce::String sInfo = kg.sound != nullptr
+                                         ? ("SAMPLE: " + juce::String (kg.sound->name).toUpperCase()
+                                            + "  " + juce::String (kg.sound->sourceRate) + "Hz  "
+                                            + juce::String (static_cast<int> (kg.sound->audio.size())) + "f"
+                                            + (kg.sound->audioR.empty() ? " MONO" : " STEREO"))
+                                         : "NO SAMPLE LOADED (PRESS F7 LOAD)";
+            g.drawText (sInfo, canvas.removeFromTop (14), juce::Justification::centredLeft, false);
+        }
+        else if (activeMode == Mode::EditProgram && (activePage == 9 || activePage == 10))
+        {
+            // Real graphic ADSR envelope plot (ENV-1 or ENV2)!
+            const bool isVcf = (activePage == 9);
+            const float a = static_cast<float> (isVcf ? kg.vcfAttack  : kg.vcaAttack)  / 99.0f;
+            const float d = static_cast<float> (isVcf ? kg.vcfDecay   : kg.vcaDecay)   / 99.0f;
+            const float s = static_cast<float> (isVcf ? kg.vcfSustain : kg.vcaSustain) / 99.0f;
+            const float r = static_cast<float> (isVcf ? kg.vcfRelease : kg.vcaRelease) / 99.0f;
+
+            auto plot = canvas.withTrimmedTop (18).withTrimmedRight (160);
+            g.drawRect (plot, 1);
+            const float x0 = static_cast<float> (plot.getX() + 6);
+            const float yBot = static_cast<float> (plot.getBottom() - 6);
+            const float yTop = static_cast<float> (plot.getY() + 6);
+            const float w = static_cast<float> (plot.getWidth() - 12);
+            const float x1 = x0 + w * (0.05f + 0.25f * a);
+            const float x2 = x1 + w * (0.05f + 0.25f * d);
+            const float x3 = x2 + w * 0.18f;
+            const float x4 = x3 + w * (0.05f + 0.22f * r);
+            const float ySus = yBot - (yBot - yTop) * s;
+
+            juce::Path envPath;
+            envPath.startNewSubPath (x0, yBot);
+            envPath.lineTo (x1, yTop);
+            envPath.lineTo (x2, ySus);
+            envPath.lineTo (x3, ySus);
+            envPath.lineTo (x4, yBot);
+            g.strokePath (envPath, juce::PathStrokeType (2.0f));
+
+            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::bold));
+            g.drawText (isVcf ? "ENV2 (FILTER / PITCH)" : "ENV-1 (AMPLITUDE ADSR)", canvas.removeFromTop (15), juce::Justification::centredLeft);
+            auto side = canvas.removeFromRight (150);
+            g.drawText ("ATT: " + fmtUnsigned2 (isVcf ? kg.vcfAttack  : kg.vcaAttack),  side.removeFromTop (18), juce::Justification::centredLeft);
+            g.drawText ("DEC: " + fmtUnsigned2 (isVcf ? kg.vcfDecay   : kg.vcaDecay),   side.removeFromTop (18), juce::Justification::centredLeft);
+            g.drawText ("SUS: " + fmtUnsigned2 (isVcf ? kg.vcfSustain : kg.vcaSustain), side.removeFromTop (18), juce::Justification::centredLeft);
+            g.drawText ("REL: " + fmtUnsigned2 (isVcf ? kg.vcfRelease : kg.vcaRelease), side.removeFromTop (18), juce::Justification::centredLeft);
+        }
+        else if (activeMode == Mode::Disk)
+        {
+            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::bold));
+            g.drawText ("DISK / SCSI / CD-ROM VOLUME BROWSER", canvas.removeFromTop (18), juce::Justification::centredLeft);
+            g.drawText ("ACTIVE VOL: " + processor.getS1000VolumeLabel(), canvas.removeFromTop (18), juce::Justification::centredLeft);
+            g.drawText ("PROGRAM:    " + pName + "  (" + juce::String (processor.getActiveKeygroupCount()) + " KGs)", canvas.removeFromTop (18), juce::Justification::centredLeft);
+            g.drawText ("F1:LOAD ISO/IMG/JSON  F2:SAVE IR v2  F3/F4:VOL", canvas.removeFromTop (18), juce::Justification::centredLeft);
+        }
+        else
+        {
+            // Graphic Keyspan & Filter/Loudness summary
+            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::bold));
+            g.drawText (lcdLine1, canvas.removeFromTop (18), juce::Justification::centredLeft, false);
+            g.drawText (lcdLine2, canvas.removeFromTop (18), juce::Justification::centredLeft, false);
+
+            // Keyspan bar (0..127)
+            auto kbBar = canvas.removeFromTop (24).reduced (0, 4);
+            g.drawRect (kbBar, 1);
+            const int xLo = kbBar.getX() + (kbBar.getWidth() * kg.lowKey) / 127;
+            const int xHi = kbBar.getX() + (kbBar.getWidth() * std::max (kg.lowKey + 1, kg.highKey)) / 127;
+            g.fillRect (xLo, kbBar.getY() + 2, std::max (4, xHi - xLo), kbBar.getHeight() - 4);
+
+            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::plain));
+            g.drawText ("SPAN: " + midiNoteName (kg.lowKey) + "-" + midiNoteName (kg.highKey)
+                        + "  VEL: " + fmtUnsigned3 (kg.velocityFrom) + "-" + fmtUnsigned3 (kg.velocityTo)
+                        + "  VXFADE: " + (kg.velocityCrossfade ? "ON" : "OFF"),
+                        canvas.removeFromTop (18), juce::Justification::centredLeft, false);
+            g.drawText ("DOUBLE-CLICK GREYSPACE TO FLIP TO REAR PARAMETER PANEL",
+                        canvas.removeFromTop (16), juce::Justification::centredLeft, false);
+        }
+    }
+
+    // ---- 8 Physical F1..F8 Softkey Buttons ----
+    for (int i = 0; i < 8; ++i)
+    {
+        const auto& r = s1kSoftkeyRects[static_cast<size_t> (i)];
+        g.setColour (pal.modeCap);
+        g.fillRect (r);
+        g.setColour (pal.ink);
+        g.drawRect (r, (i == s1kSubPage && isOn) ? 2 : 1);
+        g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+        g.drawText ("F" + juce::String (i + 1), r, juce::Justification::centred);
+    }
+
+    // ---- 8 Authentic S1000 Mode Buttons (per v2.0 Operator's Manual) ----
+    static const struct { Mode m; const char* l1; const char* l2; bool dim; } s1kModes[8] = {
+        { Mode::Play,        "SELECT", "PROG",   false },
+        { Mode::EditSample,  "EDIT",   "SAMPLE", false },
+        { Mode::EditProgram, "EDIT",   "PROG",   false },
+        { Mode::Midi,        "MIDI",   "",       false },
+        { Mode::Disk,        "DISK",   "",       false },
+        { Mode::MasterTune,  "MASTER", "TUNE",   false },
+        { Mode::Utility,     "DRUM",   "",       true  },
+        { Mode::Utility,     "OPTION", "",       true  }
+    };
+    for (int i = 0; i < 8; ++i)
+    {
+        const auto& r = s1kModeRects[static_cast<size_t> (i)];
+        const bool act = isOn && ! s1kModes[i].dim && (s1kModes[i].m == activeMode);
+        juce::Rectangle<int> led (r.getCentreX() - 7, r.getY() - 9, 14, 4);
+        g.setColour (act ? pal.ledOn : pal.ledOff);
+        g.fillRect (led);
+        g.setColour (pal.ink);
+        g.drawRect (led, 1);
+
+        g.setColour (pal.modeCap);
+        g.fillRect (r);
+        g.setColour (pal.ink);
+        g.drawRect (r, act ? 2 : 1);
+        g.setColour (s1kModes[i].dim ? pal.inkMuted : pal.ink);
+        g.setFont (juce::FontOptions (8.2f, juce::Font::bold));
+        if (s1kModes[i].l2[0] != '\0')
+        {
+            g.drawText (s1kModes[i].l1, r.withHeight (15), juce::Justification::centred);
+            g.drawText (s1kModes[i].l2, r.withY (r.getY() + 14).withHeight (15), juce::Justification::centred);
+        }
+        else
+        {
+            g.drawText (s1kModes[i].l1, r, juce::Justification::centred);
+        }
+    }
+
+    // ---- Right Column: Dual Flat Rotary Wheels (CURSOR & DATA) + Knobs + ENT/PLAY ----
+    auto drawWheel = [&] (juce::Rectangle<int> r, const char* title, float angle)
+    {
+        g.setColour (pal.ink);
+        g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+        g.drawText (title, r.getX(), r.getY() - 16, r.getWidth(), 13, juce::Justification::centred);
+        const auto rf = r.toFloat();
+        g.setColour (pal.isManualPrint ? pal.plate : pal.ink);
+        g.fillEllipse (rf);
+        g.setColour (pal.ink);
+        g.drawEllipse (rf, 2.0f);
+        const auto in = rf.reduced (5.0f);
+        g.setColour (pal.wheelFill);
+        g.fillEllipse (in);
+        g.setColour (pal.ink);
+        g.drawEllipse (in, 1.2f);
+        const float rad = in.getWidth() * 0.28f;
+        const float dx = in.getCentreX() + std::cos (angle) * rad;
+        const float dy = in.getCentreY() + std::sin (angle) * rad;
+        g.setColour (pal.wheelDimple);
+        g.fillEllipse (dx - 9.0f, dy - 9.0f, 18.0f, 18.0f);
+        g.setColour (pal.ink);
+        g.drawEllipse (dx - 9.0f, dy - 9.0f, 18.0f, 18.0f, 1.2f);
+    };
+
+    drawWheel (s1kCursorWheelRect, "CURSOR", -1.2f + selectedParamIdx * 0.55f);
+    drawWheel (s1kDataWheelRect,   "DATA",   jogAngle);
+
+    // Flat REC LEVEL, MONITOR, MAIN VOLUME knobs (reuse same coordinates on right side!)
+    const float recNorm = processor.getFilterSaturation();
+    const float monNorm = processor.getOutputDrive();
+    const float outNorm = processor.parameters.getRawParameterValue ("gain") != nullptr
+                            ? juce::jlimit (0.0f, 1.0f, processor.parameters.getRawParameterValue ("gain")->load() * 0.5f)
+                            : 0.35f;
+    drawFlatKnob (g, pal, recKnobRect.getCentre().toFloat(), 19.0f, recNorm, pal.knobRecBar, "REC LEVEL", "", true);
+    drawFlatKnob (g, pal, monKnobRect.getCentre().toFloat(), 19.0f, monNorm, pal.knobMonBar, "MONITOR",   "", true);
+    drawFlatKnob (g, pal, outKnobRect.getCentre().toFloat(), 19.0f, outNorm, pal.knobOutBar, "MAIN VOL",  "STEREO", true);
+
+    // ENT / PLAY audition key
+    g.setColour (previewNote >= 0 ? pal.ink : pal.keypadNavCap);
+    g.fillRect (s1kEntRect);
+    g.setColour (pal.ink);
+    g.drawRect (s1kEntRect, 1);
+    g.setColour (pal.isManualPrint ? pal.ink : juce::Colours::white);
+    if (previewNote >= 0 && pal.isManualPrint) g.setColour (pal.plate);
+    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+    g.drawText ("ENT / PLAY", s1kEntRect, juce::Justification::centred);
+}
+
+void VirtualS950Editor::handleS1000Softkey (int fIdx)
+{
+    s1kSubPage = fIdx;
+    if (activeMode == Mode::EditProgram)
+    {
+        if (fIdx == 0 || fIdx == 1) selectModeAndPage (Mode::EditProgram, 5);
+        else if (fIdx == 2)         selectModeAndPage (Mode::EditProgram, 6);
+        else if (fIdx == 3)         selectModeAndPage (Mode::EditProgram, 10); // ENV-1
+        else if (fIdx == 4)         selectModeAndPage (Mode::EditProgram, 9);  // ENV2
+        else if (fIdx == 5)         selectModeAndPage (Mode::EditProgram, 11); // SMP1 / VEL
+        else if (fIdx == 6)         selectModeAndPage (Mode::Play, 1);
+        else if (fIdx == 7)         selectModeAndPage (Mode::EditProgram, 13); // LFO / PTCH
+    }
+    else if (activeMode == Mode::EditSample)
+    {
+        if (fIdx == 6) triggerDiskLoad();
+        else if (fIdx == 7)
+        {
+            const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : 60;
+            processor.triggerPreviewNote (previewNote, 110);
+        }
+        else repaint();
+    }
+    else if (activeMode == Mode::Disk)
+    {
+        if (fIdx == 0)      triggerDiskLoad();
+        else if (fIdx == 1) triggerDiskSaveJson();
+        else if (fIdx == 2) { processor.stepS1000Volume (-1); updateLcdText(); repaint(); }
+        else if (fIdx == 3) { processor.stepS1000Volume (+1); updateLcdText(); repaint(); }
+        else if (fIdx == 4) triggerDiskClear();
+        else repaint();
+    }
+    else if (activeMode == Mode::Play)
+    {
+        if (fIdx == 6) cycleDacMode();
+        else if (fIdx == 7)
+        {
+            const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : 60;
+            processor.triggerPreviewNote (previewNote, 110);
+        }
+        else repaint();
+    }
+    else if (activeMode == Mode::Midi)
+    {
+        if (fIdx == 5)
+        {
+            previewNote = 60;
+            processor.triggerPreviewNote (60, 110);
+        }
+        else repaint();
+    }
+}
+
 void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area)
 {
     const int oy = area.getY();
@@ -1242,9 +1675,22 @@ void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, ju
 bool VirtualS950Editor::isPointOnFrontControl (juce::Point<int> pt) const
 {
     if (pt.y < 32) return true;
-    if (powerRect.contains (pt) || contrastRect.contains (pt) || floppyRect.contains (pt) || lcdRect.contains (pt))
+    if (powerRect.contains (pt) || contrastRect.contains (pt) || floppyRect.contains (pt))
         return true;
-    if (jogRect.contains (pt) || recKnobRect.contains (pt) || monKnobRect.contains (pt) || outKnobRect.contains (pt))
+    if (recKnobRect.contains (pt) || monKnobRect.contains (pt) || outKnobRect.contains (pt))
+        return true;
+
+    if (isS1000Model())
+    {
+        if (s1kLcdRect.contains (pt) || s1kCursorWheelRect.contains (pt)
+            || s1kDataWheelRect.contains (pt) || s1kEntRect.contains (pt))
+            return true;
+        for (const auto& r : s1kSoftkeyRects) if (r.contains (pt)) return true;
+        for (const auto& r : s1kModeRects)    if (r.contains (pt)) return true;
+        return false;
+    }
+
+    if (lcdRect.contains (pt) || jogRect.contains (pt))
         return true;
     if (micJackRect.contains (pt) || lineJackRect.contains (pt) || trigJackRect.contains (pt))
         return true;
@@ -1287,11 +1733,13 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
 {
     const auto pt = e.getPosition();
 
-    // Top bar theme, DAC & Front/Back flip switches
-    if (themeV1Rect.contains (pt))  { theme = Theme::V1FlatHardware; repaint(); return; }
-    if (themeV2Rect.contains (pt))  { theme = Theme::V2ManualPrint;  repaint(); return; }
-    if (dacPillRect.contains (pt))  { cycleDacMode(); return; }
-    if (flipPillRect.contains (pt)) { showingBack = ! showingBack; repaint(); return; }
+    // Top bar model, theme, DAC & Front/Back flip switches
+    if (modelS950Rect.contains (pt))  { processor.setActiveModelName ("s950");  updateLcdText(); repaint(); return; }
+    if (modelS1000Rect.contains (pt)) { processor.setActiveModelName ("s1000"); updateLcdText(); repaint(); return; }
+    if (themeV1Rect.contains (pt))    { theme = Theme::V1FlatHardware; repaint(); return; }
+    if (themeV2Rect.contains (pt))    { theme = Theme::V2ManualPrint;  repaint(); return; }
+    if (dacPillRect.contains (pt))    { cycleDacMode(); return; }
+    if (flipPillRect.contains (pt))   { showingBack = ! showingBack; repaint(); return; }
 
     // Back panel interactions
     if (showingBack)
@@ -1346,10 +1794,69 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
     if (! processor.isPoweredOn())
         return;
 
-    if (lineJackRect.contains (pt)) { cycleDacMode(); return; }
-
-    // Floppy Drive -> DISK 02 Load!
+    // Floppy Drive -> DISK Load!
     if (floppyRect.contains (pt)) { triggerDiskLoad(); return; }
+
+    // S1000 front-panel controls (F1..F8 softkeys, 8 mode keys, CURSOR/DATA wheels, ENT/PLAY)
+    if (isS1000Model())
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            if (s1kSoftkeyRects[static_cast<size_t> (i)].contains (pt))
+            {
+                handleS1000Softkey (i);
+                return;
+            }
+        }
+
+        static const Mode s1kModeMap[8] = {
+            Mode::Play, Mode::EditSample, Mode::EditProgram, Mode::Midi,
+            Mode::Disk, Mode::MasterTune, Mode::Utility,     Mode::Utility
+        };
+        for (int i = 0; i < 8; ++i)
+        {
+            if (s1kModeRects[static_cast<size_t> (i)].contains (pt))
+            {
+                s1kSubPage = 0;
+                const Mode m = s1kModeMap[i];
+                selectModeAndPage (m, m == Mode::EditProgram ? 6 : (m == Mode::Disk ? 2 : 1));
+                return;
+            }
+        }
+
+        if (s1kEntRect.contains (pt))
+        {
+            const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : 60;
+            processor.triggerPreviewNote (previewNote, 110);
+            repaint();
+            return;
+        }
+
+        if (s1kCursorWheelRect.contains (pt) && ! pageParams.empty())
+        {
+            selectedParamIdx = (selectedParamIdx + 1) % static_cast<int> (pageParams.size());
+            repaint();
+            return;
+        }
+
+        dragStartY = static_cast<float> (pt.y);
+        if (s1kDataWheelRect.contains (pt)) { dragTarget = DragTarget::JogWheel; jogAccum = 0.0f; return; }
+        if (contrastRect.contains (pt))     { dragTarget = DragTarget::ContrastKnob; dragStartVal = lcdContrast; return; }
+        if (recKnobRect.contains (pt))      { dragTarget = DragTarget::RecKnob;      dragStartVal = processor.getFilterSaturation(); return; }
+        if (monKnobRect.contains (pt))      { dragTarget = DragTarget::MonKnob;      dragStartVal = processor.getOutputDrive(); return; }
+        if (outKnobRect.contains (pt))
+        {
+            dragTarget   = DragTarget::OutKnob;
+            dragStartVal = processor.parameters.getRawParameterValue ("gain") != nullptr
+                             ? static_cast<double> (processor.parameters.getRawParameterValue ("gain")->load())
+                             : 0.7;
+            return;
+        }
+        return;
+    }
+
+    if (lineJackRect.contains (pt)) { cycleDacMode(); return; }
 
     // REC/PB Trigger jack -> Audition!
     if (trigJackRect.contains (pt))
@@ -1525,7 +2032,9 @@ void VirtualS950Editor::mouseUp (const juce::MouseEvent&)
 
 void VirtualS950Editor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    if (jogRect.contains (e.getPosition()) && ! pageParams.empty())
+    const bool onWheel = isS1000Model() ? s1kDataWheelRect.contains (e.getPosition())
+                                        : jogRect.contains (e.getPosition());
+    if (onWheel && ! pageParams.empty())
     {
         const int dir = wheel.deltaY > 0.0f ? 1 : (wheel.deltaY < 0.0f ? -1 : 0);
         if (dir != 0)

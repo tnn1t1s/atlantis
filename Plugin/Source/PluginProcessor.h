@@ -5,6 +5,7 @@
 #include "S950/Engine.h"
 #include "S950/Disk.h"
 #include "S950/SynthPatch.h"
+#include "S1000/Disk.h"
 #include "Demo.h"
 
 #include <atomic>
@@ -258,10 +259,18 @@ public:
 
     bool         isJsonProgramActive() const { return ! jsonProgramState.empty(); }
     juce::String getActiveModelName() const  { return activeModelName; }
+    void         setActiveModelName (const juce::String& model);
     juce::String getActiveSchemaVersion() const { return activeSchemaVersion; }
     int          getActiveKeygroupCount() const;
     s950::KeygroupPatch getActiveKeygroupSnapshot (int index) const;
     void         setActiveKeygroupValue (int keygroup, s950::KeygroupParam p, int value);
+    void         getActiveSampleWaveform (int keygroup, std::vector<float>& outPeaks, int numBins) const;
+
+    // S1000 multi-partition / multi-volume disk browsing
+    bool         loadS1000Disk (const juce::File& file, juce::String& error);
+    bool         hasS1000Disk() const { return s1000Disk != nullptr; }
+    juce::String getS1000VolumeLabel() const;
+    void         stepS1000Volume (int delta);
 
     void triggerPreviewNote (int note, int velocity);
     void releasePreviewNote (int note);
@@ -350,7 +359,10 @@ private:
      */
     bool adoptDisk (std::unique_ptr<s950::Disk> opened, juce::String& error);
 
-    std::unique_ptr<s950::Disk> disk;
+    std::unique_ptr<s950::Disk>  disk;
+    std::unique_ptr<s1000::Disk> s1000Disk;
+    int                          s1000PartIdx = 0;
+    int                          s1000VolIdx  = 0;
     juce::String                diskPath;        // where it came from, for the label only
     juce::StringArray           programNames;
     int                         selectedProgram = -1;
