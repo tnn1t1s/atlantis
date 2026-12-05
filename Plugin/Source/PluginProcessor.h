@@ -306,6 +306,27 @@ public:
     float getMonitorLevel() const             { return monitorLevel.load (std::memory_order_relaxed); }
     void  setMonitorLevel (float v)           { monitorLevel.store (juce::jlimit (0.0f, 1.0f, v), std::memory_order_relaxed); }
 
+    // Pass 2: Real EDIT SAMPLE DSP operations (S950 pp. 01-14 & S1000 TRIM/LOOP/REV/TIME/RATE)
+    void  setSampleReplayMode (int keygroup, int mode); // 0=OneShot, 1=Looping, 2=Alternating
+    void  setSampleNominalPitch (int keygroup, int midiNote);
+    bool  reverseActiveSample (int keygroup);
+    bool  trimActiveSample (int keygroup, double startFrac, double endFrac);
+    bool  setSampleLoopRange (int keygroup, double loopStartFrac, double loopLenFrac, bool autoZeroCross);
+    bool  crossfadeLoopActiveSample (int keygroup, int xfadeSamples);
+    bool  resampleActiveSample (int keygroup, double rateRatio);
+    bool  timestretchActiveSample (int keygroup, double ratio, bool intelligent,
+                                   int cycleSamples, int width, int qual, bool cleanLag);
+
+    // Pass 3: S1000 program/keygroup parameters (Pan, Pan LFO2, ENV2->Pitch, VXFADE, Polyphony, Transpose)
+    void  setS1000KeygroupPan (int keygroup, int panMinus50To50);
+    void  setS1000PanLfo (int keygroup, int rate, int depth, int delay);
+    void  setS1000Env2ToPitch (int keygroup, int amount);
+    void  setS1000VelocityCrossfade (int keygroup, bool on);
+    void  setS1000Polyphony (int voices1To16);
+    int   getS1000Polyphony() const           { return s1000Polyphony.load (std::memory_order_relaxed); }
+    int   getMasterTranspose() const          { return masterTransposeSt.load (std::memory_order_relaxed); }
+    void  setMasterTranspose (int semitones);
+
 private:
     /// The directory entry of the programme that is playing, or nullptr.
     const s950::Disk::Entry* selectedEntry() const;
@@ -511,6 +532,8 @@ private:
     std::atomic<int>     lastMidiRxVel        { 0 };
     std::atomic<float>   recInputLevel        { 0.5f };
     std::atomic<float>   monitorLevel         { 0.5f };
+    std::atomic<int>     s1000Polyphony       { 16 };
+    std::atomic<int>     masterTransposeSt    { 0 };
 
     // Lock-free SPSC preview queue: GUI thread produces, audio thread drains in processBlock.
     struct PreviewEvent { uint8_t note = 60; uint8_t velocity = 0; bool isOn = false; };

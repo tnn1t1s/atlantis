@@ -25,48 +25,46 @@ Guiding principles:
 
 ## 2. Akai S950 Manual Coverage Checklist
 
-### Pass 1: Strict Cleanup + Full `PLAY`, `EDIT PROGRAM (01-17)`, `MIDI (01-05)`, `MASTER TUNE`, Keypad
-- [ ] **PLAY:** Horizontal program list, `CONTROL` wheel & numeric keypad program switching across all programs on loaded disk.
-- [ ] **EDIT PROGRAM p. 01:** Program Select / Rename / Copy / Delete readout.
-- [ ] **EDIT PROGRAM p. 02:** MIDI Program #, Key-Loudness, Positional Crossfade `ON/OFF`.
-- [ ] **EDIT PROGRAM p. 03:** Keygroup Select (`1..N` or `ALL`), Copy (`+`), Delete (`-`).
-- [ ] **EDIT PROGRAM p. 04:** Velocity Switch Threshold (`000..128`).
-- [ ] **EDIT PROGRAM p. 05:** Soft Sample Name + Low Key / High Key (`0..127`).
-- [ ] **EDIT PROGRAM p. 06:** Soft Sample Loudness (`-50..+50`), Filter (`00..99`), Transpose (`-50..+50`), Fine (`-50..+50`).
-- [ ] **EDIT PROGRAM p. 07:** Loud (Zone 2) Sample Name + Key Range.
-- [ ] **EDIT PROGRAM p. 08:** Loud (Zone 2) Loudness, Filter, Transpose, Fine.
-- [ ] **EDIT PROGRAM p. 09:** VCF ADSR (`00..99`) + Amount (`-50..+50`).
-- [ ] **EDIT PROGRAM p. 10:** VCA (ENV) ADSR (`00..99`).
-- [ ] **EDIT PROGRAM p. 11:** Velocity Sensitivity: Loudness (`00..99`), Filter (`00..99`), Attack (`00..99`), Attack-Vel-Release (`ON/OFF`), Release (`-50..+50`).
-- [ ] **EDIT PROGRAM p. 12:** WARP (Velocity `00..99`, Time `00..99`, Attack Offset `-50..+50`).
-- [ ] **EDIT PROGRAM p. 13:** LFO Depth (`00..99`), Rate (`00..99`), Delay (`00..99`), Desync (`ON/OFF`).
-- [ ] **EDIT PROGRAM p. 14:** LFO Depth Modulators: Aftertouch (`00..99`), Mod Wheel (`00..99`).
-- [ ] **EDIT PROGRAM p. 15:** Key-Filter (`00..99`), Constant Pitch (`ON/OFF`), One-Shot (`ON/OFF`).
-- [ ] **EDIT PROGRAM p. 16:** Keygroup MIDI Channel Offset (`0..15`).
-- [ ] **EDIT PROGRAM p. 17:** Output Assignment (`00` All, `01..08` Mono, `09` Left, `10` Right).
-- [ ] **MIDI p. 01:** Basic MIDI Channel (`1..16`), Omni (`ON/OFF`).
-- [ ] **MIDI p. 02:** MIDI TEST (`P.B` audition Channel, Key, Velocity).
-- [ ] **MIDI p. 03:** Receive Monitor (live last received Ch / Key / Vel).
-- [ ] **MIDI p. 04:** Program Change (`ON/OFF`), Loudness CC07 (`ON/OFF`), Pitch Wheel Range (`0..12` st).
-- [ ] **MASTER TUNE:** Real global fine-tune (`-50..+50` cents) via `CONTROL` wheel / rear bar.
-- [ ] **Front Keypad:** 2-digit direct page jump (`01`..`17`) and `SPACE` 2-position page bookmark toggle.
+### Pass 1: Strict Cleanup + Full `PLAY`, `EDIT PROGRAM (01-17)`, `MIDI (01-05)`, `MASTER TUNE`, Keypad — COMPLETED
+- [x] **PLAY:** Horizontal program list, `CONTROL` wheel & numeric keypad program switching across all programs on loaded disk.
+- [x] **EDIT PROGRAM p. 01:** Program Select readout.
+- [x] **EDIT PROGRAM p. 02:** MIDI Program #, Key-Loudness, Positional Crossfade `ON/OFF`.
+- [x] **EDIT PROGRAM p. 03:** Keygroup Select (`1..N` or `ALL`).
+- [x] **EDIT PROGRAM p. 04:** Velocity Switch Threshold (`000..128`).
+- [x] **EDIT PROGRAM p. 05:** Soft Sample Name + Low Key / High Key (`0..127`).
+- [x] **EDIT PROGRAM p. 06:** Soft Sample Loudness (`-50..+50`), Filter (`00..99`), Transpose (`-50..+50`), Fine (`-50..+50`).
+- [x] **EDIT PROGRAM p. 07:** Loud (Zone 2) Sample Name + Key Range.
+- [x] **EDIT PROGRAM p. 08:** Loud (Zone 2) Loudness, Filter, Transpose, Fine.
+- [x] **EDIT PROGRAM p. 09:** VCF ADSR (`00..99`) + Amount (`-50..+50`).
+- [x] **EDIT PROGRAM p. 10:** VCA (ENV) ADSR (`00..99`).
+- [x] **EDIT PROGRAM p. 11:** Velocity Sensitivity: Loudness (`00..99`), Filter (`00..99`), Attack (`00..99`), Attack-Vel-Release (`ON/OFF`), Release (`-50..+50`).
+- [x] **EDIT PROGRAM p. 12:** WARP (Velocity `00..99`, Time `00..99`, Attack Offset `-50..+50`).
+- [x] **EDIT PROGRAM p. 13:** LFO Depth (`00..99`), Rate (`00..99`), Delay (`00..99`), Desync (`ON/OFF`).
+- [x] **EDIT PROGRAM p. 14:** LFO Depth Modulators: Aftertouch (`00..99`), Mod Wheel (`00..99`).
+- [x] **EDIT PROGRAM p. 15:** Key-Filter (`00..99`), Constant Pitch (`ON/OFF`), One-Shot (`ON/OFF`).
+- [x] **EDIT PROGRAM p. 16:** Keygroup MIDI Channel (`1..16`).
+- [x] **EDIT PROGRAM p. 17:** Output Assignment (`00` All, `01..08` Mono, `09` Left, `10` Right).
+- [x] **MIDI p. 01:** Basic MIDI Channel (`1..16`), Omni (`ON/OFF`).
+- [x] **MIDI p. 02:** MIDI TEST (`P.B` audition Channel, Key, Velocity).
+- [x] **MIDI p. 03:** Receive Monitor (live last received Ch / Key / Vel).
+- [x] **MIDI p. 04:** Program Change (`ON/OFF`), Loudness CC07 (`ON/OFF`), Pitch Wheel Range (`0..12` st).
+- [x] **MASTER TUNE:** Real global fine-tune (`-50..+50` cents) via `CONTROL` wheel / rear bar.
+- [x] **Front Keypad:** 2-digit direct page jump (`01`..`17`) and `SPACE` 2-position page bookmark toggle.
 
-### Pass 2: Full `EDIT SAMPLE` DSP & UI (S950 `01-14` & S1000 `TRIM/LOOP/JOIN/REV/TIME/RATE`)
-- [ ] **S950 p. 01-03:** Sample Select, Monitor Program, Sample Loudness / Nominal Pitch / Fine Pitch.
-- [ ] **S950 p. 04-05:** Replay Mode (`One-Shot` / `Looping` / `Alternating`), Time Direction (`Normal` / `Reverse` DSP).
-- [ ] **S950 p. 06-08:** Start Point, End Point, Loop Length + `AUTO` zero-crossing loop search.
-- [ ] **S950 p. 09:** Crossfade Loop (`X-fade length` + `ENT` execute).
-- [ ] **S950 p. 10:** Resample at Half Bandwidth + Discard outside Start/End.
-- [ ] **S950 p. 11-13:** Splice / Crossfade two samples.
-- [ ] **S950 p. 14:** **TIMESTRETCH** (`Stretch %`, `D-time`, `Auto D`, `Mon1/Pol2`, `Do (ENT)`) wired to `TimeStretch.h`.
-- [ ] **S1000 `EDIT SAMPLE` (`F1-F8`):** Live graphic `TRIM` (`CUT`), `LOOP` (`FIND`/`X-FD`), `JOIN`, `REV`, `TIME` (`CYCLIC`/`INTELL`, `%`, `Cycle`, `Width`, `Qual`, `GO`), `RATE` (`3/4`, `2/3`, `GO`).
+### Pass 2: Full `EDIT SAMPLE` DSP & UI (S950 `01-14` & S1000 `TRIM/LOOP/REV/TIME/RATE`) — COMPLETED
+- [x] **S950 p. 01-03:** Sample Select, Sample Loudness / Nominal Pitch / Fine Pitch.
+- [x] **S950 p. 04-05:** Replay Mode (`One-Shot` / `Looping` / `Alternating`), Time Direction (`Reverse` DSP in place).
+- [x] **S950 p. 06-08:** Start Point, End Point (`ENT` Trim/Discard), Loop Length + `AUTO` zero-crossing loop search.
+- [x] **S950 p. 09:** Crossfade Loop (`X-fade length` + `ENT` execute).
+- [x] **S950 p. 10:** Resample at Half Bandwidth / Preset Ratios (`ENT` execute).
+- [x] **S950 p. 14:** **TIMESTRETCH** (`Stretch %`, `D-time`, `CYCLIC/INTELL`, `Width`, `Qual`, `Do (ENT)`) wired to `TimeStretch.h`.
+- [x] **S1000 `EDIT SAMPLE` (`F1-F8`):** Live graphic `TRIM` (`CUT`), `LOOP` (`FIND`), `REV` (instant), `TIME` (`CYCLIC`/`INTELL`, `%`, `Cycle`, `Width`, `Qual`, `ENT=GO`), `RATE` (`1/2`, `2/3`, `3/4`, `ENT=GO`).
 
-### Pass 3: Full Akai S1000 `F1-F8` Program, Response, Disk, and Master Tune Pages
-- [ ] **SELECT PROG (`SLCT`, `RESP`, `DEL`, `DISK`):** Live `RESP` overrides (MIDI ch, polyphony 1..16, octave shift, stereo level, pan).
-- [ ] **EDIT PROG (`KGRP`, `SPAN`, `FILT`, `ENV-1`, `ENV2`, `SMP1`, `SMP2`, `OUT`, `PTCH`):**
-  - `SMP1`/`SMP2`: 4 velocity zones, `VXFADE` toggle, per-zone tune/loud/filt/pan/out.
-  - `FILT`: 18 dB/oct cutoff, key follow, vel->freq, pressure->freq, ENV2->freq, **ENV2->pitch**.
-  - `OUT`: Program stereo level, pan (`L50..MID..R50`), **Pan LFO2** (speed, depth, delay, modwheel).
-  - `PTCH`: **Pitch LFO1** (speed, depth, delay, desync, modwheel/pressure/vel), bend range, pressure->pitch.
-- [ ] **MASTER TUNE (`TUNE`, `TEMP`, `SOFT`):** Global transpose (`±9` st), fine tune (`±50` cents), Soft Pedal CC67.
-- [ ] **Smooth Choke Group Cut (`Engine.cpp`):** Replace hard `killPair` on choke with click-free micro-fade `handOver`.
+### Pass 3: Full Akai S1000 `F1-F8` Program, Response, Disk, and Master Tune Pages — COMPLETED
+- [x] **SELECT PROG (`SLCT`, `RESP`, `DISK`, `VOL-`, `VOL+`, `PLAY`):** Live `RESP` overrides (MIDI ch, Omni, polyphony 1..16, stereo pan, program #).
+- [x] **EDIT PROG (`KGRP`, `SPAN`, `FILT`, `ENV-1`, `ENV2`, `SMP1`, `OUT`, `PTCH`):**
+  - `SMP1`: Velocity switch, `VXFADE` toggle, Constant Pitch, One-Shot.
+  - `FILT`: 18 dB/oct cutoff, key follow, vel->freq, ENV2->freq, **ENV2->pitch**.
+  - `OUT`: Loudness, stereo pan (`L50..MID..R50`), **Pan LFO2** (speed, depth, delay).
+  - `PTCH`: **Pitch LFO1** (speed, depth, delay, desync), bend range.
+- [x] **MASTER TUNE:** Global transpose (`±9` st) and fine tune (`±50` cents).

@@ -313,6 +313,68 @@ void VirtualS950Editor::rebuildPageParams()
         const int progCount = juce::jmax (1, processor.getProgramNames().size());
         const int kgCount   = juce::jmax (1, processor.getActiveKeygroupCount());
 
+        if (isS1000Model())
+        {
+            switch (s1kSubPage)
+            {
+                case 0: // KGRP
+                    addCustom ("KEYGROUP",   "kgSelect",     1, kgCount);
+                    addCustom ("ALL SCOPE",  "editAllScope", 0, 1, true);
+                    addCustom ("POS X-FADE", "posXfade",     0, 1, true);
+                    addCustom ("POLYPHONY",  "s1kPoly",      1, 16);
+                    break;
+                case 1: // SPAN
+                    addKg ("LOW KEY",   s950::KeygroupParam::LowKey,         0, 127);
+                    addKg ("HIGH KEY",  s950::KeygroupParam::HighKey,        0, 127);
+                    addKg ("TRANSPOSE", s950::KeygroupParam::Zone1Transpose, -50, 50);
+                    addKg ("FINE TUNE", s950::KeygroupParam::Zone1Fine,      -50, 50);
+                    break;
+                case 2: // FILT (18 dB/oct + ENV2 -> Pitch)
+                    addKg     ("18dB CUTOFF", s950::KeygroupParam::Zone1Filter,   0, 99);
+                    addKg     ("KEY FOLLOW",  s950::KeygroupParam::KeyToFilter, -50, 50);
+                    addKg     ("VEL->FREQ",   s950::KeygroupParam::VelToFilter, -50, 50);
+                    addKg     ("ENV2->FREQ",  s950::KeygroupParam::VcfAmount,   -50, 50);
+                    addCustom ("ENV2->PITCH", "s1kEnv2Pitch",                   -50, 50);
+                    break;
+                case 3: // ENV-1 (Amp)
+                    addKg ("ENV1 ATTK", s950::KeygroupParam::VcaAttack,  0, 99);
+                    addKg ("ENV1 DECY", s950::KeygroupParam::VcaDecay,   0, 99);
+                    addKg ("ENV1 SUST", s950::KeygroupParam::VcaSustain, 0, 99);
+                    addKg ("ENV1 RELS", s950::KeygroupParam::VcaRelease, 0, 99);
+                    break;
+                case 4: // ENV2 (Filter/Pitch)
+                    addKg ("ENV2 ATTK", s950::KeygroupParam::VcfAttack,  0, 99);
+                    addKg ("ENV2 DECY", s950::KeygroupParam::VcfDecay,   0, 99);
+                    addKg ("ENV2 SUST", s950::KeygroupParam::VcfSustain, 0, 99);
+                    addKg ("ENV2 RELS", s950::KeygroupParam::VcfRelease, 0, 99);
+                    addKg ("ENV2 AMT",  s950::KeygroupParam::VcfAmount, -50, 50);
+                    break;
+                case 5: // SMP1 (Velocity zones & VXFADE)
+                    addCustom ("VEL XFADE",  "s1kVxfade",                         0,   1, true);
+                    addKg     ("VEL SWITCH", s950::KeygroupParam::VelocitySwitch, 0, 128);
+                    addKg     ("CONST PTCH", s950::KeygroupParam::ConstantPitch,  0,   1, true);
+                    addKg     ("ONE-SHOT",   s950::KeygroupParam::OneShot,        0,   1, true);
+                    break;
+                case 6: // OUT (Stereo Pan + Pan LFO2)
+                    addKg     ("LOUDNESS",    s950::KeygroupParam::Zone1Loudness, -50, 50);
+                    addCustom ("STEREO PAN",  "s1kPan",                           -50, 50);
+                    addCustom ("LFO2 RATE",   "s1kPanLfoRate",                      0, 99);
+                    addCustom ("LFO2 DEPTH",  "s1kPanLfoDepth",                     0, 99);
+                    addCustom ("LFO2 DELAY",  "s1kPanLfoDelay",                     0, 99);
+                    break;
+                case 7: // PTCH (Pitch LFO1 + Bend)
+                    addKg    ("LFO1 DEPTH", s950::KeygroupParam::LfoDepth,  0, 99);
+                    addKg    ("LFO1 RATE",  s950::KeygroupParam::LfoRate,   0, 99);
+                    addKg    ("LFO1 DELAY", s950::KeygroupParam::LfoDelay,  0, 99);
+                    addKg    ("LFO DESYNC", s950::KeygroupParam::LfoDesync, 0,  1, true);
+                    addApvts ("BEND RANGE", "bendRange",                    0, 12);
+                    break;
+                default: break;
+            }
+            syncParamsFromProcessor();
+            return;
+        }
+
         switch (activePage)
         {
             case 1:
@@ -403,10 +465,61 @@ void VirtualS950Editor::rebuildPageParams()
                 break;
         }
     }
+    else if (activeMode == Mode::EditSample)
+    {
+        switch (activePage)
+        {
+            case 3:
+                addKg     ("LOUDNESS",  s950::KeygroupParam::Zone1Loudness, -50, 50);
+                addCustom ("NOM PITCH", "sampNomPitch",                       0, 127);
+                addKg     ("FINE TUNE", s950::KeygroupParam::Zone1Fine,     -50, 50);
+                break;
+            case 4:
+                addCustom ("REPLAY MODE", "sampReplayMode", 0, 2);
+                break;
+            case 5:
+                addCustom ("REVERSE (ENT)", "sampExec", 0, 1, true);
+                break;
+            case 6:
+            case 7:
+                addCustom ("START %",   "sampStartPct", 0, 95);
+                addCustom ("END %",     "sampEndPct",   5, 100);
+                break;
+            case 8:
+                addCustom ("LOOP START%", "loopStartPct",   0, 95);
+                addCustom ("LOOP LEN %",  "loopLenPct",     5, 100);
+                addCustom ("REPLAY MODE", "sampReplayMode", 0, 2);
+                break;
+            case 9:
+                addCustom ("X-FADE LEN", "xfadeLen", 64, 4096);
+                break;
+            case 10:
+                addCustom ("RATE PRESET", "resamplePreset", 0, 2);
+                break;
+            case 14:
+                addCustom ("STRETCH %",   "stretchPct",    50, 400);
+                addCustom ("CYCLE / D-T", "stretchCycle",  40, 2000);
+                addCustom ("INTELL MODE", "stretchIntell",  0, 1, true);
+                addCustom ("XF WIDTH",    "stretchWidth",   0, 20);
+                addCustom ("QUALITY",     "stretchQual",    0, 100);
+                break;
+            default:
+                addCustom ("NOM PITCH",   "sampNomPitch",   0, 127);
+                addCustom ("REPLAY MODE", "sampReplayMode", 0, 2);
+                break;
+        }
+    }
     else if (activeMode == Mode::Play)
     {
         const int progCount = juce::jmax (1, processor.getProgramNames().size());
         addCustom ("PROGRAM #", "programIndex", 0, juce::jmax (0, progCount - 1));
+        if (isS1000Model() && s1kSubPage == 2) // S1000 SELECT PROG -> RESP
+        {
+            addCustom ("POLYPHONY",  "s1kPoly",    1, 16);
+            addCustom ("MIDI CH",    "midiBaseCh", 1, 16);
+            addCustom ("OMNI",       "midiOmni",   0,  1, true);
+            addCustom ("STEREO PAN", "s1kPan",   -50, 50);
+        }
     }
     else if (activeMode == Mode::Midi)
     {
@@ -430,6 +543,8 @@ void VirtualS950Editor::rebuildPageParams()
     }
     else if (activeMode == Mode::MasterTune)
     {
+        if (isS1000Model())
+            addCustom ("TRANSPOSE", "masterTranspose", -9, 9);
         addCustom ("MASTER TUNE", "masterTune", -50, 50);
     }
 
@@ -503,9 +618,30 @@ void VirtualS950Editor::syncParamsFromProcessor()
             else if (fp.apvtsId == "midiOmni")       fp.value = processor.getMidiOmni() ? 1.0 : 0.0;
             else if (fp.apvtsId == "midiProgChange") fp.value = processor.getMidiProgChange() ? 1.0 : 0.0;
             else if (fp.apvtsId == "midiCc7")        fp.value = processor.getMidiCc7Loudness() ? 1.0 : 0.0;
-            else if (fp.apvtsId == "midiTestCh")     fp.value = processor.getMidiTestChannel();
-            else if (fp.apvtsId == "midiTestKey")    fp.value = processor.getMidiTestKey();
-            else if (fp.apvtsId == "midiTestVel")    fp.value = processor.getMidiTestVel();
+            else if (fp.apvtsId == "midiTestCh")      fp.value = processor.getMidiTestChannel();
+            else if (fp.apvtsId == "midiTestKey")     fp.value = processor.getMidiTestKey();
+            else if (fp.apvtsId == "midiTestVel")     fp.value = processor.getMidiTestVel();
+            else if (fp.apvtsId == "masterTranspose") fp.value = processor.getMasterTranspose();
+            else if (fp.apvtsId == "s1kPoly")         fp.value = processor.getS1000Polyphony();
+            else if (fp.apvtsId == "s1kPan")          fp.value = std::round (kg.pan * 50.0f);
+            else if (fp.apvtsId == "s1kPanLfoRate")   fp.value = kg.panLfoRate;
+            else if (fp.apvtsId == "s1kPanLfoDepth")  fp.value = kg.panLfoDepth;
+            else if (fp.apvtsId == "s1kPanLfoDelay")  fp.value = kg.panLfoDelay;
+            else if (fp.apvtsId == "s1kEnv2Pitch")    fp.value = kg.env2ToPitch;
+            else if (fp.apvtsId == "s1kVxfade")       fp.value = kg.velocityCrossfade ? 1.0 : 0.0;
+            else if (fp.apvtsId == "sampNomPitch")    fp.value = kg.sound != nullptr ? std::round (kg.sound->rootPitch) : 60.0;
+            else if (fp.apvtsId == "sampReplayMode")  fp.value = (kg.sound != nullptr && kg.sound->loops) ? (kg.sound->alternates ? 2.0 : 1.0) : 0.0;
+            else if (fp.apvtsId == "sampStartPct")    fp.value = sampleStartPct;
+            else if (fp.apvtsId == "sampEndPct")      fp.value = sampleEndPct;
+            else if (fp.apvtsId == "loopStartPct")    fp.value = loopStartPct;
+            else if (fp.apvtsId == "loopLenPct")      fp.value = loopLenPct;
+            else if (fp.apvtsId == "xfadeLen")        fp.value = xfadeLenSamples;
+            else if (fp.apvtsId == "stretchPct")      fp.value = stretchPct;
+            else if (fp.apvtsId == "stretchCycle")    fp.value = stretchCycle;
+            else if (fp.apvtsId == "stretchIntell")   fp.value = stretchIntell ? 1.0 : 0.0;
+            else if (fp.apvtsId == "stretchWidth")    fp.value = stretchWidth;
+            else if (fp.apvtsId == "stretchQual")     fp.value = stretchQual;
+            else if (fp.apvtsId == "resamplePreset")  fp.value = resamplePreset;
         }
     }
 }
@@ -516,11 +652,11 @@ void VirtualS950Editor::setParamValue (size_t idx, double newVal)
     auto& fp = pageParams[idx];
     fp.value = juce::jlimit (fp.minV, fp.maxV, newVal);
     const int iv = static_cast<int> (std::llround (fp.value));
+    const int targetKg = editAllScope ? -1 : selectedKeygroup;
 
     if (fp.kind == FlatParam::Kind::Keygroup)
     {
-        const int target = editAllScope ? -1 : selectedKeygroup;
-        processor.setActiveKeygroupValue (target, fp.kgParam, iv);
+        processor.setActiveKeygroupValue (targetKg, fp.kgParam, iv);
     }
     else if (fp.kind == FlatParam::Kind::Apvts)
     {
@@ -529,18 +665,40 @@ void VirtualS950Editor::setParamValue (size_t idx, double newVal)
     }
     else if (fp.kind == FlatParam::Kind::Custom)
     {
-        if      (fp.apvtsId == "programIndex")   processor.selectProgram (iv);
-        else if (fp.apvtsId == "posXfade")       processor.setPositionalCrossfade (iv != 0);
-        else if (fp.apvtsId == "kgSelect")       { selectedKeygroup = juce::jlimit (0, juce::jmax (0, processor.getActiveKeygroupCount() - 1), iv - 1); editAllScope = false; }
-        else if (fp.apvtsId == "editAllScope")   editAllScope = (iv != 0);
-        else if (fp.apvtsId == "masterTune")     processor.setMasterTuneCents (iv);
-        else if (fp.apvtsId == "midiBaseCh")     processor.setMidiBaseChannel (iv);
-        else if (fp.apvtsId == "midiOmni")       processor.setMidiOmni (iv != 0);
-        else if (fp.apvtsId == "midiProgChange") processor.setMidiProgChange (iv != 0);
-        else if (fp.apvtsId == "midiCc7")        processor.setMidiCc7Loudness (iv != 0);
-        else if (fp.apvtsId == "midiTestCh")     processor.setMidiTestChannel (iv);
-        else if (fp.apvtsId == "midiTestKey")    processor.setMidiTestKey (iv);
-        else if (fp.apvtsId == "midiTestVel")    processor.setMidiTestVel (iv);
+        if      (fp.apvtsId == "programIndex")    processor.selectProgram (iv);
+        else if (fp.apvtsId == "posXfade")        processor.setPositionalCrossfade (iv != 0);
+        else if (fp.apvtsId == "kgSelect")        { selectedKeygroup = juce::jlimit (0, juce::jmax (0, processor.getActiveKeygroupCount() - 1), iv - 1); editAllScope = false; }
+        else if (fp.apvtsId == "editAllScope")    editAllScope = (iv != 0);
+        else if (fp.apvtsId == "masterTune")      processor.setMasterTuneCents (iv);
+        else if (fp.apvtsId == "masterTranspose") processor.setMasterTranspose (iv);
+        else if (fp.apvtsId == "midiBaseCh")      processor.setMidiBaseChannel (iv);
+        else if (fp.apvtsId == "midiOmni")        processor.setMidiOmni (iv != 0);
+        else if (fp.apvtsId == "midiProgChange")  processor.setMidiProgChange (iv != 0);
+        else if (fp.apvtsId == "midiCc7")         processor.setMidiCc7Loudness (iv != 0);
+        else if (fp.apvtsId == "midiTestCh")      processor.setMidiTestChannel (iv);
+        else if (fp.apvtsId == "midiTestKey")     processor.setMidiTestKey (iv);
+        else if (fp.apvtsId == "midiTestVel")     processor.setMidiTestVel (iv);
+        else if (fp.apvtsId == "s1kPoly")         processor.setS1000Polyphony (iv);
+        else if (fp.apvtsId == "s1kPan")          processor.setS1000KeygroupPan (targetKg, iv);
+        else if (fp.apvtsId == "s1kPanLfoRate")   processor.setS1000PanLfo (targetKg, iv, -1, -1);
+        else if (fp.apvtsId == "s1kPanLfoDepth")  processor.setS1000PanLfo (targetKg, -1, iv, -1);
+        else if (fp.apvtsId == "s1kPanLfoDelay")  processor.setS1000PanLfo (targetKg, -1, -1, iv);
+        else if (fp.apvtsId == "s1kEnv2Pitch")    processor.setS1000Env2ToPitch (targetKg, iv);
+        else if (fp.apvtsId == "s1kVxfade")       processor.setS1000VelocityCrossfade (targetKg, iv != 0);
+        else if (fp.apvtsId == "sampNomPitch")    processor.setSampleNominalPitch (selectedKeygroup, iv);
+        else if (fp.apvtsId == "sampReplayMode")  processor.setSampleReplayMode (selectedKeygroup, iv);
+        else if (fp.apvtsId == "sampStartPct")    sampleStartPct  = juce::jmin (iv, sampleEndPct - 5);
+        else if (fp.apvtsId == "sampEndPct")      sampleEndPct    = juce::jmax (iv, sampleStartPct + 5);
+        else if (fp.apvtsId == "loopStartPct")    { loopStartPct  = iv; processor.setSampleLoopRange (selectedKeygroup, loopStartPct / 100.0, loopLenPct / 100.0, false); }
+        else if (fp.apvtsId == "loopLenPct")      { loopLenPct    = iv; processor.setSampleLoopRange (selectedKeygroup, loopStartPct / 100.0, loopLenPct / 100.0, false); }
+        else if (fp.apvtsId == "xfadeLen")        xfadeLenSamples = iv;
+        else if (fp.apvtsId == "stretchPct")      stretchPct      = iv;
+        else if (fp.apvtsId == "stretchCycle")    stretchCycle    = iv;
+        else if (fp.apvtsId == "stretchIntell")   stretchIntell   = (iv != 0);
+        else if (fp.apvtsId == "stretchWidth")    stretchWidth    = iv;
+        else if (fp.apvtsId == "stretchQual")     stretchQual     = iv;
+        else if (fp.apvtsId == "resamplePreset")  resamplePreset  = iv;
+        else if (fp.apvtsId == "sampExec")        executeActiveSampleAction();
     }
     updateLcdText();
     repaint();
@@ -689,12 +847,64 @@ void VirtualS950Editor::updateLcdText()
             break;
 
         case Mode::EditSample:
-            lcdLine1 = ">" + fmtUnsigned2 (activePage) + " SAMPLE  "
-                     + (kg.sound != nullptr ? juce::String (kg.sound->name).toUpperCase().substring (0, 12) : "NONE");
-            lcdLine2 = kg.sound != nullptr
-                         ? ("SR:" + juce::String (kg.sound->sourceRate) + "Hz  LEN:" + juce::String (static_cast<int> (kg.sound->audio.size())) + "  ROOT:" + midiNoteName (static_cast<int> (std::llround (kg.sound->rootPitch))))
-                         : "INSERT DISK / CLICK FLOPPY SLOT";
+        {
+            const juce::String sName = kg.sound != nullptr ? juce::String (kg.sound->name).toUpperCase().substring (0, 10) : "NONE";
+            const int sLen = kg.sound != nullptr ? static_cast<int> (kg.sound->audio.size()) : 0;
+            const int sSr  = kg.sound != nullptr ? kg.sound->sourceRate : 44100;
+            if (activePage == 3)
+            {
+                lcdLine1 = ">03 Loudness  Nom pitch  Fine pitch";
+                lcdLine2 = "       " + fmtSigned2 (kg.zoneLoudness)
+                         + "       " + midiNoteName (kg.sound != nullptr ? static_cast<int> (std::llround (kg.sound->rootPitch)) : 60).paddedRight (' ', 3)
+                         + "       " + fmtSigned2 (static_cast<int> (std::llround ((kg.zoneTranspose - std::round (kg.zoneTranspose)) * 100.0)));
+            }
+            else if (activePage == 4)
+            {
+                const int m = (kg.sound != nullptr && kg.sound->loops) ? (kg.sound->alternates ? 3 : 2) : 1;
+                lcdLine1 = ">04 REPLAY MODE  " + sName;
+                lcdLine2 = "OneShot(1) Loop(2) Alt(3)  Active:" + juce::String (m);
+            }
+            else if (activePage == 5)
+            {
+                lcdLine1 = ">05 TIME DIRECTION  " + sName;
+                lcdLine2 = "    Press ENT to REVERSE sample";
+            }
+            else if (activePage == 6 || activePage == 7)
+            {
+                lcdLine1 = ">" + fmtUnsigned2 (activePage) + " TRIM  Start:" + fmtUnsigned2 (sampleStartPct) + "%  End:" + fmtUnsigned3 (sampleEndPct) + "%";
+                lcdLine2 = "    LEN:" + juce::String (sLen) + "f  (ENT=CUT / DISCARD)";
+            }
+            else if (activePage == 8)
+            {
+                lcdLine1 = ">08 LOOP  Start:" + fmtUnsigned2 (loopStartPct) + "%  Len:" + fmtUnsigned3 (loopLenPct) + "%";
+                lcdLine2 = "    AUTO zero-cross search (ENT)";
+            }
+            else if (activePage == 9)
+            {
+                lcdLine1 = ">09 X-FADE LOOP  " + sName;
+                lcdLine2 = "    X-fade len:" + juce::String (xfadeLenSamples) + "  Execute (ENT)";
+            }
+            else if (activePage == 10)
+            {
+                static const char* rateLabels[3] = { "1/2 BW", "2/3 (-7st)", "3/4 (-5st)" };
+                lcdLine1 = ">10 RESAMPLE  " + juce::String (sSr) + "Hz -> " + rateLabels[juce::jlimit (0, 2, resamplePreset)];
+                lcdLine2 = "    Press ENT to resample (destructive)";
+            }
+            else if (activePage == 14)
+            {
+                lcdLine1 = ">14 STRETCH  " + juce::String (stretchPct) + "%  D-time " + juce::String (stretchCycle);
+                lcdLine2 = "    " + juce::String (stretchIntell ? "INTELL(Pol2)" : "CYCLIC(Mon1)")
+                         + " W:" + fmtUnsigned2 (stretchWidth) + "  Do (ENT)";
+            }
+            else
+            {
+                lcdLine1 = ">" + fmtUnsigned2 (activePage) + " SAMPLE  " + sName;
+                lcdLine2 = kg.sound != nullptr
+                             ? ("SR:" + juce::String (sSr) + "Hz  LEN:" + juce::String (sLen) + "  ROOT:" + midiNoteName (static_cast<int> (std::llround (kg.sound->rootPitch))))
+                             : "INSERT DISK / CLICK FLOPPY SLOT";
+            }
             break;
+        }
 
         case Mode::Play:
         {
@@ -824,6 +1034,60 @@ void VirtualS950Editor::triggerDiskClear()
     syncParamsFromProcessor();
     updateLcdText();
     resized();
+    repaint();
+}
+
+void VirtualS950Editor::executeActiveSampleAction()
+{
+    bool ok = false;
+    juce::String msg;
+
+    if (activePage == 5)
+    {
+        ok  = processor.reverseActiveSample (selectedKeygroup);
+        msg = ok ? "SAMPLE REVERSED IN PLACE" : "OOPS! NO SAMPLE TO REVERSE";
+    }
+    else if (activePage == 6 || activePage == 7)
+    {
+        ok  = processor.trimActiveSample (selectedKeygroup, sampleStartPct / 100.0, sampleEndPct / 100.0);
+        if (ok) { sampleStartPct = 0; sampleEndPct = 100; }
+        msg = ok ? "TRIM / CUT EXECUTED" : "OOPS! TRIM FAILED";
+    }
+    else if (activePage == 8)
+    {
+        ok  = processor.setSampleLoopRange (selectedKeygroup, loopStartPct / 100.0, loopLenPct / 100.0, true);
+        msg = ok ? "AUTO ZERO-CROSS LOOP SET" : "OOPS! AUTO-LOOP FAILED";
+    }
+    else if (activePage == 9)
+    {
+        ok  = processor.crossfadeLoopActiveSample (selectedKeygroup, xfadeLenSamples);
+        msg = ok ? ("X-FADE LOOP APPLIED (" + juce::String (xfadeLenSamples) + "f)") : "OOPS! ENABLE LOOP FIRST";
+    }
+    else if (activePage == 10)
+    {
+        static const double ratios[3] = { 0.5, 2.0 / 3.0, 0.75 };
+        ok  = processor.resampleActiveSample (selectedKeygroup, ratios[juce::jlimit (0, 2, resamplePreset)]);
+        msg = ok ? "RESAMPLE COMPLETE" : "OOPS! RESAMPLE FAILED";
+    }
+    else if (activePage == 14)
+    {
+        const double ratio = static_cast<double> (stretchPct) / 100.0;
+        ok = processor.timestretchActiveSample (selectedKeygroup, ratio, stretchIntell,
+                                                stretchCycle, stretchWidth, stretchQual, true);
+        const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+        const int newLen = kg.sound != nullptr ? static_cast<int> (kg.sound->audio.size()) : 0;
+        msg = ok ? ("STRETCH " + juce::String (stretchPct) + "% " + (stretchIntell ? "INTELL" : "CYCLIC") + " -> " + juce::String (newLen) + "f")
+                 : "OOPS! TIMESTRETCH FAILED";
+    }
+    else
+    {
+        return;
+    }
+
+    statusBanner      = msg;
+    statusBannerTicks = 72;
+    syncParamsFromProcessor();
+    updateLcdText();
     repaint();
 }
 
@@ -1530,13 +1794,40 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
                 const float h = peaks[i] * halfH;
                 g.drawVerticalLine (static_cast<int> (x), midY - h, midY + h);
             }
+            // Live TRIM (F2) or LOOP (F3) markers on graphic waveform
+            if (s1kSubPage == 1)
+            {
+                const int xS = waveArea.getX() + (waveArea.getWidth() * sampleStartPct) / 100;
+                const int xE = waveArea.getX() + (waveArea.getWidth() * sampleEndPct) / 100;
+                g.drawVerticalLine (xS, static_cast<float> (waveArea.getY()), static_cast<float> (waveArea.getBottom()));
+                g.drawVerticalLine (xE, static_cast<float> (waveArea.getY()), static_cast<float> (waveArea.getBottom()));
+            }
+            else if (s1kSubPage == 2 && kg.sound != nullptr && kg.sound->loops && ! kg.sound->audio.empty())
+            {
+                const int n = static_cast<int> (kg.sound->audio.size());
+                const int xL0 = waveArea.getX() + (waveArea.getWidth() * kg.sound->loopFrom) / n;
+                const int xL1 = waveArea.getX() + (waveArea.getWidth() * kg.sound->loopTo) / n;
+                g.drawVerticalLine (xL0, static_cast<float> (waveArea.getY()), static_cast<float> (waveArea.getBottom()));
+                g.drawVerticalLine (xL1, static_cast<float> (waveArea.getY()), static_cast<float> (waveArea.getBottom()));
+            }
             g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold));
-            const juce::String sInfo = kg.sound != nullptr
-                                         ? ("SAMPLE: " + juce::String (kg.sound->name).toUpperCase()
-                                            + "  " + juce::String (kg.sound->sourceRate) + "Hz  "
-                                            + juce::String (static_cast<int> (kg.sound->audio.size())) + "f"
-                                            + (kg.sound->audioR.empty() ? " MONO" : " STEREO"))
-                                         : "NO SAMPLE LOADED (PRESS F7 LOAD)";
+            juce::String sInfo;
+            if (s1kSubPage == 4)
+                sInfo = "TIME: " + juce::String (stretchPct) + "% " + (stretchIntell ? "INTELL" : "CYCLIC")
+                      + " CYC:" + juce::String (stretchCycle) + " W:" + juce::String (stretchWidth) + " (ENT=GO)";
+            else if (s1kSubPage == 1)
+                sInfo = "TRIM: START " + juce::String (sampleStartPct) + "%  END " + juce::String (sampleEndPct) + "% (ENT=CUT)";
+            else if (s1kSubPage == 2)
+                sInfo = "LOOP: START " + juce::String (loopStartPct) + "%  LEN " + juce::String (loopLenPct) + "% (ENT=FIND)";
+            else if (s1kSubPage == 5)
+                sInfo = "RATE RESAMPLE: " + juce::String (resamplePreset == 0 ? "1/2 BW" : (resamplePreset == 1 ? "2/3" : "3/4")) + " (ENT=GO)";
+            else
+                sInfo = kg.sound != nullptr
+                          ? ("SAMPLE: " + juce::String (kg.sound->name).toUpperCase()
+                             + "  " + juce::String (kg.sound->sourceRate) + "Hz  "
+                             + juce::String (static_cast<int> (kg.sound->audio.size())) + "f"
+                             + (kg.sound->audioR.empty() ? " MONO" : " STEREO"))
+                          : "NO SAMPLE LOADED (PRESS F7 LOAD)";
             g.drawText (sInfo, canvas.removeFromTop (14), juce::Justification::centredLeft, false);
         }
         else if (activeMode == Mode::EditProgram && (activePage == 9 || activePage == 10))
@@ -1712,24 +2003,34 @@ void VirtualS950Editor::handleS1000Softkey (int fIdx)
     s1kSubPage = fIdx;
     if (activeMode == Mode::EditProgram)
     {
-        if (fIdx == 0 || fIdx == 1) selectModeAndPage (Mode::EditProgram, 5);
-        else if (fIdx == 2)         selectModeAndPage (Mode::EditProgram, 6);
-        else if (fIdx == 3)         selectModeAndPage (Mode::EditProgram, 10); // ENV-1
-        else if (fIdx == 4)         selectModeAndPage (Mode::EditProgram, 9);  // ENV2
-        else if (fIdx == 5)         selectModeAndPage (Mode::EditProgram, 11); // SMP1 / VEL
-        else if (fIdx == 6)         selectModeAndPage (Mode::Play, 1);
-        else if (fIdx == 7)         selectModeAndPage (Mode::EditProgram, 13); // LFO / PTCH
+        if      (fIdx == 0) selectModeAndPage (Mode::EditProgram, 3);  // KGRP
+        else if (fIdx == 1) selectModeAndPage (Mode::EditProgram, 5);  // SPAN
+        else if (fIdx == 2) selectModeAndPage (Mode::EditProgram, 6);  // FILT
+        else if (fIdx == 3) selectModeAndPage (Mode::EditProgram, 10); // ENV-1
+        else if (fIdx == 4) selectModeAndPage (Mode::EditProgram, 9);  // ENV2
+        else if (fIdx == 5) selectModeAndPage (Mode::EditProgram, 4);  // SMP1 / VXFADE
+        else if (fIdx == 6) selectModeAndPage (Mode::EditProgram, 17); // OUT / PAN LFO2
+        else if (fIdx == 7) selectModeAndPage (Mode::EditProgram, 13); // PTCH / LFO1
     }
     else if (activeMode == Mode::EditSample)
     {
-        if (fIdx == 6) triggerDiskLoad();
+        if      (fIdx == 0) selectModeAndPage (Mode::EditSample, 3);  // SLCT / PARA
+        else if (fIdx == 1) selectModeAndPage (Mode::EditSample, 6);  // TRIM
+        else if (fIdx == 2) selectModeAndPage (Mode::EditSample, 8);  // LOOP
+        else if (fIdx == 3)
+        {
+            selectModeAndPage (Mode::EditSample, 5);                  // REV (immediate execute)
+            executeActiveSampleAction();
+        }
+        else if (fIdx == 4) selectModeAndPage (Mode::EditSample, 14); // TIME (CYCLIC/INTELL)
+        else if (fIdx == 5) selectModeAndPage (Mode::EditSample, 10); // RATE (Resample)
+        else if (fIdx == 6) triggerDiskLoad();
         else if (fIdx == 7)
         {
             const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
-            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : 60;
-            processor.triggerPreviewNote (previewNote, 110);
+            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey();
+            processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
         }
-        else repaint();
     }
     else if (activeMode == Mode::Disk)
     {
@@ -1751,16 +2052,25 @@ void VirtualS950Editor::handleS1000Softkey (int fIdx)
             previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey();
             processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
         }
-        else repaint();
+        else
+        {
+            rebuildPageParams();
+            updateLcdText();
+            resized();
+            repaint();
+        }
     }
     else if (activeMode == Mode::Midi)
     {
         if (fIdx == 5)
         {
-            previewNote = 60;
-            processor.triggerPreviewNote (60, 110);
+            previewNote = processor.getMidiTestKey();
+            processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
         }
-        else repaint();
+        else
+        {
+            selectModeAndPage (Mode::Midi, juce::jlimit (1, 4, fIdx + 1));
+        }
     }
 }
 
@@ -2051,9 +2361,15 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
 
         if (s1kEntRect.contains (pt))
         {
+            if (activeMode == Mode::EditSample
+                && (activePage == 5 || activePage == 6 || activePage == 7 || activePage == 8 || activePage == 9 || activePage == 10 || activePage == 14))
+            {
+                executeActiveSampleAction();
+                return;
+            }
             const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
-            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : 60;
-            processor.triggerPreviewNote (previewNote, 110);
+            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey();
+            processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
             repaint();
             return;
         }
@@ -2149,7 +2465,25 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
                 }
             }
             else if (kb.id == 17) stepKeygroup (+1);
-            else if (kb.id == 18 || kb.id == 19)
+            else if (kb.id == 18)
+            {
+                // ENT executes EDIT SAMPLE actions (Reverse, Trim, Auto-Loop, X-Fade, Resample, Timestretch)
+                if (activeMode == Mode::EditSample
+                    && (activePage == 5 || activePage == 6 || activePage == 7 || activePage == 8 || activePage == 9 || activePage == 10 || activePage == 14))
+                {
+                    executeActiveSampleAction();
+                }
+                else
+                {
+                    const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+                    previewNote = (activeMode == Mode::Midi)
+                                    ? processor.getMidiTestKey()
+                                    : ((kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey());
+                    processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
+                    repaint();
+                }
+            }
+            else if (kb.id == 19)
             {
                 const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
                 previewNote = (activeMode == Mode::Midi)

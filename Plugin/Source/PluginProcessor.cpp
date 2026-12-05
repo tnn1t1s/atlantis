@@ -1327,6 +1327,356 @@ void VirtualS950Processor::setMasterTuneCents (int cents)
     ++editRevision;
 }
 
+void VirtualS950Processor::setMasterTranspose (int semitones)
+{
+    const int clamped = juce::jlimit (-9, 9, semitones);
+    const int prev    = masterTransposeSt.exchange (clamped, std::memory_order_relaxed);
+    const int delta   = clamped - prev;
+    if (delta == 0 || patch == nullptr) return;
+
+    auto copy = std::make_shared<s950::Patch> (*patch);
+    for (auto& kg : copy->keygroups)
+        kg.zoneTranspose += static_cast<double> (delta);
+    patch = copy;
+    sendPatch();
+    ++editRevision;
+}
+
+namespace
+{
+    template <typename Fn>
+    bool mutateKeygroupSound (s950::PatchPtr& patch, int keygroup, Fn&& fn)
+    {
+        if (patch == nullptr || patch->keygroups.empty()) return false;
+        const int idx = juce::jlimit (0, static_cast<int> (patch->keygroups.size()) - 1, keygroup);
+        const auto oldSound = patch->keygroups[static_cast<size_t> (idx)].sound;
+        if (oldSound == nullptr || oldSound->audio.empty()) return false;
+
+        auto nextSound = std::make_shared<s950::Sound> (*oldSound);
+        if (! fn (*nextSound)) return false;
+        nextSound->fingerprint ^= 0x9e3779b97f4a7c15ULL;
+
+        auto copy = std::make_shared<s950::Patch> (*patch);
+        for (auto& kg : copy->keygroups)
+            if (kg.sound == oldSound)
+                kg.sound = nextSound;
+        patch = copy;
+        return true;
+    }
+
+    int findNearestZeroCrossing (const std::vector<float>& buf, int target, int radius)
+    {
+        const int n = static_cast<int> (buf.size());
+        if (n < 4) return juce::jlimit (0, std::max (0, n - 1), target);
+        const int lo = std::max (1, target - radius);
+        const int hi = std::min (n - 2, target + radius);
+        int best = juce::jlimit (lo, hi, target);
+        float bestScore = 1e9f;
+        for (int i = lo; i <= hi; ++i)
+        {
+            const bool crosses = (buf[static_cast<size_t> (i - 1)] <= 0.0f && buf[static_cast<size_t> (i)] >= 0.0f);
+            const float score = std::abs (buf[static_cast<size_t> (i)]) + (crosses ? 0.0f : 1.0f);
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return best;
+    }
+}
+
+void VirtualS950Processor::setSampleReplayMode (int keygroup, int mode)
+{
+    if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
+    {
+        const int n = static_cast<int> (s.audio.size());
+        if (mode <= 0)      { s.loops = false; s.alternates = false; }
+        else if (mode == 1) { s.loops = true;  s.alternates = false; }
+        else                { s.loops = true;  s.alternates = true;  }
+        if (s.loops && (s.loopTo <= s.loopFrom || s.loopTo > n))
+        {
+            s.loopFrom = std::min (n / 4, std::max (0, n - 64));
+            s.loopTo   = n;
+        }
+        return true;
+    })) return;
+
+    sendPatch();
+    ++editRevision;
+}
+
+void VirtualS950Processor::setSampleNominalPitch (int keygroup, int midiNote)
+{
+    if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
+    {
+        s.rootPitch = static_cast<double> (juce::jlimit (0, 127, midiNote));
+        return true;
+    })) return;
+
+    sendPatch();
+    ++editRevision;
+}
+
+bool VirtualS950Processor::reverseActiveSample (int keygroup)
+{
+    if (! mutateKeygroupSound (patch, keygroup, [] (s950::Sound& s)
+    {
+        std::reverse (s.audio.begin(), s.audio.end());
+        if (! s.audioR.empty())
+            std::reverse (s.audioR.begin(), s.audioR.end());
+        return true;
+    })) return false;
+
+    sendPatch();
+    ++editRevision;
+    return true;
+}
+
+bool VirtualS950Processor::trimActiveSample (int keygroup, double startFrac, double endFrac)
+{
+    if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
+    {
+        const int n = static_cast<int> (s.audio.size());
+        if (n < 64) return false;
+        const int i0 = juce::jlimit (0, n - 32, static_cast<int> (std::llround (startFrac * n)));
+        const int i1 = juce::jlimit (i0 + 32, n, static_cast<int> (std::llround (endFrac * n)));
+        s.audio.assign (s.audio.begin() + i0, s.audio.begin() + i1);
+        if (static_cast<int> (s.audioR.size()) == n)
+            s.audioR.assign (s.audioR.begin() + i0, s.audioR.begin() + i1);
+        const int newN = static_cast<int> (s.audio.size());
+        s.loopFrom = juce::jlimit (0, std::max (0, newN - 16), s.loopFrom - i0);
+        s.loopTo   = juce::jlimit (s.loopFrom + 16, newN, s.loopTo - i0);
+        return true;
+    })) return false;
+
+    sendPatch();
+    ++editRevision;
+    return true;
+}
+
+bool VirtualS950Processor::setSampleLoopRange (int keygroup, double loopStartFrac, double loopLenFrac, bool autoZeroCross)
+{
+    if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
+    {
+        const int n = static_cast<int> (s.audio.size());
+        if (n < 64) return false;
+        int lStart = juce::jlimit (0, n - 32, static_cast<int> (std::llround (loopStartFrac * n)));
+        int lLen   = std::max (32, static_cast<int> (std::llround (loopLenFrac * n)));
+        int lEnd   = std::min (n, lStart + lLen);
+        if (autoZeroCross)
+        {
+            lStart = findNearestZeroCrossing (s.audio, lStart, std::min (512, n / 8));
+            lEnd   = findNearestZeroCrossing (s.audio, lEnd,   std::min (512, n / 8));
+            if (lEnd <= lStart + 32) lEnd = std::min (n, lStart + 32);
+        }
+        s.loops    = true;
+        s.loopFrom = lStart;
+        s.loopTo   = lEnd;
+        return true;
+    })) return false;
+
+    sendPatch();
+    ++editRevision;
+    return true;
+}
+
+bool VirtualS950Processor::crossfadeLoopActiveSample (int keygroup, int xfadeSamples)
+{
+    if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
+    {
+        const int n = static_cast<int> (s.audio.size());
+        if (! s.loops || s.loopTo <= s.loopFrom + 32 || s.loopTo > n) return false;
+        const int loopLen = s.loopTo - s.loopFrom;
+        const int xf = juce::jlimit (16, std::min (loopLen / 2, std::max (16, s.loopFrom)), xfadeSamples);
+        auto applyXf = [&] (std::vector<float>& buf)
+        {
+            for (int i = 0; i < xf; ++i)
+            {
+                const float t = static_cast<float> (i) / static_cast<float> (xf);
+                const int dstIdx = s.loopTo - xf + i;
+                const int srcIdx = s.loopFrom - xf + i;
+                if (dstIdx >= 0 && dstIdx < static_cast<int> (buf.size())
+                    && srcIdx >= 0 && srcIdx < static_cast<int> (buf.size()))
+                {
+                    buf[static_cast<size_t> (dstIdx)] = buf[static_cast<size_t> (dstIdx)] * (1.0f - t)
+                                                      + buf[static_cast<size_t> (srcIdx)] * t;
+                }
+            }
+        };
+        applyXf (s.audio);
+        if (! s.audioR.empty()) applyXf (s.audioR);
+        s.loopSmoothed = xf;
+        return true;
+    })) return false;
+
+    sendPatch();
+    ++editRevision;
+    return true;
+}
+
+bool VirtualS950Processor::resampleActiveSample (int keygroup, double rateRatio)
+{
+    const double ratio = juce::jlimit (0.25, 0.95, rateRatio);
+    if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
+    {
+        const int inLen = static_cast<int> (s.audio.size());
+        const int outLen = std::max (32, static_cast<int> (std::llround (inLen * ratio)));
+        auto decimate = [&] (const std::vector<float>& in)
+        {
+            // Simple 1-pole pre-filter + linear resampling to suppress foldback
+            std::vector<float> filtered (in.size(), 0.0f);
+            const float alpha = static_cast<float> (juce::jlimit (0.05, 0.95, ratio));
+            float z = 0.0f;
+            for (size_t i = 0; i < in.size(); ++i)
+            {
+                z += alpha * (in[i] - z);
+                filtered[i] = z;
+            }
+            std::vector<float> out (static_cast<size_t> (outLen), 0.0f);
+            for (int o = 0; o < outLen; ++o)
+            {
+                const double pos = static_cast<double> (o) / ratio;
+                const int i0 = juce::jlimit (0, inLen - 1, static_cast<int> (pos));
+                const int i1 = juce::jlimit (0, inLen - 1, i0 + 1);
+                const float f = static_cast<float> (pos - i0);
+                out[static_cast<size_t> (o)] = filtered[static_cast<size_t> (i0)] * (1.0f - f)
+                                             + filtered[static_cast<size_t> (i1)] * f;
+            }
+            return out;
+        };
+        s.audio = decimate (s.audio);
+        if (! s.audioR.empty()) s.audioR = decimate (s.audioR);
+        s.sourceRate = std::max (7500, static_cast<int> (std::llround (s.sourceRate * ratio)));
+        s.loopFrom   = juce::jlimit (0, std::max (0, outLen - 16), static_cast<int> (std::llround (s.loopFrom * ratio)));
+        s.loopTo     = juce::jlimit (s.loopFrom + 16, outLen, static_cast<int> (std::llround (s.loopTo * ratio)));
+        return true;
+    })) return false;
+
+    sendPatch();
+    ++editRevision;
+    return true;
+}
+
+bool VirtualS950Processor::timestretchActiveSample (int keygroup, double ratio, bool intelligent,
+                                                    int cycleSamples, int width, int qual, bool cleanLag)
+{
+    s950::headless::TimeStretchConfig cfg;
+    cfg.enabled      = true;
+    cfg.intelligent  = intelligent;
+    cfg.ratio        = juce::jlimit (0.25, 4.0, ratio);
+    cfg.cycleSamples = juce::jlimit (40, 4000, cycleSamples);
+    cfg.width        = juce::jlimit (0, 100, width);
+    cfg.qual         = juce::jlimit (0, 100, qual);
+    cfg.cleanLag     = cleanLag;
+
+    if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
+    {
+        if (s.audio.size() < 64) return false;
+        const double oldLen = static_cast<double> (s.audio.size());
+        std::vector<float> stretched;
+        s950::headless::processTimeStretch (s.audio, s.sourceRate, cfg, stretched);
+        const double scale = static_cast<double> (stretched.size()) / std::max (1.0, oldLen);
+        s.audio = std::move (stretched);
+        if (! s.audioR.empty())
+        {
+            std::vector<float> stretchedR;
+            s950::headless::processTimeStretch (s.audioR, s.sourceRate, cfg, stretchedR);
+            s.audioR = std::move (stretchedR);
+        }
+        const int newN = static_cast<int> (s.audio.size());
+        s.loopFrom = juce::jlimit (0, std::max (0, newN - 16), static_cast<int> (std::llround (s.loopFrom * scale)));
+        s.loopTo   = juce::jlimit (s.loopFrom + 16, newN, static_cast<int> (std::llround (s.loopTo * scale)));
+        return true;
+    })) return false;
+
+    sendPatch();
+    ++editRevision;
+    return true;
+}
+
+void VirtualS950Processor::setS1000KeygroupPan (int keygroup, int panMinus50To50)
+{
+    if (patch == nullptr || patch->keygroups.empty()) return;
+    auto copy = std::make_shared<s950::Patch> (*patch);
+    const int count = static_cast<int> (copy->keygroups.size());
+    const int from  = keygroup < 0 ? 0 : juce::jlimit (0, count - 1, keygroup);
+    const int to    = keygroup < 0 ? count : juce::jmin (from + 1, count);
+    const float pan = static_cast<float> (juce::jlimit (-50, 50, panMinus50To50)) / 50.0f;
+    for (int k = from; k < to; ++k)
+    {
+        copy->keygroups[static_cast<size_t> (k)].usePan = true;
+        copy->keygroups[static_cast<size_t> (k)].pan    = pan;
+    }
+    patch = copy;
+    sendPatch();
+    ++editRevision;
+}
+
+void VirtualS950Processor::setS1000PanLfo (int keygroup, int rate, int depth, int delay)
+{
+    if (patch == nullptr || patch->keygroups.empty()) return;
+    auto copy = std::make_shared<s950::Patch> (*patch);
+    const int count = static_cast<int> (copy->keygroups.size());
+    const int from  = keygroup < 0 ? 0 : juce::jlimit (0, count - 1, keygroup);
+    const int to    = keygroup < 0 ? count : juce::jmin (from + 1, count);
+    for (int k = from; k < to; ++k)
+    {
+        auto& kg = copy->keygroups[static_cast<size_t> (k)];
+        kg.usePan      = true;
+        if (rate  >= 0) kg.panLfoRate  = juce::jlimit (0, 99, rate);
+        if (depth >= 0) kg.panLfoDepth = juce::jlimit (0, 99, depth);
+        if (delay >= 0) kg.panLfoDelay = juce::jlimit (0, 99, delay);
+    }
+    patch = copy;
+    sendPatch();
+    ++editRevision;
+}
+
+void VirtualS950Processor::setS1000Env2ToPitch (int keygroup, int amount)
+{
+    if (patch == nullptr || patch->keygroups.empty()) return;
+    auto copy = std::make_shared<s950::Patch> (*patch);
+    const int count = static_cast<int> (copy->keygroups.size());
+    const int from  = keygroup < 0 ? 0 : juce::jlimit (0, count - 1, keygroup);
+    const int to    = keygroup < 0 ? count : juce::jmin (from + 1, count);
+    for (int k = from; k < to; ++k)
+        copy->keygroups[static_cast<size_t> (k)].env2ToPitch = juce::jlimit (-50, 50, amount);
+    patch = copy;
+    sendPatch();
+    ++editRevision;
+}
+
+void VirtualS950Processor::setS1000VelocityCrossfade (int keygroup, bool on)
+{
+    if (patch == nullptr || patch->keygroups.empty()) return;
+    auto copy = std::make_shared<s950::Patch> (*patch);
+    const int count = static_cast<int> (copy->keygroups.size());
+    const int from  = keygroup < 0 ? 0 : juce::jlimit (0, count - 1, keygroup);
+    const int to    = keygroup < 0 ? count : juce::jmin (from + 1, count);
+    for (int k = from; k < to; ++k)
+        copy->keygroups[static_cast<size_t> (k)].velocityCrossfade = on;
+    patch = copy;
+    sendPatch();
+    ++editRevision;
+}
+
+void VirtualS950Processor::setS1000Polyphony (int voices1To16)
+{
+    const int v = juce::jlimit (1, 16, voices1To16);
+    s1000Polyphony.store (v, std::memory_order_relaxed);
+    if (engine != nullptr)
+        engine->setVoiceLimit (v, 0);
+    if (patch != nullptr)
+    {
+        auto copy = std::make_shared<s950::Patch> (*patch);
+        copy->defaultPolyphony = v;
+        patch = copy;
+        sendPatch();
+    }
+    ++editRevision;
+}
+
 void VirtualS950Processor::getActiveSampleWaveform (int keygroup, std::vector<float>& outPeaks, int numBins) const
 {
     outPeaks.assign (static_cast<size_t> (juce::jmax (1, numBins)), 0.0f);

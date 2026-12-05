@@ -137,6 +137,7 @@ private:
     void triggerDiskSaveJson();
     void triggerDiskClear();
     void cycleDacMode();
+    void executeActiveSampleAction();
 
     void drawTopBar (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
     void drawFaceplate (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
@@ -180,6 +181,19 @@ private:
     Mode     bookmarkMode      = Mode::Play;
     int      bookmarkPage      = 1;
     bool     hasBookmark       = false;
+
+    // Pass 2: EDIT SAMPLE live parameters (S950 pp. 01-14 & S1000 TRIM/LOOP/REV/TIME/RATE)
+    int      sampleStartPct    = 0;
+    int      sampleEndPct      = 100;
+    int      loopStartPct      = 20;
+    int      loopLenPct        = 60;
+    int      xfadeLenSamples   = 1000;
+    int      stretchPct        = 150;
+    int      stretchCycle      = 1000;
+    int      stretchWidth      = 2;
+    int      stretchQual       = 40;
+    bool     stretchIntell     = false;
+    int      resamplePreset    = 0; // 0=1/2 BW, 1=2/3 (-7st), 2=3/4 (-5st)
 
     // Hit-test rectangles
     juce::Rectangle<int> modelS950Rect, modelS1000Rect;
