@@ -470,5 +470,12 @@ private:
     std::atomic<unsigned> midiActivityCounter { 0 };
     std::atomic<bool>    poweredOn            { true };
 
+    // Lock-free SPSC preview queue: GUI thread produces, audio thread drains in processBlock.
+    struct PreviewEvent { uint8_t note = 60; uint8_t velocity = 0; bool isOn = false; };
+    static constexpr int PreviewQueueSize = 64;
+    PreviewEvent         previewQueue[PreviewQueueSize] {};
+    std::atomic<int>     previewWrite { 0 };
+    std::atomic<int>     previewRead  { 0 };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VirtualS950Processor)
 };

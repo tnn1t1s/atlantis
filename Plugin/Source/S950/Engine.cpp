@@ -772,16 +772,21 @@ namespace s950
 
         if (odrv <= 0.0f)
         {
+            // Bit-exact unity pass-through up to +/-0.92; smooth C1 soft-knee ceiling above 0.92
+            // so overlapping multi-voice transients (e.g., 3+ stacked 808 kicks) never harsh-clip.
+            auto softCeil = [] (float x) -> float
+            {
+                const float ax = std::fabs (x);
+                if (ax <= 0.92f) return x;
+                const float y = 0.92f + 0.08f * std::tanh ((ax - 0.92f) * 12.5f);
+                return x >= 0.0f ? y : -y;
+            };
+
             for (int i = 0; i < count; ++i)
             {
-                const float v = buffer[i] * g;
-                buffer[i] = v > 1.0f ? 1.0f : (v < -1.0f ? -1.0f : v);
-
+                buffer[i] = softCeil (buffer[i] * g);
                 if (right != nullptr)
-                {
-                    const float r = right[i] * g;
-                    right[i] = r > 1.0f ? 1.0f : (r < -1.0f ? -1.0f : r);
-                }
+                    right[i] = softCeil (right[i] * g);
             }
         }
         else

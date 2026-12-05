@@ -664,6 +664,29 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
         }
     }
 
+    // Drain thread-safe GUI preview notes on the audio thread (keeps Engine's ring strictly SPSC)
+    {
+        int r = previewRead.load (std::memory_order_relaxed);
+        const int w = previewWrite.load (std::memory_order_acquire);
+        while (r != w)
+        {
+            const PreviewEvent ev = previewQueue[r];
+            r = (r + 1) % PreviewQueueSize;
+            if (ev.isOn)
+            {
+                engine->noteOn (ev.note, ev.velocity, 0);
+                holdNote (ev.note, true);
+                midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
+            }
+            else
+            {
+                engine->noteOff (ev.note, 0);
+                holdNote (ev.note, false);
+            }
+        }
+        previewRead.store (r, std::memory_order_release);
+    }
+
     /*
      * Every message, with where in this block it happens.
      *
@@ -1174,21 +1197,26 @@ void VirtualS950Processor::setActiveKeygroupValue (int keygroup, s950::KeygroupP
 
 void VirtualS950Processor::triggerPreviewNote (int note, int velocity)
 {
-    if (engine != nullptr && poweredOn.load (std::memory_order_relaxed))
-    {
-        engine->noteOn (juce::jlimit (0, 127, note), juce::jlimit (1, 127, velocity), 0);
-        holdNote (note, true);
-        midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
-    }
+    if (! poweredOn.load (std::memory_order_relaxed))
+        return;
+    const int w = previewWrite.load (std::memory_order_relaxed);
+    const int next = (w + 1) % PreviewQueueSize;
+    if (next == previewRead.load (std::memory_order_acquire))
+        return;
+    previewQueue[w] = { static_cast<uint8_t> (juce::jlimit (0, 127, note)),
+                        static_cast<uint8_t> (juce::jlimit (1, 127, velocity)),
+                        true };
+    previewWrite.store (next, std::memory_order_release);
 }
 
 void VirtualS950Processor::releasePreviewNote (int note)
 {
-    if (engine != nullptr)
-    {
-        engine->noteOff (juce::jlimit (0, 127, note), 0);
-        holdNote (note, false);
-    }
+    const int w = previewWrite.load (std::memory_order_relaxed);
+    const int next = (w + 1) % PreviewQueueSize;
+    if (next == previewRead.load (std::memory_order_acquire))
+        return;
+    previewQueue[w] = { static_cast<uint8_t> (juce::jlimit (0, 127, note)), 0, false };
+    previewWrite.store (next, std::memory_order_release);
 }
 
 void VirtualS950Processor::setPoweredOn (bool on)
