@@ -1,0 +1,930 @@
+{
+  "schema_version": "1.0.0",
+  "instrument": "Akai S1000 Series Digital Sampler (S1000 / S1000HD / S1000PB)",
+  "source": {
+    "primary_manual": "/Users/davidpalaitis/Developer/akai/atlantis/docs/manual/akais1000ownersmanualv2.0_djvu.txt",
+    "manual_pdf": "/Users/davidpalaitis/Developer/akai/atlantis/docs/manual/akais1000ownersmanualv2.0.pdf",
+    "manual_title": "AKAI S1000 Series Software Version 2.0 Manual for S1000, S1000HD, S1000PB (89/11)",
+    "notes": [
+      "All S1000 mode buttons, softkey trees, parameter names, ranges, and defaults are extracted directly from the official Akai S1000 Software Version 2.0 Operator's Manual.",
+      "Manual p. 81 prints '240 x 640 graphic LCD' (an OCR/print typo for the hardware's 240 x 64 pixel / 40 x 8 character LCD); both are noted.",
+      "Later S1000 OS updates (v3.x+) added SCSI CD-ROM volume browsing and multi-stage ENV2 rate/level parameters; where v2.0 differs from later OS updates, both are explicitly distinguished."
+    ]
+  },
+  "hardware_specifications": {
+    "verified_from_manual": true,
+    "manual_pages": [7, 8, 81, 82],
+    "models": {
+      "S1000": "Standard rack sampler with 3.5-inch floppy drive and full recording/editing",
+      "S1000HD": "S1000 with integral 40 MB SCSI hard disk",
+      "S1000PB": "Playback-only rack unit (no REC/EDIT SAMPLE hardware; CURSOR/DATA rotary knobs replaced by <= / => button pairs; front-panel headphones jack)"
+    },
+    "system": "16-bit linear digital sampling / 24-bit custom VLSI pitch interpolation",
+    "sampling_rates_hz": [44100, 22050],
+    "audio_bandwidth_hz": [20000, 10000],
+    "digital_sampling_max_hz": 48000,
+    "polyphony_voices": 16,
+    "internal_memory_mb": {
+      "base": 2,
+      "expanded_max": 8,
+      "expansion_option": "EXM005 2 MB memory expansion boards"
+    },
+    "sampling_time_seconds_base_2mb": {
+      "mono_44100": 23.76,
+      "mono_22050": 47.52,
+      "stereo_44100": 11.88,
+      "stereo_22050": 23.76
+    },
+    "max_samples": 200,
+    "max_programs": 100,
+    "max_combined_objects": 400,
+    "max_keygroups_per_program": 99,
+    "max_velocity_zones_per_keygroup": 4,
+    "max_loops_per_sample": 8,
+    "filter": "Digital moving low-pass filter (-18 dB/octave, non-resonant)",
+    "envelope_generators": "2 x digital ADSR per keygroup (ENV-1 amplitude, ENV-2 filter/pitch)",
+    "naming_charset": {
+      "max_length_mono": 12,
+      "max_length_stereo": 10,
+      "stereo_suffixes": ["-L", "-R"],
+      "case": "uppercase",
+      "manual_pages": [21, 32]
+    },
+    "data_storage": "3.5-inch floppy drive (MF2HD 2 MB / 1595 blocks, MF2DD 1 MB / 796 blocks); optional IB-103 SCSI hard disk up to 512 MB (510 MB formatted, partitions A.. up to 128 volumes/partition, 64 files/volume); optional IB-102 Atari HD; optional IB-104 AES/EBU optical/coaxial digital I/O & DAT backup",
+    "dimensions_mm": {
+      "width": 483,
+      "height": 133,
+      "depth": 425,
+      "rack_units": "3U EIA"
+    },
+    "weight_kg": 9.5
+  },
+  "physical_front_panel_controls": {
+    "display": {
+      "id": "lcd",
+      "type": "graphic_backlit_lcd",
+      "columns": 40,
+      "rows": 8,
+      "pixels_width": 240,
+      "pixels_height": 64,
+      "color_scheme": "white_on_blue",
+      "verified_from_manual": true,
+      "manual_pages": [14, 17, 18, 81],
+      "capabilities": [
+        "40x8 character grid + 240x64 pixel graphics (waveform, loop join zoom, ADSR curves, keyboard spans, 16-channel MIDI PPMs, recording PPM)",
+        "Bottom row reserved for up to 8 dynamic softkey legends (F1-F8)",
+        "Three softkey legend styles: Selected (white on blue), Function (blue on white), Action (white on blue, boxed)",
+        "Reversed-box field cursor supporting digit-by-digit decade scaling on large numbers"
+      ]
+    },
+    "power_and_display_controls": [
+      {
+        "id": "power",
+        "label": "POWER",
+        "type": "push_button_switch",
+        "location": "far_left",
+        "verified_from_manual": true,
+        "manual_page": 17,
+        "function": "Mains power toggle; auto-boots newer OS from floppy or HD Volume 001 and enters SELECT PROG."
+      },
+      {
+        "id": "lcd_contrast",
+        "label": "LCD CONTRAST",
+        "type": "rotary_knob",
+        "location": "bottom_right_of_lcd",
+        "verified_from_manual": true,
+        "manual_page": 17,
+        "function": "Adjusts backlit graphic LCD viewing contrast."
+      }
+    ],
+    "softkeys": [
+      { "id": "f1", "label": "F1", "letter_secondary": "A", "location": "below_lcd_col_1", "verified_from_manual": true, "manual_pages": [17, 20, 21] },
+      { "id": "f2", "label": "F2", "letter_secondary": "B", "location": "below_lcd_col_2", "verified_from_manual": true, "manual_pages": [17, 20, 21] },
+      { "id": "f3", "label": "F3", "location": "below_lcd_col_3", "verified_from_manual": true, "manual_pages": [17, 20] },
+      { "id": "f4", "label": "F4", "location": "below_lcd_col_4", "verified_from_manual": true, "manual_pages": [17, 20] },
+      { "id": "f5", "label": "F5", "location": "below_lcd_col_5", "verified_from_manual": true, "manual_pages": [17, 20] },
+      { "id": "f6", "label": "F6", "location": "below_lcd_col_6", "verified_from_manual": true, "manual_pages": [17, 20] },
+      { "id": "f7", "label": "F7", "location": "below_lcd_col_7", "verified_from_manual": true, "manual_pages": [17, 20] },
+      { "id": "f8", "label": "F8", "location": "below_lcd_col_8", "verified_from_manual": true, "manual_pages": [17, 20] }
+    ],
+    "mode_buttons": [
+      {
+        "id": "mode_select_prog",
+        "order": 1,
+        "label": "SELECT PROG",
+        "has_led": true,
+        "verified_from_manual": true,
+        "manual_pages": [20, 26],
+        "function": "Program selection, renumbering, Play Response overrides, program delete, and quick disk load."
+      },
+      {
+        "id": "mode_edit_sample",
+        "order": 2,
+        "label": "EDIT SAMPLE",
+        "s1000pb_label": "SELECT SAMPLE",
+        "has_led": true,
+        "verified_from_manual": true,
+        "manual_pages": [20, 32, 49],
+        "function": "Sample management, recording (REC1/REC2/DIGI), trim, 8-loop editor, join/splice/mix, reverse, timestretch, resample."
+      },
+      {
+        "id": "mode_edit_prog",
+        "order": 3,
+        "label": "EDIT PROG",
+        "has_led": true,
+        "verified_from_manual": true,
+        "manual_pages": [20, 51],
+        "function": "Program & keygroup editing (KGRP, SPAN, FILT, ENV-1, ENV-2, SMP1-3, MIDI, OUT, PTCH). Hold button + press MIDI key to select/cycle keygroup."
+      },
+      {
+        "id": "mode_midi",
+        "order": 4,
+        "label": "MIDI",
+        "has_led": true,
+        "verified_from_manual": true,
+        "manual_pages": [20, 64],
+        "function": "Global MIDI settings, channel filter matrix, 16-ch velocity PPMs, receive monitor, test note transmit, SysEx/SDS dumps, SCSI bulk transfer."
+      },
+      {
+        "id": "mode_disk",
+        "order": 5,
+        "label": "DISK",
+        "has_led": true,
+        "verified_from_manual": true,
+        "manual_pages": [20, 69],
+        "function": "Floppy & hard-disk load, save, rename, delete, SCSI/Atari ID & DAT backup/park, format/partition."
+      },
+      {
+        "id": "mode_master_tune",
+        "order": 6,
+        "label": "MASTER TUNE",
+        "has_led": true,
+        "verified_from_manual": true,
+        "manual_pages": [20, 77],
+        "function": "Global transpose (+/-9 st), fine tune (+/-50 cents), output test ON/OFF, per-program user temperament, soft pedal (CC67) response."
+      },
+      {
+        "id": "mode_drum",
+        "order": 7,
+        "label": "DRUM",
+        "has_led": true,
+        "verified_from_manual": true,
+        "manual_pages": [20, 79],
+        "function": "Remote programming of 1 or 2 Akai ME-35T audio/MIDI trigger units."
+      },
+      {
+        "id": "mode_option",
+        "order": 8,
+        "label": "OPTION",
+        "has_led": true,
+        "verified_from_manual": true,
+        "manual_pages": [21, 80],
+        "function": "Unimplemented in OS v2.0; reserved for future OS extensions."
+      }
+    ],
+    "navigation_and_data_entry": {
+      "cursor_knob": {
+        "id": "cursor_knob",
+        "label": "CURSOR",
+        "type": "rotary_encoder",
+        "s1000pb_equivalent": "CURSOR <= and => buttons",
+        "verified_from_manual": true,
+        "manual_pages": [9, 18, 19],
+        "function": "Moves reversed-box highlight between editable fields and across individual digits of multi-digit numbers for decade-scaled editing."
+      },
+      "data_knob": {
+        "id": "data_knob",
+        "label": "DATA",
+        "type": "rotary_encoder",
+        "s1000pb_equivalent": "DATA <= and => buttons",
+        "verified_from_manual": true,
+        "manual_pages": [9, 18, 19],
+        "function": "Alters active parameter value (immediately stored in RAM) or increments/decrements rightmost highlighted digit."
+      },
+      "numeric_keypad": {
+        "id": "numeric_keypad",
+        "keys": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+/<", "-/>"],
+        "verified_from_manual": true,
+        "manual_pages": [19, 20, 21, 51],
+        "function": "Direct numeric entry at rightmost highlighted digit; +/< and -/> shift cursor digit left/right, act as backspace/space in NAME letter mode, enter +/- in number mode, and add/remove keygroups in KGRP."
+      },
+      "utility_keys": [
+        {
+          "id": "mark",
+          "label": "MARK",
+          "color": "grey",
+          "number_mode_char": "#",
+          "verified_from_manual": true,
+          "manual_page": 21,
+          "function": "Bookmarks current page and cursor field (defaults to SELECT PROG at power-on)."
+        },
+        {
+          "id": "jump",
+          "label": "JUMP",
+          "color": "grey",
+          "number_mode_char": ".",
+          "verified_from_manual": true,
+          "manual_page": 21,
+          "function": "Toggles between current page and MARKed cursor position."
+        },
+        {
+          "id": "name",
+          "label": "NAME",
+          "verified_from_manual": true,
+          "manual_page": 21,
+          "function": "Enters uppercase naming mode; toggles front-panel buttons between letter legends and numbers."
+        },
+        {
+          "id": "ent_play",
+          "label": "ENT/PLAY",
+          "verified_from_manual": true,
+          "manual_pages": [20, 21, 36, 66],
+          "function": "Confirms names/program selections, or auditions current sample/program using MIDI TRAN test note (default C3, velocity 127)."
+        }
+      ]
+    },
+    "audio_controls_and_jacks": [
+      {
+        "id": "main_volume",
+        "label": "MAIN VOLUME",
+        "type": "rotary_knob",
+        "verified_from_manual": true,
+        "manual_page": 16,
+        "function": "Adjusts overall output level of LEFT/MONO, RIGHT, and HEADPHONES outputs."
+      },
+      {
+        "id": "rec_gain",
+        "label": "REC GAIN",
+        "type": "3_position_slider_switch",
+        "positions": {
+          "LOW": "-18 dBm",
+          "MID": "-38 dBm",
+          "HIGH": "-58 dBm"
+        },
+        "not_on_s1000pb": true,
+        "verified_from_manual": true,
+        "manual_pages": [17, 33, 81],
+        "function": "Matches input source level to recording preamp (manual p. 17 lists on front panel; p. 33 refers to back panel)."
+      },
+      {
+        "id": "rec_level",
+        "label": "REC LEVEL",
+        "type": "rotary_knob",
+        "not_on_s1000pb": true,
+        "verified_from_manual": true,
+        "manual_page": 17,
+        "function": "Fine recording input level control (target ~2 o'clock with proper REC GAIN)."
+      },
+      {
+        "id": "rec_in",
+        "label": "REC IN (L/MONO, R)",
+        "type": "dual_xlr_and_phone_jacks",
+        "not_on_s1000pb": true,
+        "verified_from_manual": true,
+        "manual_pages": [17, 33, 81],
+        "function": "2x balanced XLR-31F (pin 1 shield, 2 cold, 3 hot) + 2x unbalanced 1/4-inch phone (inserting phone disables XLR)."
+      },
+      {
+        "id": "headphones_s1000pb",
+        "label": "HEADPHONES",
+        "type": "quarter_inch_stereo_jack",
+        "location": "front_panel_on_S1000PB_rear_on_S1000_S1000HD",
+        "verified_from_manual": true,
+        "manual_pages": [16, 23, 81]
+      }
+    ],
+    "floppy_drive": {
+      "id": "floppy_disk_drive",
+      "label": "3.5-inch Floppy Disk Drive",
+      "orientation": "vertical_slot_label_right",
+      "media": "MF2DD (1 MB / 796 blocks) and MF2HD (2 MB / 1595 blocks)",
+      "controls": ["black_rectangular_eject_button", "activity_led"],
+      "verified_from_manual": true,
+      "manual_pages": [14, 15, 71, 81]
+    },
+    "rear_panel_io_summary": {
+      "verified_from_manual": true,
+      "manual_pages": [22, 23, 81],
+      "audio_outputs": [
+        "STEREO OUT: LEFT/MONO and RIGHT (2x unbalanced 1/4-inch, -3 dBv, 600 ohm)",
+        "ASSIGNABLE OUTS: CH1 through CH8 (8x unbalanced 1/4-inch, -3 dBv, 600 ohm)",
+        "EFFECT SEND (1x mono 1/4-inch, -3 dBv, 600 ohm) + EFFECT RETURNS L & R (2x 1/4-inch, -3 dBv, 10k ohm)",
+        "HEADPHONES OUT (1/4-inch stereo, on rear for S1000/S1000HD)"
+      ],
+      "control_and_digital": [
+        "FOOT SW (1/4-inch press-to-close non-latching footswitch for sampling start)",
+        "MIDI IN, MIDI OUT, MIDI THRU",
+        "Optional IB-103 SCSI / IB-102 Atari HD / IB-104 AES-EBU optical & coaxial digital I/O"
+      ]
+    }
+  },
+  "modes": {
+    "SELECT_PROG": {
+      "mode_button": "SELECT PROG",
+      "manual_pages": [26, 27, 28, 29, 30, 31],
+      "pages": [
+        {
+          "softkey": "SLCT",
+          "manual_page": 26,
+          "title": "Select Program (Main Page)",
+          "parameters": [
+            {
+              "name": "Selected Program Number",
+              "type": "integer",
+              "min": 1,
+              "max": 128,
+              "note": "Multiple programs may share the same number and be recalled simultaneously for multi-timbral/split setups; sustained notes continue sounding seamlessly across Program Changes."
+            }
+          ]
+        },
+        {
+          "softkey": "RNUM",
+          "manual_page": 27,
+          "title": "Renumber Programs",
+          "parameters": [
+            { "name": "Program Number", "type": "integer", "min": 1, "max": 128 }
+          ],
+          "actions": ["GO (re-sorts program list)"]
+        },
+        {
+          "softkey": "RESP",
+          "manual_page": 28,
+          "title": "Play Response (Live Performance Overrides)",
+          "note": "Overrides EDIT SAMPLE, EDIT PROG, and MIDI settings. Pressing RESP toggles keyrange between MIDI note numbers and note names.",
+          "parameters": [
+            { "name": "Program Select", "type": "program_name" },
+            { "name": "MIDI channel", "type": "enum_or_int", "options": "OM (OMNI) or 1..16" },
+            { "name": "polyphony", "type": "integer", "min": 1, "max": 16 },
+            { "name": "priority", "type": "enum", "options": ["LOW", "NORM", "HIGH", "HOLD"] },
+            { "name": "keyrange", "type": "midi_note_range", "note": "Low/High MIDI note names or numbers" },
+            { "name": "octave shift", "type": "signed_integer", "min": -2, "max": 2, "unit": "octaves" },
+            { "name": "mono output", "type": "enum_or_int", "options": "OFF or 1..8 (base channel for SMP2 offsets)" },
+            { "name": "effect output", "type": "boolean", "options": ["OFF", "ON"] },
+            { "name": "stereo level", "type": "integer", "min": 0, "max": 99 },
+            { "name": "pan position", "type": "pan", "range": "L50 .. MID .. R50" },
+            { "name": "basic loudness", "type": "integer", "min": 0, "max": 99 }
+          ]
+        },
+        {
+          "softkey": "DEL",
+          "manual_page": 29,
+          "title": "Delete Programs",
+          "actions": [
+            "PROG (delete highlighted program + optional exclusive samples)",
+            "PNUM (delete all programs sharing highlighted program number)",
+            "ALL! (delete all programs/samples except TEST PROGRAM)"
+          ]
+        },
+        {
+          "softkey": "DISK (F5)",
+          "manual_page": 30,
+          "title": "Quick Disk Load",
+          "actions": [
+            "P+S (load highlighted program + associated samples)",
+            "VOL (wipe RAM and load entire disk volume)"
+          ]
+        }
+      ]
+    },
+    "EDIT_SAMPLE": {
+      "mode_button": "EDIT SAMPLE",
+      "s1000pb_note": "Replaced by SELECT SAMPLE (SLCT, PARA, LIST only; no REC/TRIM/LOOP/JOIN/TIME/RATE).",
+      "manual_pages": [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50],
+      "pages": [
+        {
+          "softkey": "SLCT",
+          "manual_page": 32,
+          "title": "Sample Select / Copy / Rename / Delete",
+          "parameters": [
+            { "name": "Sample Name", "type": "string", "max_length": "12 mono / 10 stereo (-L/-R auto-appended)", "default": "NEW SAMPLE" },
+            { "name": "monitoring program", "type": "enum_or_program_name", "default": "MONITOR" }
+          ],
+          "actions": ["COPY", "REN", "DEL (with GO/ABORT)"],
+          "child_pages": ["REC1", "REC2", "ED.1", "ED.2"]
+        },
+        {
+          "softkey": "REC1",
+          "manual_page": 33,
+          "title": "Record Setup",
+          "note": "Pressing REC1 again toggles orig. pitch between note name and MIDI note number.",
+          "parameters": [
+            { "name": "mode", "type": "enum", "options": ["MONO", "STEREO"] },
+            { "name": "(V)iew", "type": "enum", "options": ["LEFT", "RIGHT"] },
+            { "name": "start", "type": "enum", "options": ["INPUT LEVEL", "MIDI NOTE", "FOOTSWITCH"] },
+            { "name": "monitor", "type": "enum", "options": ["OFF", "ON", "AUTO"] },
+            { "name": "sample name", "type": "sample_name" },
+            { "name": "bandwidth", "type": "enum", "options": ["10kHz (22.05kHz Fs)", "20kHz (44.1kHz Fs)"] },
+            { "name": "orig. pitch", "type": "midi_note", "default": "C_3 (60)" },
+            { "name": "record tim", "type": "decimal", "precision": "0.01 s", "unit": "seconds" }
+          ],
+          "child_pages": ["REC2", "DIGI (IB-104 optical/electrical digital I/O up to 48kHz)"]
+        },
+        {
+          "softkey": "REC2",
+          "manual_page": 35,
+          "title": "Record Arm & Live PPM",
+          "parameters": [
+            { "name": "MONO/STEREO", "type": "enum", "options": ["MONO", "STEREO"] },
+            { "name": "V (view)", "type": "enum", "options": ["LEFT", "RIGHT"] },
+            { "name": "Sample name", "type": "sample_name" },
+            { "name": "trigger level", "type": "decibel", "default": "-20dB" },
+            { "name": "ptch", "type": "midi_note" },
+            { "name": "tim", "type": "decimal", "precision": "0.01 s" }
+          ],
+          "actions": ["METR (PPM on)", "MOFF (PPM off)", "ARM -> GO / EXIT"]
+        },
+        {
+          "softkey": "ED.1 / TRIM",
+          "manual_page": 38,
+          "title": "Graphic Waveform Trim",
+          "parameters": [
+            { "name": "mode", "type": "enum", "options": ["STEREO (linked -L/-R)", "MONO"] },
+            { "name": "start", "type": "integer", "unit": "samples" },
+            { "name": "end", "type": "integer", "unit": "samples" }
+          ],
+          "actions": ["CUT (destructive trim)", "ZIN (zoom in to 1-sample)", "ZOUT (zoom out)", "> / < (toggle start/end view)"],
+          "child_pages": ["LOOP", "JOIN", "ED.2"]
+        },
+        {
+          "softkey": "LOOP",
+          "manual_page": 39,
+          "title": "Multi-Loop Editor (Up to 8 Loops + Crossfade)",
+          "note": "Displays whole-sample overview on left and zoomed loop splice join on right.",
+          "parameters": [
+            { "name": "LOOP", "type": "integer", "min": 1, "max": 8 },
+            { "name": "time", "type": "integer_or_enum", "range": "0 (OFF), 1..9999 mS, >=10s (HOLD)", "unit": "ms" },
+            { "name": "sample", "type": "sample_name" },
+            { "name": "at", "type": "integer", "unit": "samples (loop end / jump-back point)" },
+            { "name": "lgth", "type": "integer", "unit": "samples (loop length)" },
+            { "name": "Xfd", "type": "integer", "unit": "samples (crossfade length)" }
+          ],
+          "actions": ["FIND (autoloop countdown)", "X-FD (destructive crossfade loop)", "ZIN", "ZOUT"]
+        },
+        {
+          "softkey": "JOIN",
+          "manual_page": 43,
+          "title": "Join / Splice / Mix Samples",
+          "parameters": [
+            { "name": "Sample A", "type": "sample_name" },
+            { "name": "Sample B", "type": "sample_name" },
+            { "name": "Result J", "type": "sample_name (cannot equal A or B)" },
+            { "name": "A first / last", "type": "integer_range", "unit": "samples" },
+            { "name": "B first / last", "type": "integer_range", "unit": "samples" },
+            { "name": "X-fade over", "type": "integer", "unit": "samples" },
+            { "name": "scale (A & B)", "type": "decibel", "range": "up to +25dB" }
+          ],
+          "actions": ["A->J (extract segment)", "SPLI (splice with crossfade)", "MIX (mix together)"]
+        },
+        {
+          "softkey": "ED.2 / PARA",
+          "manual_page": 44,
+          "title": "Sample Parameters & Reverse",
+          "parameters": [
+            { "name": "sample", "type": "sample_name" },
+            { "name": "orig. pitch", "type": "midi_note" },
+            { "name": "fine tune", "type": "semitones_and_cents" },
+            {
+              "name": "playback mode",
+              "type": "enum",
+              "options": ["LOOP IN RELEASE", "LOOP UNTIL RELEASE", "NO LOOPING", "PLAY TO SAMPLE END"]
+            },
+            { "name": "loop tune offset", "type": "signed_integer", "min": -50, "max": 50, "unit": "cents (applied once on first HOLD loop)" }
+          ],
+          "actions": ["REV (reverse sample in-place; loop positions remain absolute)"],
+          "child_pages": ["TIME", "RATE"]
+        },
+        {
+          "softkey": "TIME",
+          "manual_page": 45,
+          "title": "Time-Stretch (CYCLIC / INTELL)",
+          "parameters": [
+            { "name": "source sample", "type": "sample_name" },
+            { "name": "stretch zone / to", "type": "integer_range", "unit": "samples" },
+            { "name": "new sample name", "type": "string" },
+            { "name": "stretch mode", "type": "enum", "options": ["CYCLIC (fixed cycle)", "INTELL (intelligent adaptive)"] },
+            { "name": "Cycle length (CYCLIC)", "type": "integer", "unit": "samples" },
+            { "name": "time factor", "type": "integer", "min": 25, "max": 2000, "unit": "%" },
+            { "name": "quality (INTELL)", "type": "integer", "min": 1, "max": 99 },
+            { "name": "width (INTELL)", "type": "integer", "min": 1, "max": 99 }
+          ],
+          "actions": ["ZONE (preview CYCLIC zone)", "autC (auto cycle length)", "GO (hold F8 to abort)", "PLAY (audition stretched result)"]
+        },
+        {
+          "softkey": "RATE",
+          "manual_page": 47,
+          "title": "Resample",
+          "parameters": [
+            { "name": "source sample", "type": "sample_name" },
+            { "name": "new sample name", "type": "string" },
+            { "name": "new sample rate", "type": "integer", "default": "half original rate", "unit": "Hz" },
+            { "name": "filter", "type": "enum", "options": ["Filter 1 (highest)", "Filter 2", "Filter 3", "Filter 4 (lowest)", "autoF"] }
+          ],
+          "actions": ["3/4 (-5 semitones)", "2/3 (-7 semitones)", "GO", "PLAY"]
+        }
+      ]
+    },
+    "EDIT_PROG": {
+      "mode_button": "EDIT PROG",
+      "manual_pages": [51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63],
+      "pages": [
+        {
+          "softkey": "SLCT",
+          "manual_page": 51,
+          "title": "Program Select / Copy / Rename / Delete",
+          "parameters": [
+            { "name": "Program Name", "type": "program_name" }
+          ],
+          "actions": ["COPY", "REN", "DEL"],
+          "child_pages": ["KGRP", "MIDI", "OUT", "PTCH"]
+        },
+        {
+          "softkey": "KGRP",
+          "manual_page": 51,
+          "title": "Keygroup Overview & Global Settings",
+          "parameters": [
+            { "name": "Keygroup to edit", "type": "integer", "min": 1, "max": 99 },
+            { "name": "Number of KEYGROUPS", "type": "integer", "min": 1, "max": 99, "input_note": "Changed ONLY with +/< and -/> keys" },
+            { "name": "Edit scope", "type": "enum", "options": ["ONE", "ALL"] },
+            { "name": "overlapping group CROSSFADE", "type": "boolean", "options": ["OFF", "ON"] },
+            { "name": "note-on sample COHERENCE", "type": "boolean", "options": ["OFF", "ON"], "note": "Aligns simultaneous samples/stereo pairs at note-on" }
+          ],
+          "child_pages": ["SPAN", "FILT", "ENV-1", "ENV2", "SMP1", "SMP2"]
+        },
+        {
+          "softkey": "SPAN",
+          "manual_page": 53,
+          "title": "Keygroup Span, Tune & Beat Detune",
+          "note": "Displays up to 4 graphic keyboard span bars. Press SPAN to toggle note names/numbers.",
+          "parameters": [
+            { "name": "KG", "type": "integer", "min": 1, "max": 99 },
+            { "name": "LOW", "type": "midi_note" },
+            { "name": "HIGH", "type": "midi_note" },
+            { "name": "TUNE", "type": "semitones_and_cents" },
+            { "name": "BEAT", "type": "fixed_detune_offset", "note": "Constant frequency offset independent of played pitch (chorus beating)" }
+          ]
+        },
+        {
+          "softkey": "FILT",
+          "manual_page": 54,
+          "title": "18 dB/oct Digital Low-Pass Filter & Modulators",
+          "parameters": [
+            { "name": "cutoff frequency", "type": "integer", "min": 0, "max": 99, "note": "Non-resonant -18 dB/oct digital LPF" },
+            { "name": "key follow", "type": "signed_integer", "min": -24, "max": 24 },
+            { "name": "velocity > freq", "type": "signed_integer", "min": -99, "max": 99 },
+            { "name": "pressure > freq", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "envelope-2 > freq", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "vel> loud offset", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "env-2 >pitch", "type": "signed_integer", "min": -50, "max": 50 }
+          ]
+        },
+        {
+          "softkey": "ENV-1",
+          "manual_page": 55,
+          "title": "Envelope Generator 1 (Amplitude ADSR)",
+          "note": "Includes live graphic envelope curve.",
+          "parameters": [
+            { "name": "Attack", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Decay", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Sustain", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Release", "type": "integer", "min": 0, "max": 99 },
+            { "name": "vel.> Att", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "vel.> Rel", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "off vel.> Rel", "type": "signed_integer", "min": -50, "max": 50, "note": "MIDI Note-Off release velocity" },
+            { "name": "key >DEC&REL", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "attack hold", "type": "boolean", "options": ["OFF", "ON"] }
+          ]
+        },
+        {
+          "softkey": "ENV2",
+          "manual_page": 56,
+          "title": "Envelope Generator 2 (Filter / Pitch ADSR)",
+          "note": "In OS v2.0, ENV2 is a 4-stage ADSR identical to ENV-1 except attack hold is replaced by vel.>env.out. (Multi-stage rate/level L1-L4/R1-R4 was introduced in later OS 3.x / S1100+.)",
+          "parameters": [
+            { "name": "Attack", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Decay", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Sustain", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Release", "type": "integer", "min": 0, "max": 99 },
+            { "name": "vel.> Att", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "vel.> Rel", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "off vel.> Rel", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "key >DEC&REL", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "vel.>env.out", "type": "signed_integer", "min": -50, "max": 50 }
+          ]
+        },
+        {
+          "softkey": "SMP1",
+          "manual_page": 57,
+          "title": "Keygroup Samples & 4 Velocity Zones",
+          "parameters": [
+            { "name": "xfd (velocity crossfade)", "type": "boolean", "options": ["OFF", "ON"] },
+            { "name": "Zone 1..4 Sample Name", "type": "sample_name", "default": "SINE", "note": "Up to 4 samples per keygroup; '?' marks unloaded sample" },
+            { "name": "Zone 1..4 v-lo", "type": "integer", "min": 0, "max": 127 },
+            { "name": "Zone 1..4 v-hi", "type": "integer", "min": 0, "max": 127 },
+            { "name": "CONST / TRACK", "type": "enum", "options": ["TRACK", "CONST"] }
+          ]
+        },
+        {
+          "softkey": "SMP2",
+          "manual_page": 58,
+          "title": "Per-Zone Tuning / Loudness / Filter / Pan / Output / Loop Mode",
+          "parameters": [
+            { "name": "sem.cnt", "type": "semitones_and_cents" },
+            { "name": "loud", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "filt", "type": "signed_integer", "note": "Relative filter cutoff offset per zone" },
+            { "name": "pan", "type": "pan", "range": "L50 .. MID .. R50" },
+            { "name": "out", "type": "integer", "range": "0..+7 (wraps mod 8 around program mono out)" },
+            { "name": "playback mode", "type": "enum", "options": ["AS SAMPLE", "LP in R", "LP til R", "NO LOOPS", "TO END"] }
+          ],
+          "child_pages": ["SMP3"]
+        },
+        {
+          "softkey": "SMP3",
+          "manual_page": 59,
+          "title": "Per-Zone Velocity to Sample Start Offset",
+          "note": "Accessible only from SMP2.",
+          "parameters": [
+            { "name": "vel > start (Zone 1..4)", "type": "signed_integer", "min": -9999, "max": 9999, "unit": "samples" }
+          ]
+        },
+        {
+          "softkey": "MIDI (in EDIT PROG)",
+          "manual_page": 59,
+          "title": "Program MIDI / Polyphony / Priority / Keyrange",
+          "parameters": [
+            { "name": "Program Number", "type": "integer", "min": 1, "max": 128 },
+            { "name": "MIDI channel", "type": "enum_or_int", "options": "OMN or 1..16" },
+            { "name": "polyphony", "type": "integer", "min": 1, "max": 16 },
+            { "name": "PRIORITY", "type": "enum", "options": ["LOW", "NORM", "HIGH", "HOLD"] },
+            { "name": "reassignment", "type": "enum", "options": ["OLDEST", "QUIETEST"] },
+            { "name": "keyboard range", "type": "midi_note_range" },
+            { "name": "octave shift", "type": "signed_integer", "min": -2, "max": 2, "unit": "octaves" }
+          ]
+        },
+        {
+          "softkey": "OUT",
+          "manual_page": 60,
+          "title": "Program Output, Level, Stereo Pan & Pan LFO",
+          "parameters": [
+            { "name": "loudness", "type": "integer", "min": 0, "max": 99 },
+            { "name": "vel>loud", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "key>loud", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "prs>loud", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "mono out", "type": "enum_or_int", "options": "OFF or 1..8" },
+            { "name": "efct out", "type": "boolean", "options": ["OFF", "ON"] },
+            { "name": "ster.lev", "type": "integer", "min": 0, "max": 99 },
+            { "name": "ster.pan", "type": "pan", "range": "L50 .. MID .. R50" },
+            { "name": "key>pan", "type": "signed_integer", "min": -50, "max": 50 },
+            { "name": "Pan LFO speed", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Pan LFO depth", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Pan LFO delay", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Pan modwhl (CC01)", "type": "signed_integer", "min": -50, "max": 50 }
+          ]
+        },
+        {
+          "softkey": "PTCH",
+          "manual_page": 62,
+          "title": "Program Pitch, Pitch Bend & Pitch LFO",
+          "parameters": [
+            { "name": "Pitch LFO speed", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Pitch LFO depth", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Pitch LFO delay", "type": "integer", "min": 0, "max": 99 },
+            { "name": "key > LFO speed/depth/delay", "type": "signed_integer" },
+            { "name": "modwheel > LFO depth", "type": "integer", "min": 0, "max": 99 },
+            { "name": "pressure > LFO depth", "type": "integer", "min": 0, "max": 99 },
+            { "name": "velocity > LFO depth", "type": "integer", "min": 0, "max": 99 },
+            { "name": "bendwheel", "type": "integer", "min": 0, "max": 12, "unit": "semitones" },
+            { "name": "pressure > pitch", "type": "signed_integer", "min": -12, "max": 12, "unit": "semitones" },
+            { "name": "tuning", "type": "semitones_and_cents", "range": "+/-50 semitones" },
+            { "name": "LFO desync", "type": "boolean", "options": ["OFF", "ON"] }
+          ]
+        }
+      ]
+    },
+    "MIDI": {
+      "mode_button": "MIDI",
+      "manual_pages": [64, 65, 66, 67, 68, 82],
+      "pages": [
+        {
+          "softkey": "BASIC MIDI",
+          "manual_page": 64,
+          "title": "Basic MIDI Channel Control",
+          "parameters": [
+            { "name": "program select enable", "type": "boolean", "options": ["OFF", "ON"] },
+            { "name": "Program Change channel", "type": "integer", "min": 1, "max": 16 },
+            { "name": "Program Change OMNI", "type": "boolean", "options": ["OFF", "ON"] },
+            { "name": "Selected program number", "type": "integer", "min": 1, "max": 128 },
+            { "name": "OMNI override for play input", "type": "boolean", "options": ["OFF", "ON"] }
+          ]
+        },
+        {
+          "softkey": "FILT",
+          "manual_page": 65,
+          "title": "MIDI Receive Filter Matrix (16 ch x 4 rows + all)",
+          "rows": ["ON (all data)", "WHLS (pitch & mod wheels)", "PRES (aftertouch)", "LOUD (CC07 volume)"],
+          "cell_values": ["+ (accept)", "- (filter out)"]
+        },
+        {
+          "softkey": "PPMs",
+          "manual_page": 65,
+          "title": "16-Channel Real-Time MIDI Velocity PPM Bar Graph",
+          "read_only": true
+        },
+        {
+          "softkey": "RCVE",
+          "manual_page": 66,
+          "title": "MIDI Receive Monitor",
+          "parameters": [
+            { "name": "Channel filter", "type": "enum_or_int", "options": "OMNI or 1..16" }
+          ]
+        },
+        {
+          "softkey": "TRAN",
+          "manual_page": 66,
+          "title": "MIDI Test Note Transmit (& ENT/PLAY Config)",
+          "parameters": [
+            { "name": "channel", "type": "integer", "min": 1, "max": 16 },
+            { "name": "key", "type": "midi_note", "default": "C3 (60)" },
+            { "name": "velocity", "type": "integer", "min": 1, "max": 127, "default": 127 }
+          ],
+          "actions": ["SEND ON", "SEND OFF"]
+        },
+        {
+          "softkey": "DUMP",
+          "manual_page": 67,
+          "title": "MIDI Sample / Program Data Dumps",
+          "parameters": [
+            { "name": "channel (SysEx logical)", "type": "integer" },
+            { "name": "type of transmission", "type": "enum", "options": ["ALL PROGRAMS", "ALL SAMPLES", "SINGLE PROGRAM", "SINGLE SAMPLE", "DRUM SETTINGS"] },
+            { "name": "protocol", "type": "enum", "options": ["STANDARD (MIDI SDS)", "S1000 (superset)"] },
+            { "name": "single program", "type": "program_name" },
+            { "name": "single sample", "type": "sample_name" },
+            { "name": "sample number override", "type": "integer" }
+          ],
+          "actions": ["SEND", "ABORT"]
+        },
+        {
+          "softkey": "SCSI",
+          "manual_page": 68,
+          "title": "SCSI Bulk Data Transfer (IB-103)",
+          "parameters": [
+            { "name": "SCSI bulk enable", "type": "boolean", "options": ["OFF", "ON"] },
+            { "name": "S1000 SCSI ID", "type": "integer", "min": 0, "max": 7 },
+            { "name": "Other SCSI device ID", "type": "integer", "min": 0, "max": 7 }
+          ]
+        },
+        {
+          "softkey": "KBD",
+          "manual_page": 68,
+          "title": "S1000KB Keyboard Page (Inactive on S1000/HD/PB)"
+        }
+      ]
+    },
+    "DISK": {
+      "mode_button": "DISK",
+      "manual_pages": [69, 70, 71, 72, 73, 74, 75, 76],
+      "compatibility_notes": [
+        "Reads Akai S900/S950 floppy disks (read-only); S900 12-bit samples marked '9', programs marked '*'; auto-converts 12-bit to 16-bit ('unscrambling S900 sample').",
+        "Hard disks (IB-103 SCSI up to 510 MB formatted, or IB-102 Atari) divided into partitions A, B, C... (30/40/50/60 MB each), up to 128 volumes per partition, 64 files per volume.",
+        "Note: SCSI CD-ROM browsing was added in later S1000 OS revisions beyond v2.0."
+      ],
+      "pages": [
+        {
+          "softkey": "LOAD",
+          "manual_page": 69,
+          "title": "Load From Floppy or Hard Disk",
+          "parameters": [
+            { "name": "Device", "type": "enum", "options": ["FLOPPYH", "FLOPPYL", "HARD"] },
+            { "name": "Partition (HARD)", "type": "letter", "range": "A..Z" },
+            { "name": "Volume (HARD)", "type": "volume_index", "range": "1..128" },
+            {
+              "name": "type of load",
+              "type": "enum",
+              "options": ["ENTIRE VOLUME", "ALL PROGS+SAMPLES", "ALL PROGRAMS ONLY", "ALL SAMPLES", "CURSOR PROG+SAMPS", "CURSOR ITEM ONLY", "OPERATING SYSTEM"]
+            }
+          ],
+          "actions": ["CLR (clear RAM & load)", "GO (merge load)"]
+        },
+        {
+          "softkey": "SAVE",
+          "manual_page": 71,
+          "title": "Save To Floppy or Hard Disk",
+          "note": "Space shown in 8 KB blocks (MF2DD = 796 blocks, MF2HD = 1595 blocks; multi-disk spanning supported).",
+          "actions": ["WIPE (erase volume & save)", "GO (append/overwrite save)"]
+        },
+        {
+          "softkey": "REN",
+          "manual_page": 72,
+          "title": "Rename Volume / File & MIDI Volume Load Number",
+          "parameters": [
+            { "name": "New Name", "type": "string" },
+            { "name": "vol load number (HARD)", "type": "enum_or_int", "options": "OFF or 1..128 (MIDI Program Change auto-loads HD volume)" }
+          ],
+          "actions": ["VOL (rename volume)", "FILE (rename file)"]
+        },
+        {
+          "softkey": "DEL",
+          "manual_page": 73,
+          "title": "Delete From Volume",
+          "parameters": [
+            { "name": "type of delete", "type": "enum", "options": ["CURSOR ITEM ONLY", "ALL PROGRAMS ONLY", "ALL SAMPLES", "ENTIRE VOLUME", "OPERATING SYSTEM"] }
+          ]
+        },
+        {
+          "softkey": "HDSK",
+          "manual_page": 73,
+          "title": "Hard Disk IDs, DAT Backup & Head Park",
+          "parameters": [
+            { "name": "Hard disk SCSI/Atari ID", "type": "integer", "min": 0, "max": 7, "default": "5 (internal SCSI) / 0 (Atari)" },
+            { "name": "S1000 SCSI ID", "type": "integer", "min": 0, "max": 7, "default": 6 }
+          ],
+          "child_pages": ["BACK (IB-104 DAT backup/restore MEMORY or HARD DISK at 44.1/48kHz)", "PARK (park hard disk heads for transport)"]
+        },
+        {
+          "softkey": "FORM",
+          "manual_page": 75,
+          "title": "Format Floppy / Partition & Format Hard Disk",
+          "parameters": [
+            { "name": "Media", "type": "enum", "options": ["FLOPPY", "HARD"] },
+            { "name": "HARD PARTITIONS size", "type": "enum", "options": ["30MB", "40MB", "50MB", "60MB"] }
+          ],
+          "actions": ["HIGH (MF2HD)", "LOW (MF2DD)", "FORM (full HD format)", "ARR (quick arrange)", "SKIP (skip bad-block verify)"]
+        }
+      ]
+    },
+    "MASTER_TUNE": {
+      "mode_button": "MASTER TUNE",
+      "manual_pages": [77, 78],
+      "pages": [
+        {
+          "softkey": "TUNE (Main)",
+          "manual_page": 77,
+          "title": "Global Transpose & Master Fine Tune",
+          "parameters": [
+            { "name": "Transpose", "type": "signed_integer", "min": -9, "max": 9, "unit": "semitones", "control": "CURSOR knob" },
+            { "name": "Fine Tune", "type": "signed_integer", "min": -50, "max": 50, "unit": "cents", "control": "DATA knob" }
+          ],
+          "actions": ["ON (audio output on)", "OFF (audio output off)"]
+        },
+        {
+          "softkey": "TEMP",
+          "manual_page": 77,
+          "title": "Per-Program User Temperament",
+          "parameters": [
+            { "name": "Program", "type": "program_name" },
+            { "name": "Note (C..B)", "type": "pitch_class" },
+            { "name": "Detune", "type": "signed_integer", "min": -25, "max": 25, "unit": "cents" }
+          ]
+        },
+        {
+          "softkey": "SOFT",
+          "manual_page": 78,
+          "title": "Soft Pedal (MIDI CC 67) Response",
+          "parameters": [
+            { "name": "Volume reduction", "type": "integer", "min": 0, "max": 99 },
+            { "name": "Attack stretch / softening", "type": "integer", "min": 0, "max": 99 }
+          ]
+        }
+      ]
+    },
+    "DRUM": {
+      "mode_button": "DRUM",
+      "manual_pages": [79, 80],
+      "summary": "Remote programmer for 1 or 2 Akai ME-35T audio/MIDI trigger units.",
+      "pages": [
+        {
+          "softkey": "EDIT",
+          "manual_page": 79,
+          "title": "ME-35T Trigger Input Parameters",
+          "parameters": [
+            { "name": "Drum setting name", "type": "string" },
+            { "name": "unit", "type": "integer", "min": 1, "max": 2 },
+            { "name": "input", "type": "enum_or_int", "options": "ALL or 1..8" },
+            { "name": "chan", "type": "integer", "min": 1, "max": 16 },
+            { "name": "note", "type": "midi_note", "range": "C0..G8" },
+            { "name": "sensitivity", "type": "integer", "min": 0, "max": 99 },
+            { "name": "trigger level", "type": "integer", "min": 0, "max": 99, "note": "With graphical level bar on right" },
+            { "name": "capture", "type": "integer", "min": 0, "max": 20, "unit": "ms" },
+            { "name": "recovery", "type": "integer", "min": 0, "max": 20, "unit": "ms" },
+            { "name": "on-time", "type": "integer", "min": 0, "max": 999, "unit": "ms" },
+            { "name": "velocity curve", "type": "integer", "min": 1, "max": 8 }
+          ]
+        },
+        {
+          "softkey": "CONT",
+          "manual_page": 80,
+          "title": "ME-35T MIDI Control Settings",
+          "parameters": [
+            { "name": "operation", "type": "boolean", "options": ["OFF", "ON"] },
+            { "name": "exclusive channel", "type": "integer", "min": 1, "max": 16 },
+            { "name": "MIDI THRU", "type": "boolean", "options": ["OFF", "ON"] }
+          ]
+        }
+      ]
+    },
+    "OPTION": {
+      "mode_button": "OPTION",
+      "manual_pages": [21, 80],
+      "summary": "Unimplemented in OS v2.0; reserved for future software expansion."
+    }
+  }
+}
