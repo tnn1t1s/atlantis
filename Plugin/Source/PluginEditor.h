@@ -26,6 +26,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
@@ -136,15 +137,18 @@ private:
 
     void drawTopBar (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
     void drawFaceplate (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
+    void drawBackPanel (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
     void drawS950Logo (juce::Graphics& g, const Palette& pal, float x, float y);
     void drawFlatKnob (juce::Graphics& g, const Palette& pal, juce::Point<float> centre, float radius,
                        float norm01, juce::Colour pointerCol, const char* title, const char* subtitle, bool showMinMax);
     void drawFlatJack (juce::Graphics& g, const Palette& pal, juce::Point<float> centre, const char* label);
-    void drawBottomStrip (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
+    bool isPointOnFrontControl (juce::Point<int> pt) const;
+    bool isPointOnBackControl (juce::Point<int> pt) const;
 
     VirtualS950Processor& processor;
 
     Theme theme            = Theme::V1FlatHardware;
+    bool  showingBack      = false;
     Mode  activeMode       = Mode::EditProgram;
     int   activePage       = 6;
     int   selectedKeygroup = 0;
@@ -164,7 +168,7 @@ private:
     int      previewNote     = -1;
 
     // Hit-test rectangles
-    juce::Rectangle<int> themeV1Rect, themeV2Rect, dacPillRect;
+    juce::Rectangle<int> themeV1Rect, themeV2Rect, dacPillRect, flipPillRect;
     juce::Rectangle<int> powerRect, contrastRect, floppyRect, lcdRect;
     juce::Rectangle<int> jogRect, recKnobRect, monKnobRect, outKnobRect;
     juce::Rectangle<int> micJackRect, lineJackRect, trigJackRect;

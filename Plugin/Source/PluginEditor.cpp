@@ -158,9 +158,9 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
     rebuildPageParams();
     updateLcdText();
 
-    // 1200 x 380 exact S950 faceplate + 32px flat top bar + 88px flat bottom strip = 1200 x 500
-    // Call setSize AFTER vectors are populated so resized() lays out every control safely.
-    setSize (1200, 500);
+    // 1200 x 380 pure exact S950 chassis + 32px minimal flat top bar = 1200 x 412
+    // Double-click any empty greyspace to flip between Front Faceplate and Back Parameter Panel.
+    setSize (1200, 412);
     startTimerHz (24);
 }
 
@@ -619,9 +619,10 @@ void VirtualS950Editor::cycleDacMode()
 void VirtualS950Editor::resized()
 {
     // Top bar: y = 0..32
-    themeV1Rect = { 210, 5, 138, 22 };
-    themeV2Rect = { 354, 5, 152, 22 };
-    dacPillRect = { 518, 5, 114, 22 };
+    themeV1Rect  = { 210, 5, 134, 22 };
+    themeV2Rect  = { 350, 5, 148, 22 };
+    dacPillRect  = { 508, 5, 108, 22 };
+    flipPillRect = { 624, 5, 114, 22 };
 
     // Exact S950 faceplate coordinate space offset by top bar y = 32
     const int oy = 32;
@@ -670,25 +671,33 @@ void VirtualS950Editor::resized()
     lineJackRect = { 1038, oy + 300, 32,  32 };
     trigJackRect = { 1118, oy + 300, 32,  32 };
 
-    // Bottom flat strip: y = 412..500
+    // Back panel layout (inside y = 32..412, only active when showingBack == true)
     kgPadRects.clear();
     const int numPads = juce::jlimit (1, 16, processor.getActiveKeygroupCount()) + 1;
-    const int padW = juce::jmin (54, (1160 - (numPads - 1) * 4) / numPads);
+    const int padW = juce::jmin (62, (1120 - (numPads - 1) * 6) / numPads);
     for (int i = 0; i < numPads; ++i)
-        kgPadRects.push_back ({ 20 + i * (padW + 4), 420, padW, 22 });
+        kgPadRects.push_back ({ 40 + i * (padW + 6), oy + 88, padW, 28 });
 
-    // Disk action buttons or flat parameter bars on second row of bottom strip
-    const int barY = 452, barH = 34;
+    // Disk action buttons or flat parameter bars on Back Panel
+    const int barY = oy + 148, barH = 44;
     for (int i = 0; i < 3; ++i)
-        diskActionRects[static_cast<size_t> (i)] = { 20 + i * 388, barY, 376, barH };
+        diskActionRects[static_cast<size_t> (i)] = { 40 + i * 378, barY, 364, barH };
 
     if (! pageParams.empty())
     {
         const int count = static_cast<int> (pageParams.size());
-        const int gap   = 12;
-        const int w     = (1160 - (count - 1) * gap) / count;
+        const int cols  = (count <= 3) ? count : 2;
+        const int gapX  = 24;
+        const int gapY  = 16;
+        const int w     = (1120 - (cols - 1) * gapX) / cols;
         for (int i = 0; i < count; ++i)
-            pageParams[static_cast<size_t> (i)].bounds = { 20 + i * (w + gap), barY, w, barH };
+        {
+            const int col = i % cols;
+            const int row = i / cols;
+            pageParams[static_cast<size_t> (i)].bounds = { 40 + col * (w + gapX),
+                                                           barY + row * (barH + gapY),
+                                                           w, barH };
+        }
     }
 }
 
@@ -698,8 +707,10 @@ void VirtualS950Editor::paint (juce::Graphics& g)
     g.fillAll (pal.bg);
 
     drawTopBar (g, pal, { 0, 0, getWidth(), 32 });
-    drawFaceplate (g, pal, { 0, 32, getWidth(), 380 });
-    drawBottomStrip (g, pal, { 0, 412, getWidth(), 88 });
+    if (showingBack)
+        drawBackPanel (g, pal, { 0, 32, getWidth(), 380 });
+    else
+        drawFaceplate (g, pal, { 0, 32, getWidth(), 380 });
 }
 
 void VirtualS950Editor::drawTopBar (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area)
@@ -730,6 +741,7 @@ void VirtualS950Editor::drawTopBar (juce::Graphics& g, const Palette& pal, juce:
                                   ? "DAC: LINEAR"
                                   : (processor.getDacOversample() >= 4 ? "DAC: ZOH 4x" : "DAC: ZOH 2x");
     drawPill (dacPillRect, dacTxt.toRawUTF8(), false);
+    drawPill (flipPillRect, showingBack ? "VIEW: BACK" : "VIEW: FRONT", showingBack);
 
     const juce::String rightInfo = processor.isPoweredOn()
                                  ? ((processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase() : "PLACEHOLDER")
@@ -1095,14 +1107,45 @@ void VirtualS950Editor::drawFaceplate (juce::Graphics& g, const Palette& pal, ju
     drawFlatJack (g, pal, trigJackRect.getCentre().toFloat(), "REC/PB TRIG");
 }
 
-void VirtualS950Editor::drawBottomStrip (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area)
+void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area)
 {
-    g.setColour (pal.barBg);
+    const int oy = area.getY();
+
+    // Flat rear chassis in matching V1 Hardware or V2 Manual Print aesthetic
+    g.setColour (pal.isManualPrint ? pal.plate : juce::Colour (0xffc8cbc5));
     g.fillRect (area);
     g.setColour (pal.ink);
-    g.drawHorizontalLine (area.getY(), 0.0f, static_cast<float> (area.getWidth()));
+    g.drawRect (area.reduced (1, 1), 2);
 
-    // Keygroup strip (ALL + KG1..KGN)
+    if (pal.isManualPrint)
+    {
+        g.drawVerticalLine (16, static_cast<float> (area.getY()), static_cast<float> (area.getBottom()));
+        g.drawVerticalLine (area.getWidth() - 16, static_cast<float> (area.getY()), static_cast<float> (area.getBottom()));
+    }
+
+    // Rear panel header
+    g.setColour (pal.ink);
+    g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    g.drawText ("AKAI S950  ·  REAR PARAMETER & KEYGROUP PANEL", 40, oy + 18, 460, 18, juce::Justification::centredLeft);
+
+    g.setColour (pal.inkMuted);
+    g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+    g.drawText ("DOUBLE-CLICK EMPTY GREYSPACE TO FLIP BACK TO FRONT FACEPLATE", 560, oy + 20, 600, 14, juce::Justification::centredRight);
+
+    // Compact mirrored LCD status line so you always know which mode/page you are editing on the back
+    juce::Rectangle<int> miniLcd (40, oy + 44, 1120, 30);
+    g.setColour (pal.lcdScreen);
+    g.fillRect (miniLcd);
+    g.setColour (pal.ink);
+    g.drawRect (miniLcd, 1);
+    if (processor.isPoweredOn())
+    {
+        g.setColour (pal.lcdText);
+        g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::bold));
+        g.drawText (lcdLine1 + "   |   " + lcdLine2, miniLcd.reduced (10, 0), juce::Justification::centredLeft, false);
+    }
+
+    // Keygroup strip (ALL + KG01..KGN)
     for (size_t i = 0; i < kgPadRects.size(); ++i)
     {
         const auto& r = kgPadRects[i];
@@ -1117,8 +1160,8 @@ void VirtualS950Editor::drawBottomStrip (juce::Graphics& g, const Palette& pal, 
         g.drawRect (r, 1);
 
         g.setColour ((sel || hit) ? pal.plate : pal.ink);
-        g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
-        g.drawText (isAll ? "ALL" : ("KG" + juce::String (kgIdx + 1)), r, juce::Justification::centred);
+        g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+        g.drawText (isAll ? "ALL" : ("KG" + fmtUnsigned2 (kgIdx + 1)), r, juce::Justification::centred);
     }
 
     // Active page controls (completely flat bars or flat DISK buttons)
@@ -1135,48 +1178,108 @@ void VirtualS950Editor::drawBottomStrip (juce::Graphics& g, const Palette& pal, 
             g.setColour (pal.plate);
             g.fillRect (r);
             g.setColour (pal.ink);
-            g.drawRect (r, 1.5f);
-            g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            g.drawRect (r, 1);
+            g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
             g.drawText (labels[i], r, juce::Justification::centred);
         }
-        return;
     }
-
-    if (pageParams.empty())
+    else if (pageParams.empty())
     {
         g.setColour (pal.inkMuted);
-        g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
         g.drawText (activeMode == Mode::Utility
-                        ? "UTILITY (ME35T EXTERNAL TRIGGER) IS OMITTED BY DESIGN — SELECT EDIT PRGRM, PLAY, OR DISK."
-                        : "USE FLOPPY SLOT OR DISK MODE TO LOAD IR v2 JSON / WAV, OR PRESS ENT/P.B TO AUDITION.",
-                    20, 452, 1160, 34, juce::Justification::centredLeft);
-        return;
+                        ? "UTILITY (ME35T EXTERNAL TRIGGER) IS OMITTED BY DESIGN — FLIP TO FRONT AND SELECT EDIT PRGRM, PLAY, OR DISK."
+                        : "NO DIRECT PARAMETERS ON THIS PAGE — FLIP TO FRONT TO SELECT EDIT PRGRM, PLAY, MIDI, OR DISK.",
+                    40, oy + 160, 1120, 36, juce::Justification::centredLeft);
+    }
+    else
+    {
+        for (size_t i = 0; i < pageParams.size(); ++i)
+        {
+            const auto& fp = pageParams[i];
+            const bool sel = (static_cast<int> (i) == selectedParamIdx);
+            const float norm = static_cast<float> ((fp.value - fp.minV) / juce::jmax (1e-6, fp.maxV - fp.minV));
+
+            g.setColour (pal.plate);
+            g.fillRect (fp.bounds);
+
+            const int fillW = static_cast<int> (std::llround (fp.bounds.getWidth() * juce::jlimit (0.0f, 1.0f, norm)));
+            g.setColour (pal.isManualPrint ? juce::Colour (0xffdcdbd5) : pal.barFill.withAlpha (0.35f));
+            g.fillRect (fp.bounds.getX(), fp.bounds.getY(), fillW, fp.bounds.getHeight());
+
+            g.setColour (pal.ink);
+            g.drawRect (fp.bounds, sel ? 2 : 1);
+
+            g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+            g.drawText (fp.name, fp.bounds.reduced (12, 0), juce::Justification::centredLeft);
+
+            const juce::String valStr = (fp.maxV <= 2.5)
+                                          ? juce::String (fp.value, 2)
+                                          : (fp.minV < 0.0 ? fmtSigned2 (static_cast<int> (std::llround (fp.value)))
+                                                           : fmtUnsigned2 (static_cast<int> (std::llround (fp.value))));
+            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::bold));
+            g.drawText (valStr, fp.bounds.reduced (12, 0), juce::Justification::centredRight);
+        }
     }
 
-    for (size_t i = 0; i < pageParams.size(); ++i)
+    // Rear hardware specification footer
+    g.setColour (pal.ink);
+    g.drawHorizontalLine (area.getBottom() - 36, 40.0f, 1160.0f);
+    const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+    const juce::String sampInfo = kg.sound != nullptr
+                                    ? ("SAMPLE: " + juce::String (kg.sound->name).toUpperCase()
+                                       + " (" + juce::String (kg.sound->sourceRate) + " Hz, "
+                                       + juce::String (static_cast<int> (kg.sound->audio.size())) + " frames)")
+                                    : "SAMPLE: NONE";
+    const juce::String hwInfo = "DAC: " + juce::String (processor.getDacMode() == 0 ? "LINEAR" : (processor.getDacOversample() >= 4 ? "ZOH 4x" : "ZOH 2x"))
+                              + "   |   MF6 SAT: " + fmtUnsigned2 (static_cast<int> (std::llround (processor.getFilterSaturation() * 100.0f))) + "%"
+                              + "   |   OUT DRV: " + fmtUnsigned2 (static_cast<int> (std::llround (processor.getOutputDrive() * 100.0f))) + "%";
+    g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+    g.drawText (sampInfo, 40, area.getBottom() - 28, 560, 18, juce::Justification::centredLeft);
+    g.drawText (hwInfo,  600, area.getBottom() - 28, 560, 18, juce::Justification::centredRight);
+}
+
+bool VirtualS950Editor::isPointOnFrontControl (juce::Point<int> pt) const
+{
+    if (pt.y < 32) return true;
+    if (powerRect.contains (pt) || contrastRect.contains (pt) || floppyRect.contains (pt) || lcdRect.contains (pt))
+        return true;
+    if (jogRect.contains (pt) || recKnobRect.contains (pt) || monKnobRect.contains (pt) || outKnobRect.contains (pt))
+        return true;
+    if (micJackRect.contains (pt) || lineJackRect.contains (pt) || trigJackRect.contains (pt))
+        return true;
+    for (const auto& mk : modeKeys)
+        if (mk.bounds.contains (pt)) return true;
+    for (const auto& r : chartRows)
+        if (r.label[0] != '\0' && r.bounds.contains (pt)) return true;
+    for (const auto& kb : keypadBtns)
+        if (kb.bounds.contains (pt)) return true;
+    return false;
+}
+
+bool VirtualS950Editor::isPointOnBackControl (juce::Point<int> pt) const
+{
+    if (pt.y < 32) return true;
+    for (const auto& r : kgPadRects)
+        if (r.contains (pt)) return true;
+    if (activeMode == Mode::Disk)
+        for (const auto& r : diskActionRects)
+            if (r.contains (pt)) return true;
+    for (const auto& fp : pageParams)
+        if (fp.bounds.contains (pt)) return true;
+    return false;
+}
+
+void VirtualS950Editor::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    const auto pt = e.getPosition();
+    if (pt.y < 32) return;
+
+    const bool onControl = showingBack ? isPointOnBackControl (pt) : isPointOnFrontControl (pt);
+    if (! onControl)
     {
-        const auto& fp = pageParams[i];
-        const bool sel = (static_cast<int> (i) == selectedParamIdx);
-        const float norm = static_cast<float> ((fp.value - fp.minV) / juce::jmax (1e-6, fp.maxV - fp.minV));
-
-        g.setColour (pal.plate);
-        g.fillRect (fp.bounds);
-
-        // Flat proportional fill bar (zero gradients, zero 3D)
-        const int fillW = static_cast<int> (std::llround (fp.bounds.getWidth() * juce::jlimit (0.0f, 1.0f, norm)));
-        g.setColour (pal.isManualPrint ? juce::Colour (0xffdcdbd5) : pal.barFill.withAlpha (0.35f));
-        g.fillRect (fp.bounds.getX(), fp.bounds.getY(), fillW, fp.bounds.getHeight());
-
-        g.setColour (pal.ink);
-        g.drawRect (fp.bounds, sel ? 2.0f : 1.0f);
-
-        g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
-        g.drawText (fp.name, fp.bounds.reduced (8, 0), juce::Justification::centredLeft);
-
-        const juce::String valStr = (fp.maxV <= 2.5)
-                                      ? juce::String (fp.value, 2)
-                                      : juce::String (static_cast<int> (std::llround (fp.value)));
-        g.drawText (valStr, fp.bounds.reduced (8, 0), juce::Justification::centredRight);
+        showingBack = ! showingBack;
+        repaint();
     }
 }
 
@@ -1184,11 +1287,53 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
 {
     const auto pt = e.getPosition();
 
-    // Top bar theme & DAC switches
-    if (themeV1Rect.contains (pt)) { theme = Theme::V1FlatHardware; repaint(); return; }
-    if (themeV2Rect.contains (pt)) { theme = Theme::V2ManualPrint;  repaint(); return; }
-    if (dacPillRect.contains (pt) || lineJackRect.contains (pt)) { cycleDacMode(); return; }
+    // Top bar theme, DAC & Front/Back flip switches
+    if (themeV1Rect.contains (pt))  { theme = Theme::V1FlatHardware; repaint(); return; }
+    if (themeV2Rect.contains (pt))  { theme = Theme::V2ManualPrint;  repaint(); return; }
+    if (dacPillRect.contains (pt))  { cycleDacMode(); return; }
+    if (flipPillRect.contains (pt)) { showingBack = ! showingBack; repaint(); return; }
 
+    // Back panel interactions
+    if (showingBack)
+    {
+        if (! processor.isPoweredOn()) return;
+
+        for (size_t i = 0; i < kgPadRects.size(); ++i)
+        {
+            if (kgPadRects[i].contains (pt))
+            {
+                editAllScope = (i == 0);
+                if (i > 0) selectedKeygroup = static_cast<int> (i) - 1;
+                syncParamsFromProcessor();
+                updateLcdText();
+                repaint();
+                return;
+            }
+        }
+
+        if (activeMode == Mode::Disk)
+        {
+            if (diskActionRects[0].contains (pt)) { triggerDiskLoad(); return; }
+            if (diskActionRects[1].contains (pt)) { triggerDiskSaveJson(); return; }
+            if (diskActionRects[2].contains (pt)) { triggerDiskClear(); return; }
+        }
+
+        for (size_t i = 0; i < pageParams.size(); ++i)
+        {
+            if (pageParams[i].bounds.contains (pt))
+            {
+                selectedParamIdx = static_cast<int> (i);
+                dragTarget       = DragTarget::ParamBar;
+                dragParamIndex   = static_cast<int> (i);
+                const double norm = juce::jlimit (0.0, 1.0, static_cast<double> (pt.x - pageParams[i].bounds.getX()) / juce::jmax (1, pageParams[i].bounds.getWidth()));
+                setParamValue (i, pageParams[i].minV + norm * (pageParams[i].maxV - pageParams[i].minV));
+                return;
+            }
+        }
+        return;
+    }
+
+    // Front panel interactions
     // Hardware POWER switch -> bypasses/silences unit and shuts off LCD & LEDs
     if (powerRect.contains (pt))
     {
@@ -1200,6 +1345,8 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
     // Ignore front-panel interactions while powered OFF
     if (! processor.isPoweredOn())
         return;
+
+    if (lineJackRect.contains (pt)) { cycleDacMode(); return; }
 
     // Floppy Drive -> DISK 02 Load!
     if (floppyRect.contains (pt)) { triggerDiskLoad(); return; }
@@ -1274,42 +1421,6 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
             {
                 selectModeAndPage (activeMode, kb.id);
             }
-            return;
-        }
-    }
-
-    // Keygroup pads
-    for (size_t i = 0; i < kgPadRects.size(); ++i)
-    {
-        if (kgPadRects[i].contains (pt))
-        {
-            editAllScope = (i == 0);
-            if (i > 0) selectedKeygroup = static_cast<int> (i) - 1;
-            syncParamsFromProcessor();
-            updateLcdText();
-            repaint();
-            return;
-        }
-    }
-
-    // Disk action buttons
-    if (activeMode == Mode::Disk)
-    {
-        if (diskActionRects[0].contains (pt)) { triggerDiskLoad(); return; }
-        if (diskActionRects[1].contains (pt)) { triggerDiskSaveJson(); return; }
-        if (diskActionRects[2].contains (pt)) { triggerDiskClear(); return; }
-    }
-
-    // Flat parameter bars (click/drag directly!)
-    for (size_t i = 0; i < pageParams.size(); ++i)
-    {
-        if (pageParams[i].bounds.contains (pt))
-        {
-            selectedParamIdx = static_cast<int> (i);
-            dragTarget       = DragTarget::ParamBar;
-            dragParamIndex   = static_cast<int> (i);
-            const double norm = juce::jlimit (0.0, 1.0, static_cast<double> (pt.x - pageParams[i].bounds.getX()) / juce::jmax (1, pageParams[i].bounds.getWidth()));
-            setParamValue (i, pageParams[i].minV + norm * (pageParams[i].maxV - pageParams[i].minV));
             return;
         }
     }
