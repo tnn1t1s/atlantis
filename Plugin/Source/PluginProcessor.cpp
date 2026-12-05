@@ -1,9 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
-#include "InputStage.h"
-#include "MiniJson.h"
-#include "TimeStretch.h"
-#include "WavIO.h"
+#include "ProgramLoader.h"
 #include <unordered_map>
 
 #include <cmath>
@@ -683,6 +680,7 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
         {
             engine->noteOn (m.getNoteNumber(), m.getVelocity(), at);
             holdNote (m.getNoteNumber(), true);
+            midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
         }
         else if (m.isNoteOff())
         {
@@ -879,166 +877,318 @@ bool VirtualS950Processor::loadProgramJson (const std::string& jsonText)
     if (! s950::headless::parseJson (jsonText, prog, error) || ! prog.isObject())
         return false;
 
-    const auto* kgs = prog.get ("keygroups");
-    if (kgs == nullptr || ! kgs->isArray())
+    std::unordered_map<std::string, s950::headless::MemorySampleView> emptyMem;
+    s950::headless::LoadedProgram loaded;
+    if (! s950::headless::loadProgramFromJson (prog, emptyMem, loaded, error) || loaded.patch == nullptr)
         return false;
 
-    auto newPatch = std::make_shared<s950::Patch>();
-    newPatch->name                = prog.getString ("name", "JSON_PROG");
-    newPatch->positionalCrossfade = prog.getBool ("positional_crossfade", false);
+    jsonDacMode.store (loaded.dacMode, std::memory_order_relaxed);
+    jsonDacOversample.store (loaded.dacOversample, std::memory_order_relaxed);
+    jsonFilterSaturation.store (loaded.filterSaturation, std::memory_order_relaxed);
+    jsonOutputDrive.store (loaded.outputDrive, std::memory_order_relaxed);
 
-    auto parseInput = [] (const s950::headless::Json* obj, s950::headless::InputStageConfig& cfg)
+    auto setParam = [&] (const char* paramId, float plainVal)
     {
-        if (obj == nullptr || ! obj->isObject()) return;
-        cfg.enabled          = obj->getBool   ("enabled", true);
-        cfg.targetSampleRate = obj->getNumber ("sample_rate", cfg.targetSampleRate);
-        cfg.inputGainDb      = obj->getNumber ("input_gain_db", cfg.inputGainDb);
-        cfg.clipKnee         = obj->getNumber ("clip_knee", cfg.clipKnee);
-        cfg.asymmetry        = obj->getNumber ("asymmetry", cfg.asymmetry);
-        cfg.antiAliasFilter  = obj->getBool   ("anti_alias", cfg.antiAliasFilter);
-        cfg.bitDepth         = obj->getInt    ("bit_depth", cfg.bitDepth);
-        cfg.noiseFloorDb     = obj->getNumber ("noise_floor_db", cfg.noiseFloorDb);
+        if (auto* p = parameters.getParameter (paramId))
+            p->setValueNotifyingHost (p->convertTo0to1 (plainVal));
     };
 
-    auto parseStretch = [] (const s950::headless::Json* obj, s950::headless::TimeStretchConfig& cfg)
+    if (loaded.hasGain)
+        setParam ("gain", static_cast<float> (loaded.gain));
+    if (loaded.hasBendRange)
+        setParam ("bendRange", static_cast<float> (loaded.bendRange));
+    if (loaded.hasVoiceLimit)
+        setParam ("voices", static_cast<float> (loaded.voiceLimit));
+    if (loaded.hasGlide)
     {
-        if (obj == nullptr || ! obj->isObject()) return;
-        cfg.enabled      = obj->getBool   ("enabled", true);
-        cfg.intelligent  = (obj->getString ("mode", cfg.intelligent ? "intell" : "cyclic") == "intell");
-        cfg.ratio        = obj->getNumber ("ratio", cfg.ratio);
-        cfg.cycleSamples = obj->getInt    ("cycle_samples", cfg.cycleSamples);
-        cfg.width        = obj->getInt    ("width", cfg.width);
-        cfg.qual         = obj->getInt    ("qual", cfg.qual);
-        cfg.cleanLag     = obj->getBool   ("clean", cfg.cleanLag);
+        setParam ("glide", loaded.glideEnabled ? 1.0f : 0.0f);
+        setParam ("glideTime", static_cast<float> (loaded.glideSeconds * 1000.0));
+    }
+    if (loaded.hasWide)
+    {
+        setParam ("wide", loaded.wideEnabled ? 1.0f : 0.0f);
+        setParam ("wideDetune", static_cast<float> (loaded.wideCents));
+        setParam ("wideSpread", static_cast<float> (loaded.wideSpread * 100.0));
+        setParam ("wideOffset", loaded.wideOffset ? 1.0f : 0.0f);
+    }
+
+    const auto& tr = loaded.trims;
+    auto syncTrim = [&] (const s950::headless::LoadedProgram::TrimValue& tv, const char* paramId)
+    {
+        if (tv.present)
+            setParam (paramId, tv.value);
     };
 
-    s950::headless::InputStageConfig  defaultInput;
-    s950::headless::TimeStretchConfig defaultStretch;
-    parseInput   (prog.get ("input_stage"), defaultInput);
-    parseStretch (prog.get ("timestretch"), defaultStretch);
+    syncTrim (tr.cutoff,        "vcfCutoff");
+    syncTrim (tr.amount,        "vcfAmount");
+    syncTrim (tr.resonance,     "resonance");
+    syncTrim (tr.vcaAttack,     "vcaAttack");
+    syncTrim (tr.vcaDecay,      "vcaDecay");
+    syncTrim (tr.vcaSustain,    "vcaSustain");
+    syncTrim (tr.vcaRelease,    "vcaRelease");
+    syncTrim (tr.vcfAttack,     "vcfAttack");
+    syncTrim (tr.vcfDecay,      "vcfDecay");
+    syncTrim (tr.vcfSustain,    "vcfSustain");
+    syncTrim (tr.vcfRelease,    "vcfRelease");
+    syncTrim (tr.lfoRate,       "lfoRate");
+    syncTrim (tr.lfoDepth,      "lfoDepth");
+    syncTrim (tr.lfoDelay,      "lfoDelay");
+    syncTrim (tr.lfoShape,      "lfoShape");
+    syncTrim (tr.lfoToFilter,   "lfoToFilter");
+    syncTrim (tr.lfoSync,       "lfoSync");
+    syncTrim (tr.lfoSyncDiv,    "lfoSyncDiv");
+    syncTrim (tr.velToFilter,   "velToFilter");
+    syncTrim (tr.velToLoudness, "velToLoudness");
 
-    std::unordered_map<std::string, s950::headless::WavData> wavCache;
-    int kgIdx = 0;
-
-    for (const auto& k : kgs->arr)
-    {
-        if (! k.isObject()) continue;
-        const std::string ref = k.getString ("sample", "");
-        if (ref.empty()) continue;
-
-        auto wit = wavCache.find (ref);
-        if (wit == wavCache.end())
-        {
-            s950::headless::WavData wd;
-            if (! s950::headless::readWav (ref, wd, true, error))
-                continue;
-            wit = wavCache.emplace (ref, std::move (wd)).first;
-        }
-
-        const auto& srcVec = wit->second.samples;
-        const int srcLen   = static_cast<int> (srcVec.size());
-        const int srcRate  = wit->second.sampleRate;
-        const int s0 = std::max (0, std::min (srcLen, k.getInt ("start_frame", 0)));
-        const int s1 = k.has ("end_frame")
-                         ? std::max (s0, std::min (srcLen, k.getInt ("end_frame", srcLen)))
-                         : srcLen;
-
-        s950::headless::InputStageConfig  kgIn = defaultInput;
-        s950::headless::TimeStretchConfig kgTs = defaultStretch;
-        parseInput   (k.get ("input_stage"), kgIn);
-        parseStretch (k.get ("timestretch"), kgTs);
-
-        auto sound = std::make_shared<s950::Sound>();
-        sound->name      = k.getString ("name", ref);
-        sound->rootPitch = k.getNumber ("root_pitch", 60.0);
-
-        int effRate = srcRate;
-        if (kgIn.enabled)
-            s950::headless::processInputStage (srcVec.data() + s0, s1 - s0, srcRate, kgIn, sound->audio, effRate);
-        else
-            sound->audio.assign (srcVec.begin() + s0, srcVec.begin() + s1);
-
-        double stretchScale = 1.0;
-        if (kgTs.enabled && std::abs (kgTs.ratio - 1.0) >= 1e-4)
-        {
-            std::vector<float> stretched;
-            s950::headless::processTimeStretch (sound->audio, effRate, kgTs, stretched);
-            stretchScale = static_cast<double> (stretched.size())
-                         / static_cast<double> (std::max<size_t> (1, sound->audio.size()));
-            sound->audio = std::move (stretched);
-        }
-
-        sound->sourceRate = k.getInt ("source_rate", effRate);
-        const int sliceLen = static_cast<int> (sound->audio.size());
-        const double loopScale = (kgIn.enabled && srcRate > 0 ? static_cast<double> (effRate) / srcRate : 1.0) * stretchScale;
-        sound->loops       = k.getBool ("loops", false);
-        sound->alternates  = k.getBool ("alternates", false);
-        sound->loopFrom    = std::max (0, std::min (sliceLen, static_cast<int> (std::llround (k.getInt ("loop_from", 0) * loopScale))));
-        sound->loopTo      = k.has ("loop_to")
-                               ? std::max (sound->loopFrom, std::min (sliceLen, static_cast<int> (std::llround (k.getInt ("loop_to", s1 - s0) * loopScale))))
-                               : sliceLen;
-
-        s950::KeygroupPatch kg;
-        kg.keygroupIndex  = kgIdx++;
-        kg.lowKey         = k.getInt ("low_key", 0);
-        kg.highKey        = k.getInt ("high_key", 127);
-        kg.velocityFrom   = k.getInt ("velocity_from", 0);
-        kg.velocityTo     = k.getInt ("velocity_to", 127);
-        kg.sound          = sound;
-        kg.vcaAttack      = k.getInt ("vca_attack", 0);
-        kg.vcaDecay       = k.getInt ("vca_decay", 0);
-        kg.vcaSustain     = k.getInt ("vca_sustain", 99);
-        kg.vcaRelease     = k.getInt ("vca_release", 0);
-        kg.vcfAttack      = k.getInt ("vcf_attack", 0);
-        kg.vcfDecay       = k.getInt ("vcf_decay", 0);
-        kg.vcfSustain     = k.getInt ("vcf_sustain", 99);
-        kg.vcfRelease     = k.getInt ("vcf_release", 0);
-        kg.vcfWritten     = k.getBool ("vcf_written", true);
-        kg.vcfAmount      = k.getInt ("vcf_amount", 0);
-        kg.velToFilter    = k.getInt ("vel_to_filter", 0);
-        kg.keyToFilter    = k.getInt ("key_to_filter", 0);
-        kg.velToLoudness  = k.getInt ("vel_to_loudness", 0);
-        kg.zoneFilter     = k.getInt ("zone_filter", 99);
-        kg.zoneLoudness   = k.getInt ("zone_loudness", 0);
-        kg.zoneTranspose  = k.getNumber ("zone_transpose", 0.0);
-        kg.constantPitch  = k.getBool ("constant_pitch", false);
-        kg.oneShot        = k.getBool ("one_shot", false);
-        kg.chokeGroup     = k.getInt ("choke_group", 0);
-        newPatch->keygroups.push_back (std::move (kg));
-    }
-
-    jsonDacMode.store (prog.getString ("dac_mode", "linear") == "zoh" ? 1 : 0, std::memory_order_relaxed);
-    jsonDacOversample.store (prog.getInt ("dac_oversample", 2), std::memory_order_relaxed);
-    jsonFilterSaturation.store (static_cast<float> (prog.getNumber ("filter_saturation", 0.0)), std::memory_order_relaxed);
-    jsonOutputDrive.store (static_cast<float> (prog.getNumber ("output_drive", 0.0)), std::memory_order_relaxed);
-
-    if (prog.has ("gain"))
-    {
-        if (auto* gp = parameters.getParameter ("gain"))
-            gp->setValueNotifyingHost (gp->convertTo0to1 (static_cast<float> (prog.getNumber ("gain", 0.7))));
-    }
-    if (const auto* tr = prog.get ("trims"); tr != nullptr && tr->isObject())
-    {
-        auto setTrim = [&] (const char* jsonKey, const char* paramId)
-        {
-            if (! tr->has (jsonKey)) return;
-            if (auto* p = parameters.getParameter (paramId))
-                p->setValueNotifyingHost (p->convertTo0to1 (static_cast<float> (tr->getNumber (jsonKey, 0.0))));
-        };
-        setTrim ("cutoff",      "cutoff");
-        setTrim ("amount",      "amount");
-        setTrim ("resonance",   "resonance");
-        setTrim ("vca_attack",  "vcaAttack");
-        setTrim ("vca_decay",   "vcaDecay");
-        setTrim ("vca_sustain", "vcaSustain");
-        setTrim ("vca_release", "vcaRelease");
-    }
+    activeModelName     = juce::String (loaded.model);
+    activeSchemaVersion = juce::String (loaded.schemaVersion);
+    activeSamplePaths.clear();
+    for (const auto& sm : loaded.samples)
+        activeSamplePaths.push_back (sm.sourceUri);
 
     jsonProgramState = jsonText;
-    patch = newPatch;
+    disk.reset();
+    programNames.clear();
+    selectedProgram = -1;
+    patch = loaded.patch;
     sendPatch();
+    ++editRevision;
     diskGeneration.fetch_add (1, std::memory_order_relaxed);
     return true;
+}
+
+bool VirtualS950Processor::loadJsonFile (const juce::File& file, juce::String& error)
+{
+    if (! file.existsAsFile())
+    {
+        error = "File not found";
+        return false;
+    }
+    const std::string text = file.loadFileAsString().toStdString();
+    if (! loadProgramJson (text))
+    {
+        error = "Invalid Atlantis IR JSON program";
+        return false;
+    }
+    diskPath = file.getFullPathName();
+    return true;
+}
+
+bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& error) const
+{
+    if (patch == nullptr)
+    {
+        error = "No active program to save";
+        return false;
+    }
+
+    std::vector<s950::headless::LoadedProgram::SampleMeta> metas;
+    metas.reserve (patch->keygroups.size());
+    for (size_t i = 0; i < patch->keygroups.size(); ++i)
+    {
+        const auto& kg = patch->keygroups[i];
+        s950::headless::LoadedProgram::SampleMeta m;
+        m.id           = "SAMPLE_" + std::to_string (i + 1);
+        m.name         = kg.sound != nullptr ? kg.sound->name : m.id;
+        m.sourceUri    = (i < activeSamplePaths.size()) ? activeSamplePaths[i] : m.name;
+        m.nominalPitch = kg.sound != nullptr ? kg.sound->rootPitch : 60.0;
+        m.sourceRate   = kg.sound != nullptr ? kg.sound->sourceRate : 44100;
+        m.endFrame     = kg.sound != nullptr ? static_cast<int> (kg.sound->audio.size()) : 0;
+        m.loops        = kg.sound != nullptr && kg.sound->loops;
+        m.alternates   = kg.sound != nullptr && kg.sound->alternates;
+        metas.push_back (std::move (m));
+    }
+
+    const s950::Trims currentTrims = engine != nullptr ? engine->trims.read() : s950::Trims {};
+    const double sr   = engine != nullptr ? engine->getSampleRate() : 44100.0;
+    const double g    = gainParameter != nullptr ? static_cast<double> (gainParameter->load()) : 0.7;
+    const double bend = bendRangeParameter != nullptr ? static_cast<double> (bendRangeParameter->load()) : 2.0;
+
+    const std::string jsonOut = s950::headless::serializeProgramV2 (
+        *patch, metas, sr, g,
+        jsonDacMode.load (std::memory_order_relaxed),
+        jsonDacOversample.load (std::memory_order_relaxed),
+        jsonFilterSaturation.load (std::memory_order_relaxed),
+        jsonOutputDrive.load (std::memory_order_relaxed),
+        bend, 0.0, currentTrims);
+
+    if (! file.replaceWithText (jsonOut))
+    {
+        error = "Could not write JSON file";
+        return false;
+    }
+    return true;
+}
+
+bool VirtualS950Processor::importWavFile (const juce::File& file, juce::String& error)
+{
+    s950::headless::WavData wd;
+    std::string why;
+    if (! s950::headless::readWav (file.getFullPathName().toStdString(), wd, true, why))
+    {
+        error = juce::String (why);
+        return false;
+    }
+
+    auto sound = std::make_shared<s950::Sound>();
+    sound->name       = file.getFileNameWithoutExtension().toUpperCase().substring (0, 12).toStdString();
+    sound->audio      = std::move (wd.samples);
+    sound->sourceRate = wd.sampleRate;
+    sound->rootPitch  = 60.0;
+    sound->loopFrom   = 0;
+    sound->loopTo     = static_cast<int> (sound->audio.size());
+    sound->loops      = false;
+
+    auto newPatch = std::make_shared<s950::Patch>();
+    newPatch->name = sound->name;
+
+    s950::KeygroupPatch kg;
+    kg.keygroupIndex = 0;
+    kg.lowKey        = 0;
+    kg.highKey       = 127;
+    kg.velocityFrom  = 0;
+    kg.velocityTo    = 127;
+    kg.sound         = sound;
+    kg.zoneFilter    = 99;
+    kg.oneShot       = false;
+    newPatch->keygroups.push_back (std::move (kg));
+
+    disk.reset();
+    programNames.clear();
+    selectedProgram = -1;
+    diskPath = file.getFullPathName();
+    activeModelName     = "s950";
+    activeSchemaVersion = "2.0.0";
+    activeSamplePaths   = { file.getFullPathName().toStdString() };
+
+    patch = newPatch;
+    sendPatch();
+
+    // Sync jsonProgramState so host state save preserves the imported WAV reference
+    const s950::Trims currentTrims = engine != nullptr ? engine->trims.read() : s950::Trims {};
+    std::vector<s950::headless::LoadedProgram::SampleMeta> metas (1);
+    metas[0].id           = sound->name;
+    metas[0].name         = sound->name;
+    metas[0].sourceUri    = activeSamplePaths[0];
+    metas[0].nominalPitch = 60.0;
+    metas[0].sourceRate   = sound->sourceRate;
+    metas[0].endFrame     = static_cast<int> (sound->audio.size());
+    jsonProgramState = s950::headless::serializeProgramV2 (
+        *patch, metas, 44100.0,
+        gainParameter != nullptr ? static_cast<double> (gainParameter->load()) : 0.7,
+        jsonDacMode.load(), jsonDacOversample.load(),
+        jsonFilterSaturation.load(), jsonOutputDrive.load(),
+        bendRangeParameter != nullptr ? static_cast<double> (bendRangeParameter->load()) : 2.0,
+        0.0, currentTrims);
+
+    ++editRevision;
+    diskGeneration.fetch_add (1, std::memory_order_relaxed);
+    return true;
+}
+
+void VirtualS950Processor::clearActiveProgram()
+{
+    disk.reset();
+    programNames.clear();
+    selectedProgram = -1;
+    diskPath.clear();
+    jsonProgramState.clear();
+    activeSamplePaths.clear();
+    patch = makePlaceholderPatch();
+    sendPatch();
+    ++editRevision;
+    diskGeneration.fetch_add (1, std::memory_order_relaxed);
+}
+
+void VirtualS950Processor::setHardwareParams (int dacMode, int dacOversample, float filterSat, float outputDrive)
+{
+    jsonDacMode.store (dacMode, std::memory_order_relaxed);
+    jsonDacOversample.store (dacOversample, std::memory_order_relaxed);
+    jsonFilterSaturation.store (juce::jlimit (0.0f, 1.0f, filterSat), std::memory_order_relaxed);
+    jsonOutputDrive.store (juce::jlimit (0.0f, 1.0f, outputDrive), std::memory_order_relaxed);
+    ++editRevision;
+}
+
+int VirtualS950Processor::getActiveKeygroupCount() const
+{
+    if (disk != nullptr) return getKeygroupCount();
+    return patch != nullptr ? static_cast<int> (patch->keygroups.size()) : 0;
+}
+
+s950::KeygroupPatch VirtualS950Processor::getActiveKeygroupSnapshot (int index) const
+{
+    if (patch == nullptr || patch->keygroups.empty())
+        return {};
+    const int clamped = juce::jlimit (0, static_cast<int> (patch->keygroups.size()) - 1, index);
+    return patch->keygroups[static_cast<size_t> (clamped)];
+}
+
+void VirtualS950Processor::setActiveKeygroupValue (int keygroup, s950::KeygroupParam p, int value)
+{
+    if (disk != nullptr)
+    {
+        setKeygroupValue (keygroup, p, value);
+        return;
+    }
+    if (patch == nullptr || patch->keygroups.empty())
+        return;
+
+    auto copy = std::make_shared<s950::Patch> (*patch);
+    const int count = static_cast<int> (copy->keygroups.size());
+    const int from  = keygroup < 0 ? 0 : juce::jlimit (0, count - 1, keygroup);
+    const int to    = keygroup < 0 ? count : juce::jmin (from + 1, count);
+
+    for (int k = from; k < to; ++k)
+    {
+        auto& kg = copy->keygroups[static_cast<size_t> (k)];
+        switch (p)
+        {
+            case s950::KeygroupParam::Zone1Filter:   kg.zoneFilter   = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::Zone1Loudness: kg.zoneLoudness = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::VcfAmount:     kg.vcfAmount    = juce::jlimit (-50, 50, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::VcaAttack:     kg.vcaAttack    = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VcaDecay:      kg.vcaDecay     = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VcaSustain:    kg.vcaSustain   = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VcaRelease:    kg.vcaRelease   = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VcfAttack:     kg.vcfAttack    = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::VcfDecay:      kg.vcfDecay     = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::VcfSustain:    kg.vcfSustain   = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::VcfRelease:    kg.vcfRelease   = juce::jlimit (0, 99, value); kg.vcfWritten = true; break;
+            case s950::KeygroupParam::LfoRate:       kg.lfoRate      = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::LfoDepth:      kg.lfoDepth     = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::LfoDelay:      kg.lfoDelay     = juce::jlimit (0, 99, value); break;
+            case s950::KeygroupParam::VelToFilter:   kg.velToFilter  = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::VelToLoudness: kg.velToLoudness = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::KeyToFilter:   kg.keyToFilter  = juce::jlimit (-50, 50, value); break;
+            case s950::KeygroupParam::LowKey:        kg.lowKey       = juce::jlimit (0, 127, value); break;
+            case s950::KeygroupParam::HighKey:       kg.highKey      = juce::jlimit (0, 127, value); break;
+            default: break;
+        }
+    }
+
+    patch = copy;
+    sendPatch();
+    ++editRevision;
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails {}.withNonParameterStateChanged (true));
+}
+
+void VirtualS950Processor::triggerPreviewNote (int note, int velocity)
+{
+    if (engine != nullptr)
+    {
+        engine->noteOn (juce::jlimit (0, 127, note), juce::jlimit (1, 127, velocity), 0);
+        holdNote (note, true);
+        midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
+    }
+}
+
+void VirtualS950Processor::releasePreviewNote (int note)
+{
+    if (engine != nullptr)
+    {
+        engine->noteOff (juce::jlimit (0, 127, note), 0);
+        holdNote (note, false);
+    }
 }
 
 void VirtualS950Processor::getStateInformation (juce::MemoryBlock& destination)

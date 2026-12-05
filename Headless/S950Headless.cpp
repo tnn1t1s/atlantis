@@ -1,9 +1,6 @@
 #include "S950Headless.h"
 #include "AudioMetrics.h"
-#include "InputStage.h"
-#include "TimeStretch.h"
-#include "MiniJson.h"
-#include "WavIO.h"
+#include "ProgramLoader.h"
 
 #include "../Plugin/Source/S950/Engine.h"
 
@@ -15,12 +12,7 @@ namespace s950::headless
 {
     namespace
     {
-        struct SampleView
-        {
-            const float* data       = nullptr;
-            int          length     = 0;
-            int          sampleRate = 44100;
-        };
+        using SampleView = MemorySampleView;
 
         void copyError (const std::string& msg, char* buf, int len)
         {
@@ -127,60 +119,6 @@ namespace s950::headless
             return true;
         }
 
-        void parseInputStage (const Json* obj, InputStageConfig& cfg)
-        {
-            if (obj == nullptr || ! obj->isObject()) return;
-            cfg.enabled          = obj->getBool   ("enabled", true);
-            cfg.targetSampleRate = obj->getNumber ("sample_rate", cfg.targetSampleRate);
-            cfg.inputGainDb      = obj->getNumber ("input_gain_db", cfg.inputGainDb);
-            cfg.clipKnee         = obj->getNumber ("clip_knee", cfg.clipKnee);
-            cfg.asymmetry        = obj->getNumber ("asymmetry", cfg.asymmetry);
-            cfg.antiAliasFilter  = obj->getBool   ("anti_alias", cfg.antiAliasFilter);
-            cfg.bitDepth         = obj->getInt    ("bit_depth", cfg.bitDepth);
-            cfg.noiseFloorDb     = obj->getNumber ("noise_floor_db", cfg.noiseFloorDb);
-        }
-
-        void parseTimeStretch (const Json* obj, TimeStretchConfig& cfg)
-        {
-            if (obj == nullptr || ! obj->isObject()) return;
-            cfg.enabled      = obj->getBool   ("enabled", true);
-            const std::string mode = obj->getString ("mode", cfg.intelligent ? "intell" : "cyclic");
-            cfg.intelligent  = (mode == "intell");
-            cfg.ratio        = obj->getNumber ("ratio", cfg.ratio);
-            cfg.cycleSamples = obj->getInt    ("cycle_samples", cfg.cycleSamples);
-            cfg.width        = obj->getInt    ("width", cfg.width);
-            cfg.qual         = obj->getInt    ("qual", cfg.qual);
-            cfg.cleanLag     = obj->getBool   ("clean", cfg.cleanLag);
-        }
-
-        void applyTrimsFromJson (const Json& root, s950::Engine& engine)
-        {
-            const Json* tr = root.get ("trims");
-            if (tr == nullptr || ! tr->isObject()) return;
-
-            engine.trims.cutoff.store        (static_cast<float> (tr->getNumber ("cutoff", 0.0)));
-            engine.trims.amount.store        (static_cast<float> (tr->getNumber ("amount", 0.0)));
-            engine.trims.vcaAttack.store     (static_cast<float> (tr->getNumber ("vca_attack", 0.0)));
-            engine.trims.vcaDecay.store      (static_cast<float> (tr->getNumber ("vca_decay", 0.0)));
-            engine.trims.vcaSustain.store    (static_cast<float> (tr->getNumber ("vca_sustain", 0.0)));
-            engine.trims.vcaRelease.store    (static_cast<float> (tr->getNumber ("vca_release", 0.0)));
-            engine.trims.vcfAttack.store     (static_cast<float> (tr->getNumber ("vcf_attack", 0.0)));
-            engine.trims.vcfDecay.store      (static_cast<float> (tr->getNumber ("vcf_decay", 0.0)));
-            engine.trims.vcfSustain.store    (static_cast<float> (tr->getNumber ("vcf_sustain", 0.0)));
-            engine.trims.vcfRelease.store    (static_cast<float> (tr->getNumber ("vcf_release", 0.0)));
-            engine.trims.lfoRate.store       (static_cast<float> (tr->getNumber ("lfo_rate", 0.0)));
-            engine.trims.lfoDepth.store      (static_cast<float> (tr->getNumber ("lfo_depth", 0.0)));
-            engine.trims.lfoDelay.store      (static_cast<float> (tr->getNumber ("lfo_delay", 0.0)));
-            engine.trims.velToFilter.store   (static_cast<float> (tr->getNumber ("vel_to_filter", 0.0)));
-            engine.trims.velToLoudness.store (static_cast<float> (tr->getNumber ("vel_to_loudness", 0.0)));
-            engine.trims.resonance.store     (static_cast<float> (tr->getNumber ("resonance", 0.0)));
-            engine.trims.lfoShape.store      (static_cast<float> (tr->getNumber ("lfo_shape", 0.0)));
-            engine.trims.lfoToFilter.store   (static_cast<float> (tr->getNumber ("lfo_to_filter", 0.0)));
-        }
-    }
-
-    namespace
-    {
         bool renderOfflineCore (const std::string& programJson,
                                 const std::string& midiJson,
                                 const std::unordered_map<std::string, SampleView>& memorySamples,
@@ -198,173 +136,13 @@ namespace s950::headless
             return false;
         }
 
+        LoadedProgram loaded;
+        if (! loadProgramFromJson (prog, memorySamples, loaded, error))
+            return false;
+
         const double sampleRate = options.sampleRate > 0.0
                                     ? options.sampleRate
-                                    : prog.getNumber ("sample_rate", 44100.0);
-
-        // Cache disk WAVs so multiple keygroups slicing the same break only read it once.
-        std::unordered_map<std::string, WavData> wavCache;
-
-        auto resolveSample = [&] (const std::string& ref, const float*& ptr, int& len, int& sr) -> bool
-        {
-            auto mit = memorySamples.find (ref);
-            if (mit != memorySamples.end())
-            {
-                ptr = mit->second.data;
-                len = mit->second.length;
-                sr  = mit->second.sampleRate;
-                return true;
-            }
-
-            auto wit = wavCache.find (ref);
-            if (wit == wavCache.end())
-            {
-                WavData wd;
-                if (! readWav (ref, wd, true, error))
-                    return false;
-                wit = wavCache.emplace (ref, std::move (wd)).first;
-            }
-
-            ptr = wit->second.samples.data();
-            len = static_cast<int> (wit->second.samples.size());
-            sr  = wit->second.sampleRate;
-            return true;
-        };
-
-        auto patch = std::make_shared<s950::Patch>();
-        patch->name                = prog.getString ("name", "HEADLESS");
-        patch->positionalCrossfade = prog.getBool ("positional_crossfade", false);
-
-        const Json* kgs = prog.get ("keygroups");
-        if (kgs == nullptr || ! kgs->isArray())
-        {
-            error = "Program JSON must contain a 'keygroups' array";
-            return false;
-        }
-
-        InputStageConfig defaultInputStage;
-        parseInputStage (prog.get ("input_stage"), defaultInputStage);
-        TimeStretchConfig defaultStretch;
-        parseTimeStretch (prog.get ("timestretch"), defaultStretch);
-
-        int kgIdx = 0;
-        for (const Json& k : kgs->arr)
-        {
-            if (! k.isObject())
-            {
-                error = "Each keygroup must be a JSON object";
-                return false;
-            }
-
-            const std::string sampleRef = k.getString ("sample", "");
-            if (sampleRef.empty())
-            {
-                error = "Keygroup " + std::to_string (kgIdx) + " missing 'sample'";
-                return false;
-            }
-
-            const float* srcPtr = nullptr;
-            int srcLen = 0, srcRate = 44100;
-            if (! resolveSample (sampleRef, srcPtr, srcLen, srcRate))
-                return false;
-
-            const int startFrame = std::max (0, std::min (srcLen, k.getInt ("start_frame", 0)));
-            const int endFrame   = k.has ("end_frame")
-                                     ? std::max (startFrame, std::min (srcLen, k.getInt ("end_frame", srcLen)))
-                                     : srcLen;
-
-            InputStageConfig kgInput = defaultInputStage;
-            parseInputStage (k.get ("input_stage"), kgInput);
-            TimeStretchConfig kgStretch = defaultStretch;
-            parseTimeStretch (k.get ("timestretch"), kgStretch);
-
-            auto sound = std::make_shared<s950::Sound>();
-            sound->name       = k.getString ("name", sampleRef);
-            sound->rootPitch  = k.getNumber ("root_pitch", 60.0);
-
-            int effectiveRate = srcRate;
-            if (kgInput.enabled)
-            {
-                processInputStage (srcPtr + startFrame, endFrame - startFrame, srcRate,
-                                   kgInput, sound->audio, effectiveRate);
-            }
-            else
-            {
-                sound->audio.assign (srcPtr + startFrame, srcPtr + endFrame);
-            }
-
-            double stretchScale = 1.0;
-            if (kgStretch.enabled && std::abs (kgStretch.ratio - 1.0) >= 1e-4)
-            {
-                std::vector<float> stretched;
-                processTimeStretch (sound->audio, effectiveRate, kgStretch, stretched);
-                stretchScale = static_cast<double> (stretched.size())
-                             / static_cast<double> (std::max<size_t> (1, sound->audio.size()));
-                sound->audio = std::move (stretched);
-            }
-
-            sound->sourceRate = k.getInt ("source_rate", effectiveRate);
-
-            const int sliceLen = static_cast<int> (sound->audio.size());
-            const double loopScale = (kgInput.enabled && srcRate > 0
-                                       ? static_cast<double> (effectiveRate) / static_cast<double> (srcRate)
-                                       : 1.0) * stretchScale;
-            sound->loops       = k.getBool ("loops", false);
-            sound->alternates  = k.getBool ("alternates", false);
-            sound->loopFrom    = std::max (0, std::min (sliceLen, static_cast<int> (std::llround (k.getInt ("loop_from", 0) * loopScale))));
-            sound->loopTo      = k.has ("loop_to")
-                                   ? std::max (sound->loopFrom, std::min (sliceLen, static_cast<int> (std::llround (k.getInt ("loop_to", endFrame - startFrame) * loopScale))))
-                                   : sliceLen;
-            sound->loopSmoothed = 0; // raw hardware splice by default
-
-            s950::KeygroupPatch kg;
-            kg.keygroupIndex      = kgIdx++;
-            kg.lowKey             = k.getInt ("low_key", 0);
-            kg.highKey            = k.getInt ("high_key", 127);
-            kg.velocityFrom       = k.getInt ("velocity_from", 0);
-            kg.velocityTo         = k.getInt ("velocity_to", 127);
-            kg.sound              = sound;
-
-            kg.vcaAttack          = k.getInt ("vca_attack", 0);
-            kg.vcaDecay           = k.getInt ("vca_decay", 0);
-            kg.vcaSustain         = k.getInt ("vca_sustain", 99);
-            kg.vcaRelease         = k.getInt ("vca_release", 0);
-            kg.vcfAttack          = k.getInt ("vcf_attack", 0);
-            kg.vcfDecay           = k.getInt ("vcf_decay", 0);
-            kg.vcfSustain         = k.getInt ("vcf_sustain", 99);
-            kg.vcfRelease         = k.getInt ("vcf_release", 0);
-            kg.vcfWritten         = k.getBool ("vcf_written", true);
-            kg.vcfAmount          = k.getInt ("vcf_amount", 0);
-
-            kg.velToFilter        = k.getInt ("vel_to_filter", 0);
-            kg.keyToFilter        = k.getInt ("key_to_filter", 0);
-            kg.velToLoudness      = k.getInt ("vel_to_loudness", 0);
-            kg.velToAttack        = k.getInt ("vel_to_attack", 0);
-            kg.velToRelease       = k.getInt ("vel_to_release", 0);
-            kg.velocityReleaseOn  = k.getBool ("velocity_release_on", false);
-
-            kg.warpVelocity       = k.getInt ("warp_velocity", 0);
-            kg.warpDepth          = k.getInt ("warp_depth", 0);
-            kg.warpTime           = k.getInt ("warp_time", 0);
-
-            kg.outputPort         = k.getInt ("output_port", 0);
-            kg.lfoDelay           = k.getInt ("lfo_delay", 0);
-            kg.lfoRate            = k.getInt ("lfo_rate", 0);
-            kg.lfoDepth           = k.getInt ("lfo_depth", 0);
-            kg.lfoModwheelDepth   = k.getInt ("lfo_modwheel_depth", 0);
-            kg.lfoAftertouchDepth = k.getInt ("lfo_aftertouch_depth", 0);
-            kg.lfoDesync          = k.getBool ("lfo_desync", true);
-
-            kg.zoneFilter         = k.getInt ("zone_filter", 99);
-            kg.zoneLoudness       = k.getInt ("zone_loudness", 0);
-            kg.zoneTranspose      = k.getNumber ("zone_transpose", 0.0);
-
-            kg.constantPitch      = k.getBool ("constant_pitch", false);
-            kg.oneShot            = k.getBool ("one_shot", false);
-            kg.chokeGroup         = k.getInt ("choke_group", 0);
-
-            patch->keygroups.push_back (std::move (kg));
-        }
+                                    : loaded.sampleRate;
 
         // Parse MIDI events (either from separate midiJson or embedded "midi" array in programJson).
         std::vector<MidiEvent> events;
@@ -382,7 +160,7 @@ namespace s950::headless
             if (! parseMidiArray (*arr, sampleRate, events, error))
                 return false;
         }
-        else if (const Json* embedded = prog.get ("midi"))
+        else if (const Json* embedded = prog.get ("midi"); embedded != nullptr && embedded->isArray())
         {
             if (! parseMidiArray (*embedded, sampleRate, events, error))
                 return false;
@@ -408,17 +186,7 @@ namespace s950::headless
         }
 
         s950::Engine engine (sampleRate);
-        engine.gain.store (static_cast<float> (prog.getNumber ("gain", 0.7)));
-        engine.bendRange.store (prog.getNumber ("bend_range", 2.0));
-        const std::string dacModeStr = prog.getString ("dac_mode", "linear");
-        engine.dacMode.store (dacModeStr == "zoh" ? 1 : 0);
-        engine.dacOversample.store (prog.getInt ("dac_oversample", 2));
-        engine.filterSaturation.store (static_cast<float> (prog.getNumber ("filter_saturation", 0.0)));
-        engine.outputDrive.store (static_cast<float> (prog.getNumber ("output_drive", 0.0)));
-        if (prog.has ("voice_limit"))
-            engine.setVoiceLimit (prog.getInt ("voice_limit", s950::Engine::Polyphony), 0);
-        applyTrimsFromJson (prog, engine);
-        engine.setPatch (patch);
+        applyLoadedProgramToEngine (loaded, engine);
 
         float* leftPtr  = directLeft;
         float* rightPtr = options.stereo ? directRight : nullptr;

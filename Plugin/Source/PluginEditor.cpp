@@ -1,1408 +1,1319 @@
 #include "PluginEditor.h"
-#include "NativeFileDialog.h"
 
-#include <algorithm>
-
-/*
- * Where the file browser was last pointed, kept between one disk and the next.
- *
- * WHY THIS IS NOT IN THE PLUGIN'S STATE
- *
- * A plugin's state travels with the song. A folder saved there would come back weeks
- * later, in somebody else's session, as an answer to a question nobody had asked - and an
- * instance freshly added to a new project would have no answer at all, which is exactly
- * the case where being sent to the right shelf matters most. So it lives in the plugin's
- * own settings file instead, beside the machine's other application data, where every
- * instance in every host shares the one answer.
- *
- * The file is opened for each read and each write rather than held. This happens when
- * somebody clicks a button, not in any loop, and two instances writing it at once means
- * the later one wins - which for "the last folder" is the right answer anyway.
- */
-namespace
-{
-    const char* const lastFolderKey = "lastDiskFolder";
-
-    std::unique_ptr<juce::PropertiesFile> pluginSettings()
-    {
-        juce::PropertiesFile::Options options;
-        // Renamed with the product. All it holds is the last folder a disk came from, so
-        // starting afresh after the rename costs one extra click, once.
-        options.applicationName     = "Mz950";
-        options.filenameSuffix      = "settings";
-        options.folderName          = "Mz950";
-        options.osxLibrarySubFolder = "Application Support";
-
-        return std::make_unique<juce::PropertiesFile> (options);
-    }
-
-    juce::File rememberedDiskFolder()
-    {
-        const auto path = pluginSettings()->getValue (lastFolderKey);
-        if (path.isEmpty()) return {};
-
-        const juce::File folder (path);
-        return folder.isDirectory() ? folder : juce::File();
-    }
-
-    void rememberDiskFolder (const juce::File& folder)
-    {
-        if (! folder.isDirectory()) return;
-
-        auto settings = pluginSettings();
-        settings->setValue (lastFolderKey, folder.getFullPathName());
-        settings->saveIfNeeded();
-    }
-
-    /*
-     * The sound library the installer left on this machine, if it did.
-     *
-     * First use is the case that matters: somebody has just installed this, has never owned
-     * an S950 floppy in their life, and presses Load disk. Sending them to an empty Documents
-     * folder invites the conclusion that the plugin is broken. Sending them to the disks that
-     * were installed alongside it means the first thing they do makes a noise.
-     *
-     * The path comes from the installer rather than being guessed at, because {app} is the
-     * user's choice and Program Files is only the default.
-     */
-    juce::File installedLibrary()
-    {
-       #if JUCE_WINDOWS
-        // Per-user install first, then machine-wide - the order Inno's HKA resolves in. The
-        // Mz950 keys first; the VirtualS950 ones are what an install from before the rename
-        // wrote, and its library is still just as much where it said.
-        const char* const keys[] =
-        {
-            "HKEY_CURRENT_USER\\Software\\Mz950\\DiskLibrary",
-            "HKEY_LOCAL_MACHINE\\Software\\Mz950\\DiskLibrary",
-            "HKEY_CURRENT_USER\\Software\\VirtualS950\\DiskLibrary",
-            "HKEY_LOCAL_MACHINE\\Software\\VirtualS950\\DiskLibrary"
-        };
-
-        for (const auto* key : keys)
-        {
-            const auto path = juce::WindowsRegistry::getValue (key);
-            if (path.isEmpty()) continue;
-
-            const juce::File folder (path);
-            if (folder.isDirectory()) return folder;
-        }
-       #else
-        /*
-         * No registry, and no installer to write one: on a Mac the zip's install.sh copies
-         * the disks to a fixed place, per user first and then for the whole machine, and
-         * this looks there. Linux gets the XDG equivalent, for whoever builds it there.
-         */
-        const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
-
-        const juce::File places[] =
-        {
-           #if JUCE_MAC
-            home.getChildFile ("Library/Application Support/Mz950/Disks"),
-            juce::File ("/Library/Application Support/Mz950/Disks")
-           #else
-            home.getChildFile (".local/share/Mz950/Disks"),
-            juce::File ("/usr/share/Mz950/Disks")
-           #endif
-        };
-
-        for (const auto& folder : places)
-            if (folder.isDirectory()) return folder;
-       #endif
-
-        return {};
-    }
-}
-
-// ============================================================================ envelopes
+#include <cmath>
 
 namespace
 {
-    // The shape's own colours, kept together so the two graphs cannot drift apart.
-    // The graph is an OFFSET control, so it draws in cyan like the knobs beside it; amber
-    // is kept for what is on the disk, which this is not. See Look.h.
-    const juce::Colour envBack   { 0xff17191d };
-    const juce::Colour envGrid   { 0xff2b2f36 };
-    const juce::Colour envLine   = look::perform;
-    const juce::Colour envHandle = look::text;
-    const juce::Colour envFaint  = look::dim;
+    // Authentic Akai S950 1988 palette (matching docs/ui/atlantis-s950-plugin-mockup.svg)
+    const juce::Colour kHeaderBg       { 0xff14181e };
+    const juce::Colour kHeaderBorder   { 0xff2b333e };
+    const juce::Colour kFaceplateTop   { 0xffeceef0 };
+    const juce::Colour kFaceplateBot   { 0xffd7dce0 };
+    const juce::Colour kFaceplateInk   { 0xff21262d };
+    const juce::Colour kFaceplateMuted { 0xff5a636e };
+    const juce::Colour kRackEarBg      { 0xff262c34 };
+    const juce::Colour kBayBg          { 0xff232931 };
+    const juce::Colour kBayBorder      { 0xff3a4452 };
+    const juce::Colour kLcdBezel       { 0xff171c22 };
+    const juce::Colour kLcdScreen      { 0xff0d3128 };
+    const juce::Colour kLcdText        { 0xff74ffd8 };
+    const juce::Colour kLcdDim         { 0xff3b8f7a };
+    const juce::Colour kLedRedOn       { 0xffff3b30 };
+    const juce::Colour kLedRedOff      { 0xff4c2424 };
+    const juce::Colour kKeySlate       { 0xff46566a };
+    const juce::Colour kKeySlateHi     { 0xff5c7089 };
+    const juce::Colour kKeyAccent      { 0xffd94e34 };
+    const juce::Colour kInspectorBg    { 0xff181c22 };
+    const juce::Colour kInspectorCard  { 0xff212730 };
+    const juce::Colour kMintAccent     { 0xff4de8be };
+    const juce::Colour kAmberAccent    { 0xfff5b942 };
 
-    /*
-     * The readout has to be READ. It was the same grey as the hints around it, on a dark
-     * panel, at eleven points - which is fine for something you glance past and no use at
-     * all for the four numbers the graph exists to tell you.
-     */
-    const juce::Colour envText { 0xffd6dde8 };
-
-    /*
-     * How much of the width each stage may take.
-     *
-     * The sustain is a level, not a time, so it gets a fixed plateau to be drawn along
-     * rather than a share of the width that grows and shrinks.
-     */
-    constexpr float stageWidth = 0.26f;
-    constexpr float holdWidth  = 0.16f;
-
-    constexpr float handleSize = 7.0f;
-
-    /*
-     * The shortest a stage is ever DRAWN, as a fraction of its own width.
-     *
-     * A stage of zero is the common case - most of the library has an instant attack and no
-     * decay - and drawn honestly it puts that stage's corner exactly on top of the one
-     * before it, where it cannot be grabbed. That is not a small blemish: with decay at 0,
-     * decay AND sustain both hid under the attack handle, so three of the four stages were
-     * unreachable and the only way back was a controller.
-     *
-     * So every stage keeps a sliver of width whatever it holds. The shape then tells a small
-     * lie about a stage of zero, which is why the numbers are printed above it, and it is the
-     * same lie every hardware editor tells for the same reason.
-     */
-    constexpr float minStage = 0.18f;
-}
-
-EnvelopeEditor::EnvelopeEditor (VirtualS950Processor& p, bool isFilter)
-    : processor (p), filter (isFilter)
-{
-    base = processor.getEnvelope (filter);
-    startTimerHz (20);
-}
-
-juce::RangedAudioParameter* EnvelopeEditor::parameterFor (const char* stage) const
-{
-    return processor.parameters.getParameter (juce::String (filter ? "vcf" : "vca") + stage);
-}
-
-EnvelopeEditor::Shown EnvelopeEditor::shown() const
-{
-    auto valueOf = [this] (const char* stage, int keygroupValue)
+    juce::String midiNoteName (int note)
     {
-        auto* p = parameterFor (stage);
-        const double trim = p != nullptr ? p->convertFrom0to1 (p->getValue()) : 0.0;
-        return juce::jlimit (0.0, 99.0, keygroupValue + trim);
-    };
-
-    return { valueOf ("Attack",  base.attack),
-             valueOf ("Decay",   base.decay),
-             valueOf ("Sustain", base.sustain),
-             base.hasRelease ? valueOf ("Release", base.release) : 0.0 };
-}
-
-void EnvelopeEditor::cornerPoints (juce::Point<float>* into) const
-{
-    auto r = getLocalBounds().toFloat().reduced (handleSize + 2.0f);
-    const auto s = shown();
-
-    const float top    = r.getY();
-    const float bottom = r.getBottom();
-    const float height = r.getHeight();
-
-    auto along = [&r] (double stored)
-    {
-        return r.getWidth() * stageWidth
-             * juce::jmax (minStage, (float) (stored / 99.0));
-    };
-
-    const float xAttack = r.getX() + along (s.attack);
-    const float xDecay  = xAttack  + along (s.decay);
-
-    /*
-     * With no release stage there is nothing after the sustain, so the plateau runs to the
-     * edge instead of stopping a sixth of the way across and leaving the graph looking
-     * broken. The filter envelope simply holds where it is until the note ends, and that is
-     * what a line to the edge says.
-     */
-    const float xHold    = base.hasRelease ? xDecay + r.getWidth() * holdWidth : r.getRight();
-    const float xRelease = xHold + (base.hasRelease ? along (s.release) : 0.0f);
-
-    const float ySustain = bottom - height * (float) (s.sustain / 99.0);
-
-    into[0] = { xAttack,  top };
-    into[1] = { xDecay,   ySustain };
-    into[2] = { xRelease, base.hasRelease ? bottom : ySustain };
-    into[3] = { xHold,    ySustain };          // where the plateau ends; not draggable
-}
-
-EnvelopeEditor::Drags EnvelopeEditor::dragsFor (Corner c) const
-{
-    switch (c)
-    {
-        case attackCorner:  return { "Attack",  nullptr };
-        case decayCorner:   return { "Decay",   "Sustain" };   // sideways and up, together
-        case releaseCorner: return { "Release", nullptr };
-        default:            return { nullptr,   nullptr };
-    }
-}
-
-/*
- * The NEAREST corner within reach, not the first one found.
- *
- * First-found is what made three stages ungrabbable: with a decay of 0 the decay corner sits
- * exactly on the attack corner, and attack was simply earlier in the list, so it won every
- * time. Minimum stage widths keep them apart now, and taking the nearest means a tie can
- * never be settled by declaration order again.
- */
-EnvelopeEditor::Corner EnvelopeEditor::cornerAt (juce::Point<float> where) const
-{
-    juce::Point<float> p[4];
-    cornerPoints (p);
-
-    Corner best = none;
-    float  nearest = handleSize * 2.2f;
-
-    for (int i = 0; i <= releaseCorner; ++i)
-    {
-        if (i == releaseCorner && ! base.hasRelease) continue;
-
-        const float d = where.getDistanceFrom (p[i]);
-        if (d <= nearest) { nearest = d; best = (Corner) i; }
+        static const char* names[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        note = juce::jlimit (0, 127, note);
+        return juce::String (names[note % 12]) + juce::String ((note / 12) - 2);
     }
 
-    return best;
-}
-
-void EnvelopeEditor::paint (juce::Graphics& g)
-{
-    auto all = getLocalBounds().toFloat();
-
-    g.setColour (envBack);
-    g.fillRoundedRectangle (all, 3.0f);
-
-    juce::Point<float> p[4];
-    cornerPoints (p);
-
-    auto r = getLocalBounds().toFloat().reduced (handleSize + 2.0f);
-
-    // a floor and a ceiling to read the shape against
-    g.setColour (envGrid);
-    g.drawHorizontalLine ((int) r.getY(), r.getX(), r.getRight());
-    g.drawHorizontalLine ((int) r.getBottom(), r.getX(), r.getRight());
-
-    juce::Path shape;
-    shape.startNewSubPath (r.getX(), r.getBottom());
-    shape.lineTo (p[0]);                       // up the attack
-    shape.lineTo (p[1]);                       // down the decay to the sustain
-    shape.lineTo (p[3]);                       // along the sustain
-    shape.lineTo (p[2]);                       // and away
-
-    g.setColour (envLine.withAlpha (0.14f));
+    void styleHardwareKnob (juce::Slider& s, juce::Label& l, const juce::String& caption,
+                            double minV, double maxV, double step, juce::Colour textCol)
     {
-        juce::Path filled (shape);
-        filled.lineTo (p[2].x, r.getBottom());
-        filled.lineTo (r.getX(), r.getBottom());
-        filled.closeSubPath();
-        g.fillPath (filled);
+        s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 52, 15);
+        s.setRange (minV, maxV, step);
+        s.setColour (juce::Slider::rotarySliderFillColourId,    kMintAccent);
+        s.setColour (juce::Slider::rotarySliderOutlineColourId, juce::Colour (0xff394350));
+        s.setColour (juce::Slider::thumbColourId,               juce::Colours::white);
+        s.setColour (juce::Slider::textBoxTextColourId,         textCol);
+        s.setColour (juce::Slider::textBoxOutlineColourId,      juce::Colours::transparentBlack);
+        s.setColour (juce::Slider::textBoxBackgroundColourId,   juce::Colours::transparentBlack);
+
+        l.setText (caption, juce::dontSendNotification);
+        l.setJustificationType (juce::Justification::centred);
+        l.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+        l.setColour (juce::Label::textColourId, textCol);
     }
 
-    g.setColour (envLine);
-    g.strokePath (shape, juce::PathStrokeType (2.0f));
-
-    for (int i = 0; i <= releaseCorner; ++i)
+    void styleInspectorSlider (juce::Slider& s, juce::Label& l)
     {
-        if (i == releaseCorner && ! base.hasRelease)
-            continue;
+        s.setSliderStyle (juce::Slider::LinearHorizontal);
+        s.setTextBoxStyle (juce::Slider::TextBoxRight, false, 48, 20);
+        s.setColour (juce::Slider::trackColourId,             kMintAccent);
+        s.setColour (juce::Slider::backgroundColourId,        juce::Colour (0xff2d3540));
+        s.setColour (juce::Slider::thumbColourId,             juce::Colours::white);
+        s.setColour (juce::Slider::textBoxTextColourId,       kLcdText);
+        s.setColour (juce::Slider::textBoxBackgroundColourId, kLcdScreen);
+        s.setColour (juce::Slider::textBoxOutlineColourId,    kBayBorder);
 
-        const bool lit = (dragging == i) || (dragging == none && hovering == i);
-        const float size = handleSize * (lit ? 1.25f : 1.0f);
-
-        g.setColour (envHandle);
-        g.fillRect (juce::Rectangle<float> (size, size).withCentre (p[i]));
-
-        if (lit)
-        {
-            g.setColour (juce::Colours::white);
-            g.drawRect (juce::Rectangle<float> (size, size).withCentre (p[i]), 1.0f);
-        }
+        l.setJustificationType (juce::Justification::centredLeft);
+        l.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+        l.setColour (juce::Label::textColourId, juce::Colour (0xffd2dae4));
     }
 
-    /*
-     * An S900 programme never wrote its four filter bytes, so it has no envelope of its own.
-     * It is still shown and still editable - starting from a flat one that moves nothing -
-     * because refusing to draw it left those programmes with four controls that did nothing
-     * and no way to tell why. What it does say is that the shape came from nowhere.
-     */
-    if (! base.written)
+    void styleActionButton (juce::TextButton& b, juce::Colour bg, juce::Colour fg = juce::Colours::white)
     {
-        g.setColour (envFaint);
-        g.setFont (look::font (11.0f));
-        g.drawText ("none on the disk - dial in an amount",
-                    r.removeFromBottom (16.0f), juce::Justification::centredRight);
+        b.setColour (juce::TextButton::buttonColourId,   bg);
+        b.setColour (juce::TextButton::buttonOnColourId, bg.brighter (0.15f));
+        b.setColour (juce::TextButton::textColourOffId,  fg);
+        b.setColour (juce::TextButton::textColourOnId,   fg);
     }
-
-    /*
-     * What the corners read, so the graph is not only a picture.
-     *
-     * On a chip of its own, because the shape goes wherever the envelope says and any fixed
-     * corner of this component is somewhere the line sometimes is - an instant attack with
-     * full sustain puts it straight through the top-left, which is where this used to sit.
-     */
-    const auto s = shown();
-
-    // roundToInt, not String(v, 0): with zero decimal places JUCE prints the shortest form
-    // that round-trips, which put "A 76.1539" on screen where "A 76" was meant.
-    juce::String text = "A " + juce::String (juce::roundToInt (s.attack))
-                      + "   D " + juce::String (juce::roundToInt (s.decay))
-                      + "   S " + juce::String (juce::roundToInt (s.sustain));
-    if (base.hasRelease)
-        text += "   R " + juce::String (juce::roundToInt (s.release));
-
-    g.setFont (look::bold (11.5f));
-    const int wide = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), text);
-    auto chip = juce::Rectangle<int> (wide + 14, 18)
-                    .withPosition (getLocalBounds().getRight() - wide - 20, 5);
-
-    g.setColour (envBack.withAlpha (0.92f));
-    g.fillRoundedRectangle (chip.toFloat(), 3.0f);
-    g.setColour (envGrid);
-    g.drawRoundedRectangle (chip.toFloat(), 3.0f, 1.0f);
-
-    g.setColour (envText);
-    g.drawText (text, chip, juce::Justification::centred);
 }
-
-void EnvelopeEditor::mouseMove (const juce::MouseEvent& e)
-{
-    const auto was = hovering;
-    hovering = cornerAt (e.position);
-    if (hovering != was) repaint();
-}
-
-void EnvelopeEditor::mouseExit (const juce::MouseEvent&)
-{
-    if (hovering != none) { hovering = none; repaint(); }
-}
-
-void EnvelopeEditor::mouseDown (const juce::MouseEvent& e)
-{
-    dragging = cornerAt (e.position);
-    if (dragging == none) return;
-
-    // One gesture for the whole drag, so a host records it as one move rather than as a
-    // hundred, and an undo step is the drag rather than the last pixel of it.
-    gestureOpen = true;
-
-    const auto d = dragsFor (dragging);
-    if (d.alongX) if (auto* p = parameterFor (d.alongX)) p->beginChangeGesture();
-    if (d.upY)    if (auto* p = parameterFor (d.upY))    p->beginChangeGesture();
-
-    repaint();
-}
-
-void EnvelopeEditor::mouseDrag (const juce::MouseEvent& e)
-{
-    if (dragging == none) return;
-
-    auto r = getLocalBounds().toFloat().reduced (handleSize + 2.0f);
-    if (r.getWidth() <= 0 || r.getHeight() <= 0) return;
-
-    juce::Point<float> p[4];
-    cornerPoints (p);
-
-    const float perStage = r.getWidth() * stageWidth;
-    const auto  d = dragsFor (dragging);
-
-    // Each corner measures from where the one before it ended, so dragging decay does not
-    // fight attack - which is what makes the shape feel jointed rather than elastic.
-    if (d.alongX != nullptr)
-    {
-        const float from = dragging == attackCorner  ? r.getX()
-                         : dragging == decayCorner   ? p[0].x
-                                                     : p[3].x;
-
-        const int which = dragging == attackCorner ? base.attack
-                        : dragging == decayCorner  ? base.decay
-                                                   : base.release;
-
-        trimTo (d.alongX, which, (e.position.x - from) / perStage * 99.0, true);
-    }
-
-    if (d.upY != nullptr)
-        trimTo (d.upY, base.sustain,
-                (r.getBottom() - e.position.y) / r.getHeight() * 99.0, true);
-
-    repaint();
-}
-
-void EnvelopeEditor::mouseUp (const juce::MouseEvent&)
-{
-    if (! gestureOpen) { dragging = none; return; }
-
-    const auto d = dragsFor (dragging);
-    if (d.alongX) if (auto* p = parameterFor (d.alongX)) p->endChangeGesture();
-    if (d.upY)    if (auto* p = parameterFor (d.upY))    p->endChangeGesture();
-
-    gestureOpen = false;
-    dragging = none;
-    repaint();
-}
-
-/// Double-click a corner to put its stage back to whatever the disk says.
-void EnvelopeEditor::mouseDoubleClick (const juce::MouseEvent& e)
-{
-    const auto corner = cornerAt (e.position);
-    if (corner == none) return;
-
-    auto zero = [this] (const char* stage)
-    {
-        if (auto* p = parameterFor (stage))
-        {
-            p->beginChangeGesture();
-            p->setValueNotifyingHost (p->convertTo0to1 (0.0f));
-            p->endChangeGesture();
-        }
-    };
-
-    const auto d = dragsFor (corner);
-    if (d.alongX) zero (d.alongX);
-    if (d.upY)    zero (d.upY);
-
-    repaint();
-}
-
-void EnvelopeEditor::trimTo (const char* stage, int keygroupValue, double value, bool)
-{
-    auto* p = parameterFor (stage);
-    if (p == nullptr) return;
-
-    // The control is an offset, so what goes in is the distance from where the programme
-    // already is - and it cannot ask for more than the range allows.
-    const double wanted = juce::jlimit (0.0, 99.0, value);
-    const float  trim   = (float) juce::jlimit (-99.0, 99.0, wanted - keygroupValue);
-
-    p->setValueNotifyingHost (p->convertTo0to1 (trim));
-}
-
-void EnvelopeEditor::timerCallback()
-{
-    // The programme can change under this window, and so can the parameters - from a
-    // controller, an automation lane, or the host restoring a session.
-    const auto now = processor.getEnvelope (filter);
-
-    const bool moved = now.attack != base.attack || now.decay != base.decay
-                    || now.sustain != base.sustain || now.release != base.release
-                    || now.written != base.written;
-
-    base = now;
-    if (moved) { repaint(); return; }
-
-    // Otherwise repaint anyway, cheaply: the trims move without anything telling us.
-    repaint();
-}
-
-// ============================================================================== the window
 
 VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
-    // Before any child is made, so every one of them is born wearing it.
-    setLookAndFeel (&lookAndFeel);
+    setSize (1060, 650);
 
-    /*
-     * The panels go in first, so they sit BEHIND the controls laid out on top of them -
-     * z-order is the order of adding, and a panel that arrived after its knobs would cover
-     * them. They are only decoration and let the mouse through anyway.
-     */
-    for (auto* panel : { &filterPanel, &lfoPanel, &velocityPanel, &vcaPanel, &vcfPanel,
-                         &glidePanel, &widePanel })
-        addAndMakeVisible (*panel);
+    // 8 authentic S950 mode buttons
+    modeButtons = {{
+        { Mode::Play,        "PLAY",        false, {} },
+        { Mode::Rec,         "REC",         false, {} },
+        { Mode::EditSample,  "EDIT SAMPLE", false, {} },
+        { Mode::EditProgram, "EDIT PROG",   false, {} },
+        { Mode::Midi,        "MIDI",        false, {} },
+        { Mode::Utility,     "UTILITY",     true,  {} },
+        { Mode::Disk,        "DISK",        false, {} },
+        { Mode::MasterTune,  "MSTR TUNE",   false, {} }
+    }};
 
-    gain.setTextValueSuffix ("");
-    gain.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 46, 14);
-    look::accent (gain, look::neutral);
-    addAndMakeVisible (gain);
+    // Clickable 3-column S950 front-panel chart (manual-accurate, corrected 09 X-FADE, 13 SPLICE)
+    chartRows = {
+        // Column 1: EDIT SAMPLE
+        { Mode::EditSample,  1, "01", "SELECT SAMPLE",  true,  {} },
+        { Mode::EditSample,  3, "03", "PITCH / LOUD",   true,  {} },
+        { Mode::EditSample,  5, "05", "PLAY / REVERSE", true,  {} },
+        { Mode::EditSample,  6, "06", "START / END",    true,  {} },
+        { Mode::EditSample,  8, "08", "LOOP LENGTH",    true,  {} },
+        { Mode::EditSample,  9, "09", "X-FADE LOOP",    true,  {} },
+        { Mode::EditSample, 13, "13", "SPLICE",         false, {} },
+        { Mode::EditSample, 14, "14", "TIMESTRETCH",    true,  {} },
 
-    gainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        processor.parameters, "gain", gain);
+        // Column 2: EDIT PROGRAM
+        { Mode::EditProgram,  1, "01", "SELECT PROG",   true,  {} },
+        { Mode::EditProgram,  3, "03", "KEYGROUP / ALL",true,  {} },
+        { Mode::EditProgram,  4, "04", "VEL SWITCH",    true,  {} },
+        { Mode::EditProgram,  6, "06", "FILTER / LOUD", true,  {} },
+        { Mode::EditProgram,  7, "07", "VCA ENVELOPE",  true,  {} },
+        { Mode::EditProgram,  8, "08", "VCF ENVELOPE",  true,  {} },
+        { Mode::EditProgram,  9, "09", "VEL SENS",      true,  {} },
+        { Mode::EditProgram, 12, "12", "LFO / VIBRATO", true,  {} },
 
-    gainLabel.setText ("Gain", juce::dontSendNotification);
-    look::styleCaption (gainLabel);
-    addAndMakeVisible (gainLabel);
-
-    /*
-     * The player's controls, in two rows: what the level does, and what the filter does.
-     *
-     * Zero is the middle of every one of them and is where the programme plays as the disk
-     * describes it, so each says so: double-click returns to it, and the value carries a
-     * sign so a glance tells you which way you have gone.
-     */
-    const struct { const char* id; const char* name; const char* group; int cc; } wanted[] =
-    {
-        /*
-         * Filter belongs to the SAMPLES, not to the envelope, so it gets its own row.
-         *
-         * It sets where each sample's filter sits - byte 44 for the soft one, 66 for the
-         * hard - and the envelope then moves the cutoff away from there by Amnt. Standing
-         * the two side by side under one heading made it look like a second envelope
-         * control, which it is not.
-         */
-        { "vcfCutoff",  "Filter",  "SAMPLE", 74 },
-
-        // Beside Filter because it acts where Filter sets the cutoff. Violet, not cyan: it
-        // is an addition rather than an offset, and says so in its tooltip.
-        { "resonance",  "Res",     "SAMPLE", 71 },
-
-        { "vcfAmount",  "Amnt",    "VCF",    70 },
-
-        /*
-         * The LFO, in its own row, after its Shape box.
-         *
-         * Knobs rather than a drawing: it is a wave at a rate, at a depth, fading in over a
-         * delay. Rate is linear in hertz over the machine's range, where every other time on
-         * this panel is exponential, so the knob deliberately feels different under the hand.
-         * Each reaches past the S950 at its far end - see the lfo namespace in Voice.h - and
-         * To Filter is an addition outright, so it wears the violet.
-         */
-        //
-        // The two depths side by side at the end, named for what they move: "Depth" alone
-        // read as the only depth there was, and To Filter as something else entirely.
-        { "lfoRate",     "Rate",    "LFO",    76 },
-        { "lfoDelay",    "Delay",   "LFO",    78 },
-        { "lfoDepth",    "Pitch",   "LFO",    77 },
-        { "lfoToFilter", "Filter",  "LFO",    114 },
-
-        /*
-         * How hard you play, and what it reaches.
-         *
-         * Two, not four. The keygroup also carries velocity to attack and to release, but
-         * nothing in the library sets either and no engine models them, so knobs for those
-         * would be knobs over invented behaviour.
-         */
-        { "velToFilter",   "Freq",     "VELOCITY", 109 },
-        { "velToLoudness", "Loudness", "VELOCITY", 112 },
+        // Column 3: DISK / MIDI / REC
+        { Mode::Disk,  1, "D01", "LOAD JSON/WAV", true,  {} },
+        { Mode::Disk,  2, "D02", "SAVE IR v2",    true,  {} },
+        { Mode::Disk,  3, "D03", "CLEAR PROG",    true,  {} },
+        { Mode::Midi,  1, "M01", "MIDI CH / OMNI",true,  {} },
+        { Mode::Midi,  4, "M04", "BEND / VOICES", true,  {} },
+        { Mode::Rec,   1, "R01", "12-BIT ADC",    true,  {} },
+        { Mode::Play,  1, "PLY", "PERFORM TRIMS", true,  {} },
+        { Mode::MasterTune, 1, "TUN", "MASTER TUNE", true, {} }
     };
 
-    for (const auto& w : wanted)
+    // Hardware · Analog & Converter Bay
+    dacModeBox.addItem ("LIN DAC", 1);
+    dacModeBox.addItem ("ZOH 2x",  2);
+    dacModeBox.addItem ("ZOH 4x",  3);
+    dacModeBox.setColour (juce::ComboBox::backgroundColourId, kLcdScreen);
+    dacModeBox.setColour (juce::ComboBox::textColourId,       kLcdText);
+    dacModeBox.setColour (juce::ComboBox::outlineColourId,    kBayBorder);
+    dacModeBox.onChange = [this]
     {
-        Knob k;
-        k.id = w.id; k.name = w.name; k.group = w.group; k.cc = w.cc;
-
-        k.slider = std::make_unique<juce::Slider> (juce::Slider::RotaryHorizontalVerticalDrag,
-                                                   juce::Slider::TextBoxBelow);
-
-        const juce::String id (w.id);
-        const bool addition = id == "resonance" || id == "lfoToFilter";
-
-        // What each LFO knob does past the S950's own range, said where the hand is.
-        const juce::String lfoNote =
-              id == "lfoRate"  ? " In octaves, so every notch is the same musical step: down six"
-                                 " (x1/64, a half-minute sweep) or up eight (x256), into the audio"
-                                 " range, where Square or S&H buzzes and screams. 0.02-500 Hz."
-            : id == "lfoDepth" ? " Adds only. The S950's scale to +50 (76 cents); past that it"
-                                 " grows to a whole octave at +99, which is not the machine's."
-            : id == "lfoDelay" ? " Both ways: below zero it shortens the programme's fade-in,"
-                                 " to none at all at -99, so short notes get the LFO too."
-            : juce::String();
-
-        const juce::String tip = id == "resonance"
-          ? juce::String ("Filter resonance: a peak at the cutoff, and past about 92% the filter "
-                          "sings on its own - a sine at the cutoff, following Filter, the envelope "
-                          "and velocity. An addition - the S950's filter has no resonance, so 0 "
-                          "plays the programme exactly as the machine would. MIDI CC 71.")
-          : id == "lfoToFilter"
-          ? juce::String ("LFO filter depth: moves the cutoff with the LFO's rate, shape and "
-                          "delay, up to three octaves either way. Square or S&H here is the "
-                          "classic stepped filter. An addition - the S950's LFO reaches only the "
-                          "pitch - and independent of Pitch. MIDI CC 114.")
-          : juce::String (w.group) + " " + w.name +
-            ", offset from what the disk says, across every keygroup in the programme. "
-            "Zero plays it as written. MIDI CC " + juce::String (w.cc) + "."
-            + lfoNote
-            + (juce::String (w.group) == "VELOCITY"
-                 ? juce::String (" Adds only. Loudness reaches the next note you play rather"
-                                 " than one already sounding, because how hard a key was"
-                                 " struck is settled when it goes down.")
-                 : juce::String());
-
-        k.slider->setDoubleClickReturnValue (true, 0.0);
-        k.slider->setTooltip (tip);
-        k.slider->setTitle (id == "resonance"   ? juce::String ("Filter resonance")
-                          : id == "lfoToFilter" ? juce::String ("LFO filter depth")
-                          : juce::String (w.group) + " " + w.name + " offset");
-        k.slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 46, 14);
-        look::accent (*k.slider, addition ? look::extra      // violet: not the machine's
-                                          : look::perform);  // cyan: an offset
-        addAndMakeVisible (*k.slider);
-
-        k.label = std::make_unique<juce::Label>();
-        k.label->setText (w.name, juce::dontSendNotification);
-        k.label->setTooltip (tip);
-        look::styleCaption (*k.label);
-        addAndMakeVisible (*k.label);
-
-        k.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-            processor.parameters, w.id, *k.slider);
-
-        knobs.push_back (std::move (k));
-    }
-
-    /*
-     * The LFO's shape. A box rather than a knob, being four names rather than a value, and
-     * outlined violet like the other additions - only Sine is the S950's own.
-     */
-    lfoShape.addItemList ({ "Sine", "Saw", "Square", "S&H" }, 1);
-    lfoShape.setTooltip ("LFO shape. Sine is the S950's own LFO; saw, square and sample & hold "
-                         "are additions. S&H steps to a new random pitch every cycle, at Rate. "
-                         "A performance setting, never written to the disk. MIDI CC 113.");
-    lfoShape.setTitle ("LFO shape");
-    lfoShape.setColour (juce::ComboBox::outlineColourId, look::extra);
-    addAndMakeVisible (lfoShape);
-    lfoShapeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
-        processor.parameters, "lfoShape", lfoShape);
-
-    lfoShapeLabel.setText ("Shape", juce::dontSendNotification);
-    look::styleCaption (lfoShapeLabel);
-    addAndMakeVisible (lfoShapeLabel);
-
-    // Tempo sync. Violet, an addition: the S950's LFO knows nothing of tempo.
-    lfoSyncButton.setTooltip ("Tempo sync: the LFO runs at a division of the host's tempo, set "
-                              "by the knob that replaces Rate. With the transport playing it "
-                              "is locked to the grid, so Square and S&H step on the beat and S&H "
-                              "draws the same steps at the same bar every time. Every note rides "
-                              "the one LFO while it is on. Stopped, or in the standalone, it runs "
-                              "at the tempo (120 with no host). MIDI CC 115.");
-    look::accent (lfoSyncButton, look::extra);
-    lfoSyncButton.onClick = [this] { showLfoSync(); };
-    addAndMakeVisible (lfoSyncButton);
-    lfoSyncAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        processor.parameters, "lfoSync", lfoSyncButton);
-
-    lfoDivision.setTooltip ("The LFO's cycle while synced, from four bars to a sixty-fourth: "
-                            ". is dotted, T is a triplet. Bars follow the host's time signature. "
-                            "MIDI CC 116.");
-    lfoDivision.setTitle ("LFO sync division");
-    lfoDivision.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 46, 14);
-    look::accent (lfoDivision, look::extra);
-    addChildComponent (lfoDivision);
-    lfoDivisionAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        processor.parameters, "lfoSyncDiv", lfoDivision);
-
-    // Glide. Not a machine feature, and its panel's note is where that gets said once.
-    const juce::String glideTip =
-        "Portamento: each note slides in from the last note played in the same keygroup. "
-        "Crossing into another keygroup does not glide. An addition - the S950 has no "
-        "glide. MIDI CC 65 switches it (64 and up is on), CC 5 sets the time.";
-
-    glideButton.setButtonText ("Glide");
-    glideButton.setTooltip (glideTip);
-    look::accent (glideButton, look::extra);
-    addAndMakeVisible (glideButton);
-    glideAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        processor.parameters, "glide", glideButton);
-
-    glideTime.setTooltip ("How long a glide takes, whatever the interval. MIDI CC 5: "
-                          "0 is no glide, 127 is three seconds.");
-    glideTime.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 56, 14);
-    look::accent (glideTime, look::extra);
-    addAndMakeVisible (glideTime);
-    glideTimeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        processor.parameters, "glideTime", glideTime);
-
-    // After the attachment: it sets the range, and the double-click value must lie inside it.
-    glideTime.setDoubleClickReturnValue (true, 120.0);
-
-    glideTimeLabel.setText ("Time", juce::dontSendNotification);
-    glideTimeLabel.setTooltip (glideTime.getTooltip());
-    look::styleCaption (glideTimeLabel);
-    addAndMakeVisible (glideTimeLabel);
-
-    voiceCount.setTooltip ("Polyphony: the most notes that can sound at once, 1 to 8 - "
-                           "a limit, not a unison stack. At 1 (mono) no chords; a key struck "
-                           "while another is held moves the note there without restarting "
-                           "it, gliding if glide is on, and letting go goes back to the key "
-                           "still held. MIDI CC 106: 0-15 is mono, 112-127 all eight.");
-    voiceCount.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 46, 14);
-    look::accent (voiceCount, look::extra);
-    addAndMakeVisible (voiceCount);
-    voiceCountAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        processor.parameters, "voices", voiceCount);
-    voiceCount.setDoubleClickReturnValue (true, 8.0);
-
-    // --- wide
-    wideButton.setButtonText ("Wide");
-    look::accent (wideButton, look::extra);
-    look::accent (offsetButton, look::extra);
-    wideButton.setTooltip ("Wide: every note as two voices, one detuned flat and leaning left, "
-                           "one sharp by the same amount and leaning right. At most four notes "
-                           "- the S950's eight voices, two to a note. An addition: the S950 "
-                           "has no such thing. MIDI CC 107 (64 and up is on).");
-    addAndMakeVisible (wideButton);
-    wideAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        processor.parameters, "wide", wideButton);
-
-    offsetButton.setTooltip ("Start the sharp half 7 ms into the sample, so the pair is not in "
-                             "phase at the attack and does not flange. Off keeps the sharpest "
-                             "attack. MIDI CC 111.");
-    addAndMakeVisible (offsetButton);
-    offsetAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        processor.parameters, "wideOffset", offsetButton);
-
-    auto setUpWideKnob = [this] (juce::Slider& s, juce::Label& l, const char* id,
-                                 const char* name, const char* tip, double reset,
-                                 std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>& a)
-    {
-        s.setTooltip (tip);
-        s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 56, 14);
-        look::accent (s, look::extra);
-        addAndMakeVisible (s);
-        a = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-            processor.parameters, id, s);
-        s.setDoubleClickReturnValue (true, reset);
-
-        l.setText (name, juce::dontSendNotification);
-        l.setTooltip (tip);
-        look::styleCaption (l);
-        addAndMakeVisible (l);
+        const int id = dacModeBox.getSelectedId();
+        const int mode = (id == 1) ? 0 : 1;
+        const int os   = (id == 3) ? 4 : 2;
+        processor.setHardwareParams (mode, os,
+                                     static_cast<float> (mf6SatSlider.getValue() * 0.01),
+                                     static_cast<float> (outDriveSlider.getValue() * 0.01));
+        updateLcdText();
+        repaint();
     };
+    addAndMakeVisible (dacModeBox);
 
-    setUpWideKnob (wideDetune, wideDetuneLabel, "wideDetune", "Detune",
-                   "How far each half is pulled off the note, in cents, one flat and one "
-                   "sharp. 5-15 is a chorus; 25 and up goes sour. MIDI CC 108.",
-                   10.0, wideDetuneAttachment);
+    dacModeLbl.setText ("DAC STAGE", juce::dontSendNotification);
+    dacModeLbl.setJustificationType (juce::Justification::centred);
+    dacModeLbl.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+    dacModeLbl.setColour (juce::Label::textColourId, juce::Colour (0xffb8c4d0));
+    addAndMakeVisible (dacModeLbl);
 
-    setUpWideKnob (wideSpread, wideSpreadLabel, "wideSpread", "Spread",
-                   "How far apart the halves sit in stereo: 0 both centred, 100 hard left "
-                   "and right. As loud either way. MIDI CC 110.",
-                   70.0, wideSpreadAttachment);
-
-    voiceCountLabel.setText ("Poly", juce::dontSendNotification);
-    voiceCountLabel.setTooltip (voiceCount.getTooltip());
-    look::styleCaption (voiceCountLabel);
-    addAndMakeVisible (voiceCountLabel);
-
-    vcaEnvelope.setTooltip ("The amplitude envelope, across every keygroup in the programme. "
-                            "Drag the corners; double-click one to put that stage back to what "
-                            "the disk says. MIDI CC 73 attack, 75 decay, 79 sustain, 72 release.");
-
-    vcfEnvelope.setTooltip ("The filter envelope, across every keygroup in the programme. "
-                            "Drag the corners; double-click one to put that stage back to what "
-                            "the disk says. MIDI CC 102 attack, 103 decay, 104 sustain, "
-                            "105 release.");
-
-    addAndMakeVisible (vcaEnvelope);
-    addAndMakeVisible (vcfEnvelope);
-
-    patchLabel.setJustificationType (juce::Justification::centredLeft);
-    patchLabel.setFont (look::bold (12.0f));
-    addAndMakeVisible (patchLabel);
-
-    voicesLabel.setJustificationType (juce::Justification::centredLeft);
-    voicesLabel.setFont (look::font (11.5f));
-    voicesLabel.setColour (juce::Label::textColourId, look::dim);
-    addAndMakeVisible (voicesLabel);
-
-    loadButton.onClick = [this] { openDisk(); };
-    addAndMakeVisible (loadButton);
-
-    programs.setTextWhenNoChoicesAvailable ("no disk loaded");
-    programs.onChange = [this]
+    styleHardwareKnob (mf6SatSlider, mf6SatLbl, "MF6 SAT", 0.0, 100.0, 1.0, juce::Colour (0xffd5dde6));
+    mf6SatSlider.setTextValueSuffix ("%");
+    mf6SatSlider.onValueChange = [this]
     {
-        // The combo is filled with 1-based ids, which is JUCE's convention because 0 means
-        // "nothing selected".
-        processor.selectProgram (programs.getSelectedId() - 1);
+        processor.setHardwareParams (processor.getDacMode(), processor.getDacOversample(),
+                                     static_cast<float> (mf6SatSlider.getValue() * 0.01),
+                                     static_cast<float> (outDriveSlider.getValue() * 0.01));
     };
-    addAndMakeVisible (programs);
+    addAndMakeVisible (mf6SatSlider);
+    addAndMakeVisible (mf6SatLbl);
 
-    //
-    // Where to come back to: the version this is, and the page the next one will be on.
-    // Nothing here checks for updates by itself - the plugin never goes online unasked. It
-    // takes no keyboard focus, or a host's space bar could open it rather than play.
-    //
-    projectLink.setButtonText ("v" JucePlugin_VersionString "  -  github.com/tnn1t1s/atlantis");
-    projectLink.setURL (juce::URL ("https://github.com/tnn1t1s/atlantis"));
-    projectLink.setFont (look::font (10.5f).withStyle (juce::Font::underlined), false,
-                         juce::Justification::centredLeft);   // straight on from the notice
-    projectLink.setColour (juce::HyperlinkButton::textColourId, juce::Colour (0xff6ab0ff));   // a link's blue
-    projectLink.setTooltip ("The project's page: the latest version and what's new in it, the source, "
-                            "and where to report a problem. Opens in your browser.");
-    projectLink.setWantsKeyboardFocus (false);
-    addAndMakeVisible (projectLink);
-
-    // Whatever the processor is already holding - this editor may well not be the first.
-    refreshPrograms();
-
-    // --- the two tabs, each in the colour its controls wear
-    mainTabs.addTab ("Program", look::program, -1);
-    mainTabs.addTab ("Perform", look::perform, -1);
-    mainTabs.addTab ("Synth",   look::extra,   -1);     // violet: not on the S950
-    mainTabs.addChangeListener (this);
-    addAndMakeVisible (mainTabs);
-
-    addChildComponent (programPage);
-    addChildComponent (synthPage);
-
-    performHeading.setText ("Offsets and extras on top of the programme, played live and from "
-                            "MIDI CCs. Never written to the disk.",
-                            juce::dontSendNotification);
-    performHeading.setFont (look::font (11.5f));
-    performHeading.setColour (juce::Label::textColourId, look::dim);
-    addAndMakeVisible (performHeading);
-
-    mainTabs.setCurrentTabIndex (juce::jlimit (0, 2, processor.editorTab), false);
-    showTab (mainTabs.getCurrentTabIndex());
-
-    /*
-     * Now that every child is in place, tell them all. setLookAndFeel only reaches the
-     * children a component has at the time, and most of these were built as members before
-     * the constructor body ran - so a Slider had already copied JUCE's default outline
-     * colour into its value box, and drew a frame round it that the look says not to.
-     */
-    sendLookAndFeelChange();
-
-    // Sized for the controls. It used to be 720 x 720 so the file browser could open inside
-    // it; the system dialog now opens outside, on top of it - see openDisk.
-    // 672 tall rather than 640 since the Program tab's keyboard: two rows of knobs and the
-    // "no filter envelope" note under them need the room, or the note sits on the captions.
-    setSize (640, 672);
-    startTimerHz (10);
-
-    addChildComponent (flashCover);
-    flashCover.setInterceptsMouseClicks (false, false);
-    startDemoIfAsked();
-}
-
-/*
- * Demo mode: the standalone, started with "--demo script.txt", runs that script for a
- * recording - see Demo.h and Plugin/Demo/record-demo.ps1. A plugin in a host never has a
- * command line of its own, so only the standalone ever looks.
- */
-void VirtualS950Editor::startDemoIfAsked()
-{
-    if (processor.wrapperType != juce::AudioProcessor::wrapperType_Standalone) return;
-
-    auto* app = juce::JUCEApplicationBase::getInstance();
-    if (app == nullptr) return;
-
-    juce::StringArray args;
-    args.addTokens (app->getCommandLineParameters(), " ", "\"");
-    const int at = args.indexOf ("--demo");
-    if (at < 0 || at + 1 >= args.size()) return;
-
-    const juce::File script (args[at + 1].unquoted());
-    if (! script.existsAsFile()) return;
-
-    demo::Hooks hooks;
-    hooks.showTab = [this] (int t) { mainTabs.setCurrentTabIndex (t); };
-    hooks.loadDisk = [this] (const juce::File& f)
+    styleHardwareKnob (outDriveSlider, outDriveLbl, "OUT DRV", 0.0, 100.0, 1.0, juce::Colour (0xffd5dde6));
+    outDriveSlider.setTextValueSuffix ("%");
+    outDriveSlider.onValueChange = [this]
     {
-        juce::String error;
-        const bool ok = processor.loadDisk (f, error);
-        refreshPrograms();
-        programPage.refresh();
-        return ok;
+        processor.setHardwareParams (processor.getDacMode(), processor.getDacOversample(),
+                                     static_cast<float> (mf6SatSlider.getValue() * 0.01),
+                                     static_cast<float> (outDriveSlider.getValue() * 0.01));
     };
-    hooks.selectProgram = [this] (const juce::String& name)
+    addAndMakeVisible (outDriveSlider);
+    addAndMakeVisible (outDriveLbl);
+
+    // Front-panel rig knobs (bound to APVTS)
+    styleHardwareKnob (outputGainSlider, outputGainLbl, "OUTPUT",  0.0, 2.0, 0.01, kFaceplateInk);
+    styleHardwareKnob (bendRangeSlider,  bendRangeLbl,  "BEND ST", 1.0, 12.0, 1.0, kFaceplateInk);
+    styleHardwareKnob (cutoffTrimSlider, cutoffTrimLbl, "CUTOFF", -50.0, 50.0, 1.0, kFaceplateInk);
+    styleHardwareKnob (resoTrimSlider,   resoTrimLbl,   "RESO",    0.0, 99.0, 1.0, kFaceplateInk);
+
+    for (auto* c : std::initializer_list<juce::Component*> {
+             &outputGainSlider, &outputGainLbl, &bendRangeSlider, &bendRangeLbl,
+             &cutoffTrimSlider, &cutoffTrimLbl, &resoTrimSlider, &resoTrimLbl })
+        addAndMakeVisible (c);
+
+    gainAttach   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (processor.parameters, "gain",      outputGainSlider);
+    bendAttach   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (processor.parameters, "bendRange", bendRangeSlider);
+    cutoffAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (processor.parameters, "vcfCutoff", cutoffTrimSlider);
+    resoAttach   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (processor.parameters, "resonance", resoTrimSlider);
+
+    // Dynamic Inspector controls
+    for (size_t i = 0; i < inspectorParams.size(); ++i)
     {
-        // Trimmed: the disk pads some names with spaces ("    GRAND1").
-        const auto names = processor.getProgramNames();
-        int i = -1;
-        for (int n = 0; n < names.size() && i < 0; ++n)
-            if (names[n].trim().equalsIgnoreCase (name.trim())) i = n;
-        if (i < 0) return false;
-        programs.setSelectedId (i + 1, juce::sendNotificationSync);
-        return true;
-    };
-    hooks.chooseKeygroup  = [this] (int k) { programPage.showKeygroup (k); };
-    hooks.showProgramPage = [this] (const juce::String& name) { return programPage.showPageNamed (name); };
-    hooks.choosePreset    = [this] (const juce::String& name) { return synthPage.choosePreset (name); };
-    hooks.setDrums        = [this] (bool on) { synthPage.setDrums (on); };
-    hooks.flash = [this]
-    {
-        flashCover.setBounds (getLocalBounds());
-        flashCover.setVisible (true);
-        flashCover.toFront (false);
-        juce::Component::SafePointer<juce::Component> safe (&flashCover);
-        juce::Timer::callAfterDelay (120, [safe] { if (safe != nullptr) safe->setVisible (false); });
-    };
-
-    director = std::make_unique<demo::Director> (processor, processor.parameters, processor.demoTap,
-                                                 std::move (hooks), script);
-}
-
-/*
- * Pick an image, in the Windows file dialog - owned by this plugin window.
- *
- * Not JUCE's native chooser, which puts itself on the primary display:
- *
- *     auto mainMon = Desktop::getInstance().getDisplays().getPrimaryDisplay()->userBounds;
- *     setBounds (mainMon.getX() + mainMon.getWidth() / 4, ...)
- *
- * On a machine with two monitors six thousand pixels apart, a plugin on the second one
- * opened its file dialog on the first, where nobody was looking - and a host that keeps
- * plugin windows always on top could cover it. For a while the answer was a JUCE browser
- * inside this window, which could do neither but was small and unfamiliar.
- *
- * nativeDialog owns the system dialog to this window's top-level ancestor, so Windows keeps
- * it above the plugin window, topmost or not, and centres it on whichever monitor that is.
- *
- * Either container: a plain sector image, or the .hfe that archived floppies come in.
- */
-void VirtualS950Editor::openDisk()
-{
-    /*
-     * Somewhere useful to start, in the order somebody would guess:
-     *
-     *   - beside the disk this instance already has open, that being the shelf the next
-     *     one is nearly always on;
-     *   - otherwise wherever a disk was last chosen from, in any instance and any host;
-     *   - otherwise the sound library the installer put on this machine, which is the
-     *     first-use answer: somebody who has never held an S950 floppy still has disks;
-     *   - otherwise the folder the Studio writes its images to;
-     *   - otherwise Documents, which is always there.
-     *
-     * Each is taken only if it still exists, so a folder on a drive that has since been
-     * unplugged falls through to the next answer rather than opening the browser on
-     * nothing.
-     */
-    juce::File start;
-
-    const auto openNow = processor.getDiskPath();
-    if (openNow.isNotEmpty())
-    {
-        const auto beside = juce::File (openNow).getParentDirectory();
-        if (beside.isDirectory()) start = beside;
-    }
-
-    if (! start.isDirectory()) start = rememberedDiskFolder();
-
-    if (! start.isDirectory()) start = installedLibrary();
-
-    if (! start.isDirectory())
-        start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                    .getChildFile ("S950 images");
-
-    if (! start.isDirectory())
-        start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
-
-    nativeDialog::chooseFileToOpen (*this, "Open an Akai S900/S950 disk image", start,
-                                    { "Akai S900/S950 disk images (*.hfe, *.img)", "*.hfe;*.img" },
-                                    [this] (const juce::File& file)
-    {
-        if (file == juce::File()) return;
-
-        //
-        // Remembered before the load is attempted rather than after it.
-        //
-        // A file that turns out not to be a disk this can read is still where the person
-        // was looking, and sending them back through six folders to try the one next to it
-        // is the opposite of helpful. Cancelling leaves no file and so changes nothing.
-        //
-        rememberDiskFolder (file.getParentDirectory());
-
-        juce::String error;
-
-        if (! processor.loadDisk (file, error))
+        auto& ip = inspectorParams[i];
+        styleInspectorSlider (ip.slider, ip.label);
+        ip.slider.onValueChange = [this, i]
         {
-            // Owned by this window, like the dialog, so it lands where the plugin is.
-            juce::NativeMessageBox::showMessageBoxAsync (
-                juce::MessageBoxIconType::WarningIcon,
-                "Could not open that disk",
-                error,
-                this);
-            return;
-        }
+            auto& item = inspectorParams[i];
+            if (! item.active || ! item.isKeygroupParam) return;
+            const int targetKg = editAllScope ? -1 : selectedKeygroup;
+            processor.setActiveKeygroupValue (targetKg, item.kgParam, static_cast<int> (std::llround (item.slider.getValue())));
+            updateLcdText();
+            repaint (lcdRect);
+        };
+        addChildComponent (ip.slider);
+        addChildComponent (ip.label);
+    }
 
-        refreshPrograms();
-    });
+    styleActionButton (actionBtn1, kKeySlate);
+    styleActionButton (actionBtn2, kKeySlate);
+    styleActionButton (actionBtn3, kKeyAccent);
+    addChildComponent (actionBtn1);
+    addChildComponent (actionBtn2);
+    addChildComponent (actionBtn3);
+
+    programCombo.setColour (juce::ComboBox::backgroundColourId, kLcdScreen);
+    programCombo.setColour (juce::ComboBox::textColourId,       kLcdText);
+    programCombo.setColour (juce::ComboBox::outlineColourId,    kBayBorder);
+    programCombo.onChange = [this]
+    {
+        const int idx = programCombo.getSelectedItemIndex();
+        if (idx >= 0) processor.selectProgram (idx);
+    };
+    addChildComponent (programCombo);
+
+    inspectorNoteLabel.setFont (juce::FontOptions (12.0f));
+    inspectorNoteLabel.setColour (juce::Label::textColourId, juce::Colour (0xffa8b4c2));
+    inspectorNoteLabel.setJustificationType (juce::Justification::centredLeft);
+    addChildComponent (inspectorNoteLabel);
+
+    // Sync initial hardware bay state
+    const int dMode = processor.getDacMode();
+    const int dOs   = processor.getDacOversample();
+    dacModeBox.setSelectedId (dMode == 0 ? 1 : (dOs >= 4 ? 3 : 2), juce::dontSendNotification);
+    mf6SatSlider.setValue (processor.getFilterSaturation() * 100.0, juce::dontSendNotification);
+    outDriveSlider.setValue (processor.getOutputDrive() * 100.0, juce::dontSendNotification);
+
+    lastMidiCounter = processor.getMidiActivityCount();
+    rebuildInspectorControls();
+    updateLcdText();
+
+    startTimerHz (24);
 }
 
 VirtualS950Editor::~VirtualS950Editor()
 {
     stopTimer();
-    mainTabs.removeChangeListener (this);
-
-    // Before lookAndFeel goes: a child asked to repaint during teardown must not find a
-    // dangling one.
-    setLookAndFeel (nullptr);
-}
-
-std::vector<juce::Component*> VirtualS950Editor::performParts()
-{
-    std::vector<juce::Component*> parts {
-        &performHeading, &vcaEnvelope, &vcfEnvelope,
-        &filterPanel, &lfoPanel, &velocityPanel, &vcaPanel, &vcfPanel, &glidePanel, &widePanel,
-        &glideButton, &glideTime, &glideTimeLabel,
-        &voiceCount, &voiceCountLabel,
-        &wideButton, &offsetButton, &wideDetune, &wideDetuneLabel,
-        &wideSpread, &wideSpreadLabel,
-        &lfoShape, &lfoShapeLabel, &lfoSyncButton };
-
-    for (auto& k : knobs)
-    {
-        parts.push_back (k.slider.get());
-        parts.push_back (k.label.get());
-    }
-
-    return parts;
-}
-
-void VirtualS950Editor::showTab (int tab)
-{
-    processor.editorTab = tab;
-
-    for (auto* c : performParts())
-        c->setVisible (tab == 1);
-
-    programPage.setVisible (tab == 0);
-    synthPage.setVisible (tab == 2);
-
-    showLfoSync();      // the Rate knob or the division knob, whichever sync says
-
-    if (tab == 0)
-        programPage.refresh();
-}
-
-/*
- * The Rate knob, or the sync division knob in its place. Also called from the timer, since
- * automation or CC 115 can switch sync with nobody touching the button.
- */
-void VirtualS950Editor::showLfoSync()
-{
-    const auto* sync = processor.parameters.getRawParameterValue ("lfoSync");
-    const bool  on   = sync != nullptr && sync->load() >= 0.5f;
-    const bool  here = processor.editorTab == 1;
-
-    for (auto& k : knobs)
-        if (juce::String (k.id) == "lfoRate")
-            k.slider->setVisible (here && ! on);
-
-    lfoDivision.setVisible (here && on);
-}
-
-void VirtualS950Editor::refreshPrograms()
-{
-    /*
-     * dontSendNotification throughout: filling the box must not look like someone choosing
-     * from it. Without that, rebuilding the list would call selectProgram and rebuild the
-     * patch - and putting the selection back would do it a second time, under whatever is
-     * currently sounding.
-     */
-    programs.clear (juce::dontSendNotification);
-
-    const auto names = processor.getProgramNames();
-
-    for (int i = 0; i < names.size(); ++i)
-        programs.addItem (names[i], i + 1);
-
-    const int chosen = processor.getSelectedProgram();
-
-    if (chosen >= 0 && chosen < names.size())
-        programs.setSelectedId (chosen + 1, juce::dontSendNotification);
+    if (previewNote >= 0)
+        processor.releasePreviewNote (previewNote);
 }
 
 void VirtualS950Editor::timerCallback()
 {
-    /*
-     * Follow the processor if it changed underneath us.
-     *
-     * The disk and the programme can now move without this window doing it: the host's own
-     * program chooser, a MIDI program change, or a saved set being restored after the
-     * editor was already built. One integer compare ten times a second, against a counter
-     * the processor bumps, catches all three without any of them having to know this
-     * window exists.
-     */
-    showLfoSync();      // sync may have been switched by automation or CC 115
+    bool needsRepaint = false;
 
-    const int generation = processor.getDiskGeneration();
-
-    if (generation != seenGeneration)
+    const unsigned midiNow = processor.getMidiActivityCount();
+    if (midiNow != lastMidiCounter)
     {
-        seenGeneration = generation;
-        refreshPrograms();
-        programPage.refresh();      // a new disk or programme: every keygroup is different
-        repaint();                  // the disk name is painted, not a label
+        lastMidiCounter = midiNow;
+        midiLedTicks = 6;
+        needsRepaint = true;
+    }
+    else if (midiLedTicks > 0)
+    {
+        --midiLedTicks;
+        needsRepaint = true;
     }
 
-    /*
-     * The Program tab re-reads the disk only when something changed it - a new programme,
-     * or an edit - since reading every setting of every keygroup is the one expensive thing
-     * it does. The blue "sounding" readouts follow the Perform offsets every tick: those move
-     * from a controller with no edit at all.
-     */
-    const int edits = processor.getEditRevision();
-
-    if (programPage.isVisible())
+    if (statusBannerTicks > 0)
     {
-        if (edits != seenEditRevision)
-            programPage.refresh();
-        else
-            programPage.refreshSounding();
+        --statusBannerTicks;
+        if (statusBannerTicks == 0)
+        {
+            statusBanner.clear();
+            updateLcdText();
+            needsRepaint = true;
+        }
     }
 
-    seenEditRevision = edits;
+    const int dg = processor.getDiskGeneration();
+    const int er = processor.getEditRevision();
+    if (dg != lastDiskGen || er != lastEditRev)
+    {
+        lastDiskGen = dg;
+        lastEditRev = er;
 
-    const int voices = processor.getActiveVoices();
+        const int kgCount = juce::jmax (1, processor.getActiveKeygroupCount());
+        if (selectedKeygroup >= kgCount)
+            selectedKeygroup = kgCount - 1;
 
-    patchLabel.setText (processor.getPatchName(), juce::dontSendNotification);
+        const int dMode = processor.getDacMode();
+        const int dOs   = processor.getDacOversample();
+        dacModeBox.setSelectedId (dMode == 0 ? 1 : (dOs >= 4 ? 3 : 2), juce::dontSendNotification);
+        mf6SatSlider.setValue (processor.getFilterSaturation() * 100.0, juce::dontSendNotification);
+        outDriveSlider.setValue (processor.getOutputDrive() * 100.0, juce::dontSendNotification);
 
-    /*
-     * The S950 had eight voices, and so does this - see Engine::Polyphony.
-     *
-     * A disk recovered with bad or missing sectors says so beside them. An archived floppy
-     * is thirty years old and some of them do not read cleanly; finding that out from a
-     * label beats finding it out from a hole in a take.
-     */
-    /*
-     * Voices sounding, and how many NOTES may: the Polyphony control, capped at four when
-     * wide is on because each note is then two of the eight voices.
-     */
-    const auto* limit  = processor.parameters.getRawParameterValue ("voices");
-    const auto* wideOn = processor.parameters.getRawParameterValue ("wide");
-    const bool  wide   = wideOn != nullptr && wideOn->load() >= 0.5f;
+        syncInspectorFromProcessor();
+        updateLcdText();
+        needsRepaint = true;
+    }
 
-    int notes = limit != nullptr ? juce::roundToInt (limit->load()) : 8;
-    if (wide) notes = juce::jmin (notes, 4);
+    // Repaint voice meter + keygroup hit pads
+    if (processor.getActiveVoices() > 0)
+        needsRepaint = true;
 
-    juce::String state = juce::String (voices) + " of 8 voices   -   up to "
-                       + juce::String (notes) + (notes == 1 ? " note (mono)" : " notes")
-                       + (wide ? ", wide" : "");
-
-    const int bad     = processor.getBadSectors();
-    const int missing = processor.getMissingSectors();
-
-    if (bad > 0 || missing > 0)
-        state << "   -   recovered with " << bad << " bad and " << missing << " missing sectors";
-
-    voicesLabel.setText (state, juce::dontSendNotification);
+    if (needsRepaint)
+        repaint();
 }
 
-void VirtualS950Editor::paint (juce::Graphics& g)
+void VirtualS950Editor::selectModeAndPage (Mode m, int page)
 {
-    g.fillAll (look::window);
+    activeMode = m;
+    activePage = page;
+    rebuildInspectorControls();
+    updateLcdText();
+    repaint();
+}
 
-    g.setColour (look::text);
-    g.setFont (look::bold (24.0f));
-    g.drawText ("Atlantis", 16, 12, getWidth() - 32, 28,
-                juce::Justification::centredLeft, true);
+void VirtualS950Editor::stepPage (int delta)
+{
+    std::vector<int> pages;
+    for (const auto& r : chartRows)
+        if (r.mode == activeMode)
+            pages.push_back (r.page);
 
-    /*
-     * When this copy was compiled.
-     *
-     * A host holds a plugin's binary open for as long as a set using it is loaded, so a
-     * rebuild can quietly fail to install and the window looks identical either way. That
-     * has now cost three rounds of "it still does not work" on a build that was never the
-     * one running. The C# editor carries the same stamp for the same reason.
-     */
-    // Bottom left, beside the licence: the top-right corner is gain's, since the header was
-    // rebuilt around the two tabs, and the stamp drawn there ran underneath the knob.
-    g.setColour (look::faint);
-    g.setFont (look::font (10.0f));
-    g.drawText ("built " + juce::String (__DATE__) + "  " + __TIME__,
-                16, getHeight() - 22, getWidth() / 2, 16,
-                juce::Justification::centredLeft, true);
+    if (pages.empty()) return;
 
-    // The licence asks an interactive program to say so where it can be seen - and where the
-    // licence and the source are, which is the project's page, the link beside it.
-    g.drawText (juce::CharPointer_UTF8 ("\xc2\xa9 2026 Simon Moscrop / tnn1t1s  -  AGPLv3, no warranty  -  "),
-                16, getHeight() - 22, projectLink.getX() - 16, 16,
-                juce::Justification::centredRight, true);
+    int pos = 0;
+    for (size_t i = 0; i < pages.size(); ++i)
+        if (pages[i] == activePage) { pos = static_cast<int> (i); break; }
 
-    /*
-     * What this is, and what it is not, beside the name.
-     *
-     * Naming Akai to say what the plugin is COMPATIBLE with is the ordinary, permitted kind
-     * of mention; the plugin wearing the name was not, which is why it is called Mz950. The
-     * disclaimer sits where the name is, rather than in small print nobody reaches.
-     */
-    g.setColour (look::dim);
-    g.setFont (look::font (11.0f));
-    g.drawText ("Akai S900/S950 engine  -  independent, not affiliated with Akai or inMusic",
-                122, 22, getWidth() - 122 - 16 - 126, 16,
-                juce::Justification::centredLeft, true);
+    pos = (pos + delta + static_cast<int> (pages.size())) % static_cast<int> (pages.size());
+    selectModeAndPage (activeMode, pages[static_cast<size_t> (pos)]);
+}
 
-    const auto disk = processor.getDiskName();
-    g.setColour (disk.isEmpty() ? look::dim : look::text);
-    g.setFont (look::font (12.5f));
-    g.drawText (disk.isEmpty() ? "no disk  -  placeholder sound"
-                               : juce::File (disk).getFileName(),
-                16, 40, getWidth() - 32, 20,
-                juce::Justification::centredLeft, true);
+void VirtualS950Editor::stepKeygroup (int delta)
+{
+    const int count = juce::jmax (1, processor.getActiveKeygroupCount());
+    selectedKeygroup = (selectedKeygroup + delta + count) % count;
+    editAllScope = false;
+    syncInspectorFromProcessor();
+    updateLcdText();
+    repaint();
+}
+
+void VirtualS950Editor::nudgePrimaryParam (int delta)
+{
+    for (auto& ip : inspectorParams)
+    {
+        if (ip.active)
+        {
+            const double step = ip.slider.getInterval() > 0.0 ? ip.slider.getInterval() : 1.0;
+            ip.slider.setValue (juce::jlimit (ip.slider.getMinimum(), ip.slider.getMaximum(),
+                                              ip.slider.getValue() + delta * step),
+                                juce::sendNotificationSync);
+            return;
+        }
+    }
+}
+
+void VirtualS950Editor::triggerDiskLoad()
+{
+    const juce::File startDir = processor.getDiskPath().isNotEmpty()
+                                  ? juce::File (processor.getDiskPath()).getParentDirectory()
+                                  : juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+
+    nativeDialog::chooseFileToOpen (
+        *this,
+        "DISK 01: Load Atlantis IR JSON, WAV Sample, or S950 Disk",
+        startDir,
+        { "S950 / Atlantis Files", "*.json;*.wav;*.img;*.hfe" },
+        [this] (const juce::File& chosen)
+        {
+            if (! chosen.existsAsFile()) return;
+            juce::String err;
+            const auto ext = chosen.getFileExtension().toLowerCase();
+            bool ok = false;
+            if (ext == ".json")
+                ok = processor.loadJsonFile (chosen, err);
+            else if (ext == ".wav")
+                ok = processor.importWavFile (chosen, err);
+            else
+                ok = processor.loadDisk (chosen, err);
+
+            statusBanner = ok ? ("LOADED: " + chosen.getFileName().toUpperCase())
+                              : ("ERR: " + err.toUpperCase());
+            statusBannerTicks = 72;
+            syncInspectorFromProcessor();
+            updateLcdText();
+            repaint();
+        });
+}
+
+void VirtualS950Editor::triggerDiskSaveJson()
+{
+    const juce::File startDir = processor.getDiskPath().isNotEmpty()
+                                  ? juce::File (processor.getDiskPath()).getParentDirectory()
+                                  : juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+    const juce::String baseName = processor.getPatchName().isNotEmpty()
+                                    ? processor.getPatchName().trim()
+                                    : "atlantis_program";
+
+    nativeDialog::chooseFileToSave (
+        *this,
+        "DISK 02: Save Akai S-Series IR v2 JSON",
+        startDir.getChildFile (baseName + ".json"),
+        { "Atlantis IR v2 JSON", "*.json" },
+        "json",
+        [this] (const juce::File& dest)
+        {
+            if (dest == juce::File()) return;
+            juce::String err;
+            const bool ok = processor.saveJsonFile (dest, err);
+            statusBanner = ok ? ("SAVED IR v2: " + dest.getFileName().toUpperCase())
+                              : ("SAVE ERR: " + err.toUpperCase());
+            statusBannerTicks = 72;
+            updateLcdText();
+            repaint();
+        });
+}
+
+void VirtualS950Editor::triggerDiskClear()
+{
+    processor.clearActiveProgram();
+    statusBanner = "CLEARED -> PLACEHOLDER SAW";
+    statusBannerTicks = 60;
+    syncInspectorFromProcessor();
+    updateLcdText();
+    repaint();
+}
+
+void VirtualS950Editor::rebuildInspectorControls()
+{
+    for (size_t i = 0; i < inspectorParams.size(); ++i)
+    {
+        inspectorAttachments[i].reset();
+        inspectorParams[i].active = false;
+        inspectorParams[i].isKeygroupParam = false;
+        inspectorParams[i].apvtsId.clear();
+        inspectorParams[i].slider.setVisible (false);
+        inspectorParams[i].label.setVisible (false);
+    }
+
+    actionBtn1.setVisible (false);
+    actionBtn2.setVisible (false);
+    actionBtn3.setVisible (false);
+    programCombo.setVisible (false);
+    inspectorNoteLabel.setVisible (false);
+
+    int slot = 0;
+    auto bindKg = [&] (const char* title, s950::KeygroupParam p, double lo, double hi)
+    {
+        if (slot >= static_cast<int> (inspectorParams.size())) return;
+        auto& ip = inspectorParams[static_cast<size_t> (slot++)];
+        ip.active          = true;
+        ip.isKeygroupParam = true;
+        ip.kgParam         = p;
+        ip.label.setText (title, juce::dontSendNotification);
+        ip.slider.setRange (lo, hi, 1.0);
+        ip.slider.setVisible (true);
+        ip.label.setVisible (true);
+    };
+
+    auto bindApvts = [&] (const char* title, const char* paramId)
+    {
+        if (slot >= static_cast<int> (inspectorParams.size())) return;
+        const size_t idx = static_cast<size_t> (slot++);
+        auto& ip = inspectorParams[idx];
+        ip.active          = true;
+        ip.isKeygroupParam = false;
+        ip.apvtsId         = paramId;
+        ip.label.setText (title, juce::dontSendNotification);
+        inspectorAttachments[idx] = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+            processor.parameters, paramId, ip.slider);
+        ip.slider.setVisible (true);
+        ip.label.setVisible (true);
+    };
+
+    switch (activeMode)
+    {
+        case Mode::Disk:
+        {
+            actionBtn1.setButtonText ("DISK 01: LOAD JSON / WAV / DISK");
+            actionBtn1.onClick = [this] { triggerDiskLoad(); };
+            actionBtn2.setButtonText ("DISK 02: SAVE IR v2 JSON");
+            actionBtn2.onClick = [this] { triggerDiskSaveJson(); };
+            actionBtn3.setButtonText ("DISK 03: CLEAR PROGRAM");
+            actionBtn3.onClick = [this] { triggerDiskClear(); };
+            actionBtn1.setVisible (true);
+            actionBtn2.setVisible (true);
+            actionBtn3.setVisible (true);
+
+            inspectorNoteLabel.setText (
+                "DISK 01-03 active per Akai S-Series IR v2 manifest. Legacy floppy format/copy/IB105 (DISK 04-12) omitted by design.",
+                juce::dontSendNotification);
+            inspectorNoteLabel.setVisible (true);
+            break;
+        }
+
+        case Mode::EditProgram:
+        {
+            if (activePage == 7)
+            {
+                bindKg ("VCA ATTACK (00-99)",  s950::KeygroupParam::VcaAttack,  0, 99);
+                bindKg ("VCA DECAY (00-99)",   s950::KeygroupParam::VcaDecay,   0, 99);
+                bindKg ("VCA SUSTAIN (00-99)", s950::KeygroupParam::VcaSustain, 0, 99);
+                bindKg ("VCA RELEASE (00-99)", s950::KeygroupParam::VcaRelease, 0, 99);
+            }
+            else if (activePage == 8)
+            {
+                bindKg ("VCF ATTACK (00-99)",  s950::KeygroupParam::VcfAttack,  0, 99);
+                bindKg ("VCF DECAY (00-99)",   s950::KeygroupParam::VcfDecay,   0, 99);
+                bindKg ("VCF SUSTAIN (00-99)", s950::KeygroupParam::VcfSustain, 0, 99);
+                bindKg ("VCF RELEASE (00-99)", s950::KeygroupParam::VcfRelease, 0, 99);
+                bindKg ("VCF ENV AMT (-50..+50)", s950::KeygroupParam::VcfAmount, -50, 50);
+            }
+            else if (activePage == 9)
+            {
+                bindKg ("VEL -> LOUDNESS (-50..+50)", s950::KeygroupParam::VelToLoudness, -50, 50);
+                bindKg ("VEL -> FILTER (-50..+50)",   s950::KeygroupParam::VelToFilter,   -50, 50);
+                bindKg ("KEY -> FILTER (-50..+50)",   s950::KeygroupParam::KeyToFilter,   -50, 50);
+            }
+            else if (activePage == 12)
+            {
+                bindKg ("LFO RATE (00-99)",  s950::KeygroupParam::LfoRate,  0, 99);
+                bindKg ("LFO DEPTH (00-99)", s950::KeygroupParam::LfoDepth, 0, 99);
+                bindKg ("LFO DELAY (00-99)", s950::KeygroupParam::LfoDelay, 0, 99);
+                bindApvts ("LFO -> FILTER TRIM", "lfoToFilter");
+            }
+            else if (activePage == 3 || activePage == 4)
+            {
+                bindKg ("LOW KEY (0-127)",  s950::KeygroupParam::LowKey,  0, 127);
+                bindKg ("HIGH KEY (0-127)", s950::KeygroupParam::HighKey, 0, 127);
+                bindKg ("ZONE FILTER (00-99)", s950::KeygroupParam::Zone1Filter, 0, 99);
+                bindKg ("ZONE LOUD (-50..+50)", s950::KeygroupParam::Zone1Loudness, -50, 50);
+            }
+            else
+            {
+                // Default EDIT PROGRAM 06: Filter / Loudness / Env Amount
+                bindKg ("FILTER CUTOFF (00-99)",  s950::KeygroupParam::Zone1Filter,   0, 99);
+                bindKg ("LOUDNESS (-50..+50)",    s950::KeygroupParam::Zone1Loudness, -50, 50);
+                bindKg ("VCF ENV AMT (-50..+50)", s950::KeygroupParam::VcfAmount,    -50, 50);
+                bindKg ("KEY -> FILTER (-50..+50)", s950::KeygroupParam::KeyToFilter, -50, 50);
+            }
+            break;
+        }
+
+        case Mode::Play:
+        {
+            bindApvts ("CUTOFF TRIM (-50..+50)", "vcfCutoff");
+            bindApvts ("VCF AMT TRIM",           "vcfAmount");
+            bindApvts ("VCA ATTACK TRIM",        "vcaAttack");
+            bindApvts ("VCA RELEASE TRIM",       "vcaRelease");
+            bindApvts ("RESONANCE (00-99)",      "resonance");
+            bindApvts ("POLYPHONY (1-8)",        "voices");
+
+            const auto progs = processor.getProgramNames();
+            if (! progs.isEmpty())
+            {
+                programCombo.clear (juce::dontSendNotification);
+                for (int i = 0; i < progs.size(); ++i)
+                    programCombo.addItem (progs[i], i + 1);
+                programCombo.setSelectedItemIndex (juce::jmax (0, processor.getSelectedProgram()), juce::dontSendNotification);
+                programCombo.setVisible (true);
+            }
+            break;
+        }
+
+        case Mode::Midi:
+        {
+            bindApvts ("PITCH BEND RANGE (ST)", "bendRange");
+            bindApvts ("POLYPHONY LIMIT (1-8)", "voices");
+            bindApvts ("VEL -> FILTER TRIM",    "velToFilter");
+            bindApvts ("VEL -> LOUDNESS TRIM",  "velToLoudness");
+
+            actionBtn1.setButtonText ("MIDI TEST: TRIGGER C3 (VEL 100)");
+            actionBtn1.onClick = [this]
+            {
+                processor.triggerPreviewNote (60, 100);
+                juce::Timer::callAfterDelay (300, [safe = juce::Component::SafePointer<VirtualS950Editor> (this)]
+                {
+                    if (safe != nullptr) safe->processor.releasePreviewNote (60);
+                });
+            };
+            actionBtn1.setVisible (true);
+            break;
+        }
+
+        case Mode::EditSample:
+        {
+            const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+            juce::String info = "SAMPLE: ";
+            if (kg.sound != nullptr)
+            {
+                info += juce::String (kg.sound->name)
+                      + "  |  RATE: " + juce::String (kg.sound->sourceRate) + " Hz"
+                      + "  |  LEN: " + juce::String (static_cast<int> (kg.sound->audio.size())) + " frames"
+                      + "  |  ROOT: " + midiNoteName (static_cast<int> (std::llround (kg.sound->rootPitch)))
+                      + "  |  LOOP: " + (kg.sound->alternates ? "ALT" : (kg.sound->loops ? "ON" : "ONE-SHOT"));
+            }
+            else
+            {
+                info += "NONE LOADED (Use DISK 01 to load IR v2 JSON or WAV)";
+            }
+            inspectorNoteLabel.setText (info, juce::dontSendNotification);
+            inspectorNoteLabel.setVisible (true);
+
+            actionBtn1.setButtonText ("IMPORT WAV SAMPLE (DISK 01)");
+            actionBtn1.onClick = [this] { triggerDiskLoad(); };
+            actionBtn1.setVisible (true);
+            break;
+        }
+
+        case Mode::Rec:
+        {
+            inspectorNoteLabel.setText (
+                "12-BIT ADC INPUT STAGE: Configure DAC mode, MF6 saturation, and analog output drive in the left Hardware Bay, or import WAVs via DISK 01.",
+                juce::dontSendNotification);
+            inspectorNoteLabel.setVisible (true);
+            actionBtn1.setButtonText ("IMPORT WAV INTO SAMPLE POOL");
+            actionBtn1.onClick = [this] { triggerDiskLoad(); };
+            actionBtn1.setVisible (true);
+            break;
+        }
+
+        case Mode::MasterTune:
+        {
+            bindApvts ("OUTPUT GAIN", "gain");
+            bindApvts ("WIDE DETUNE (CENTS)", "wideDetune");
+            bindApvts ("WIDE SPREAD (%)", "wideSpread");
+            break;
+        }
+
+        case Mode::Utility:
+        {
+            inspectorNoteLabel.setText (
+                "UTILITY 01-04 (ME35T External Drum Trigger Converter): Omitted by design in docs/ir/akai-s-series-capabilities.json.",
+                juce::dontSendNotification);
+            inspectorNoteLabel.setVisible (true);
+            break;
+        }
+    }
+
+    syncInspectorFromProcessor();
+    resized();
+}
+
+void VirtualS950Editor::syncInspectorFromProcessor()
+{
+    const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+
+    for (auto& ip : inspectorParams)
+    {
+        if (! ip.active || ! ip.isKeygroupParam) continue;
+        int val = 0;
+        switch (ip.kgParam)
+        {
+            case s950::KeygroupParam::Zone1Filter:   val = kg.zoneFilter; break;
+            case s950::KeygroupParam::Zone1Loudness: val = kg.zoneLoudness; break;
+            case s950::KeygroupParam::VcfAmount:     val = kg.vcfAmount; break;
+            case s950::KeygroupParam::VcaAttack:     val = kg.vcaAttack; break;
+            case s950::KeygroupParam::VcaDecay:      val = kg.vcaDecay; break;
+            case s950::KeygroupParam::VcaSustain:    val = kg.vcaSustain; break;
+            case s950::KeygroupParam::VcaRelease:    val = kg.vcaRelease; break;
+            case s950::KeygroupParam::VcfAttack:     val = kg.vcfAttack; break;
+            case s950::KeygroupParam::VcfDecay:      val = kg.vcfDecay; break;
+            case s950::KeygroupParam::VcfSustain:    val = kg.vcfSustain; break;
+            case s950::KeygroupParam::VcfRelease:    val = kg.vcfRelease; break;
+            case s950::KeygroupParam::LfoRate:       val = kg.lfoRate; break;
+            case s950::KeygroupParam::LfoDepth:      val = kg.lfoDepth; break;
+            case s950::KeygroupParam::LfoDelay:      val = kg.lfoDelay; break;
+            case s950::KeygroupParam::VelToFilter:   val = kg.velToFilter; break;
+            case s950::KeygroupParam::VelToLoudness: val = kg.velToLoudness; break;
+            case s950::KeygroupParam::KeyToFilter:   val = kg.keyToFilter; break;
+            case s950::KeygroupParam::LowKey:        val = kg.lowKey; break;
+            case s950::KeygroupParam::HighKey:       val = kg.highKey; break;
+            default: break;
+        }
+        ip.slider.setValue (static_cast<double> (val), juce::dontSendNotification);
+    }
+}
+
+void VirtualS950Editor::updateLcdText()
+{
+    if (statusBanner.isNotEmpty())
+    {
+        lcdLine1 = "ATLANTIS S950  [IR v" + processor.getActiveSchemaVersion() + "]";
+        lcdLine2 = statusBanner.substring (0, 40);
+        return;
+    }
+
+    const juce::String progName = processor.getPatchName().isNotEmpty()
+                                    ? processor.getPatchName().toUpperCase().substring (0, 12)
+                                    : "NO PROGRAM";
+    const juce::String kgTag = editAllScope
+                                 ? "ALL "
+                                 : ("KG" + juce::String (selectedKeygroup + 1).paddedLeft ('0', 2) + " ");
+    const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+
+    switch (activeMode)
+    {
+        case Mode::EditProgram:
+            lcdLine1 = "EDIT PROG " + juce::String (activePage).paddedLeft ('0', 2) + "  " + progName;
+            if (activePage == 7)
+                lcdLine2 = kgTag + "VCA A:" + juce::String (kg.vcaAttack).paddedLeft ('0', 2)
+                         + " D:" + juce::String (kg.vcaDecay).paddedLeft ('0', 2)
+                         + " S:" + juce::String (kg.vcaSustain).paddedLeft ('0', 2)
+                         + " R:" + juce::String (kg.vcaRelease).paddedLeft ('0', 2);
+            else if (activePage == 8)
+                lcdLine2 = kgTag + "VCF A:" + juce::String (kg.vcfAttack).paddedLeft ('0', 2)
+                         + " D:" + juce::String (kg.vcfDecay).paddedLeft ('0', 2)
+                         + " S:" + juce::String (kg.vcfSustain).paddedLeft ('0', 2)
+                         + " AMT:" + juce::String (kg.vcfAmount);
+            else if (activePage == 12)
+                lcdLine2 = kgTag + "LFO RATE:" + juce::String (kg.lfoRate).paddedLeft ('0', 2)
+                         + " DPTH:" + juce::String (kg.lfoDepth).paddedLeft ('0', 2)
+                         + " DLY:" + juce::String (kg.lfoDelay).paddedLeft ('0', 2);
+            else if (activePage == 3 || activePage == 4)
+                lcdLine2 = kgTag + "SPAN:" + midiNoteName (kg.lowKey) + "-" + midiNoteName (kg.highKey)
+                         + " VEL:" + juce::String (kg.velocityFrom) + "-" + juce::String (kg.velocityTo);
+            else
+                lcdLine2 = kgTag + "FILT:" + juce::String (kg.zoneFilter).paddedLeft ('0', 2)
+                         + " LOUD:" + (kg.zoneLoudness >= 0 ? "+" : "") + juce::String (kg.zoneLoudness)
+                         + " ENV:" + (kg.vcfAmount >= 0 ? "+" : "") + juce::String (kg.vcfAmount);
+            break;
+
+        case Mode::Disk:
+            lcdLine1 = "DISK " + juce::String (activePage).paddedLeft ('0', 2) + "  ATLANTIS IR v2 / WAV / HFE";
+            lcdLine2 = "01:LOAD  02:SAVE JSON  03:CLEAR  [" + progName + "]";
+            break;
+
+        case Mode::EditSample:
+            lcdLine1 = "EDIT SAMPLE " + juce::String (activePage).paddedLeft ('0', 2) + "  "
+                     + (kg.sound != nullptr ? juce::String (kg.sound->name).toUpperCase().substring (0, 12) : "EMPTY");
+            lcdLine2 = kg.sound != nullptr
+                         ? ("SR:" + juce::String (kg.sound->sourceRate) + "Hz  LEN:" + juce::String (static_cast<int> (kg.sound->audio.size())) + "  ROOT:" + midiNoteName (static_cast<int> (std::llround (kg.sound->rootPitch))))
+                         : "USE DISK 01 TO LOAD WAV OR IR v2 JSON";
+            break;
+
+        case Mode::Play:
+            lcdLine1 = "PLAY  " + progName + "  DAC:" + (processor.getDacMode() == 1 ? "ZOH" : "LIN");
+            lcdLine2 = "VOICES:" + juce::String (processor.getActiveVoices()) + "/8  KGs:" + juce::String (processor.getActiveKeygroupCount());
+            break;
+
+        case Mode::Midi:
+            lcdLine1 = "MIDI " + juce::String (activePage).paddedLeft ('0', 2) + "  CH:OMNI  BEND:" + juce::String (static_cast<int> (bendRangeSlider.getValue())) + "ST";
+            lcdLine2 = "PRESS ENT/PLAY OR MIDI TEST TO AUDITION";
+            break;
+
+        case Mode::Rec:
+            lcdLine1 = "REC 01  12-BIT ADC / ANALOG STAGE";
+            lcdLine2 = "MF6 SAT:" + juce::String (static_cast<int> (mf6SatSlider.getValue())) + "%  OUT DRV:" + juce::String (static_cast<int> (outDriveSlider.getValue())) + "%";
+            break;
+
+        case Mode::MasterTune:
+            lcdLine1 = "MASTER TUNE  00.0 CENTS  A=440.0Hz";
+            lcdLine2 = "MODEL: AKAI S950  ENGINE: ATLANTIS";
+            break;
+
+        case Mode::Utility:
+            lcdLine1 = "UTILITY  (ME35T EXTERNAL TRIGGER)";
+            lcdLine2 = "OMITTED BY DESIGN IN S-SERIES CAP MAP";
+            break;
+    }
 }
 
 void VirtualS950Editor::resized()
 {
-    // the foot: the project's link at the right, the licence notice painted to its left
-    projectLink.setBounds (getWidth() - 16 - 210, getHeight() - 22, 210, 16);
+    auto area = getLocalBounds();
+    auto header = area.removeFromTop (40);
+    s950PillRect  = juce::Rectangle<int> (header.getCentreX() - 132, 8, 124, 24);
+    s1000PillRect = juce::Rectangle<int> (header.getCentreX() + 8,   8, 124, 24);
 
-    auto r = getLocalBounds().reduced (16);
+    // Faceplate: y = 40..424 (height 384)
+    auto faceplate = area.removeFromTop (384);
+    auto inner = faceplate.reduced (22, 10);
 
-    /*
-     * The header: the title and disk painted, the disk row, and the two tabs - with gain in
-     * its corner on the right, on both tabs. It was there first, and it is the one control
-     * that is neither the programme nor an offset from it.
-     *
-     * Only the header is narrowed by it. Everything below gets the whole width, which the
-     * Program tab's rows of keygroup controls need.
-     */
-    auto head = r.removeFromTop (106);
-    // The same size as every other knob now, level with the disk row rather than the title.
-    auto gainCell = head.removeFromRight (68);
-    gainLabel.setBounds (gainCell.removeFromBottom (14));
-    gain.setBounds (gainCell.withTrimmedTop (26).withTrimmedBottom (2));
-    head.removeFromRight (16);
+    // Left column (Hardware Bay + Rig Knobs): width 276
+    auto leftCol = inner.removeFromLeft (276);
+    leftCol.removeFromTop (52); // S950 brand header
 
-    head.removeFromTop (44);                    // the title painted above
-    auto row = head.removeFromTop (26);
-    loadButton.setBounds (row.removeFromLeft (104));
-    row.removeFromLeft (8);
-    programs.setBounds (row);
+    auto bayArea = leftCol.removeFromTop (158).reduced (6, 4);
+    bayArea.removeFromTop (20); // bay title
+    auto bayTop = bayArea.removeFromTop (44);
+    dacModeLbl.setBounds (bayTop.removeFromTop (14));
+    dacModeBox.setBounds (bayTop.reduced (8, 3));
 
-    head.removeFromTop (8);
-    // The whole width of the disk row, so the tab bar's rule ends where the programme box does.
-    mainTabs.setBounds (head.removeFromTop (28));
+    auto bayKnobs = bayArea.reduced (4, 2);
+    auto kSat = bayKnobs.removeFromLeft (bayKnobs.getWidth() / 2);
+    mf6SatLbl.setBounds (kSat.removeFromTop (14));
+    mf6SatSlider.setBounds (kSat);
+    outDriveLbl.setBounds (bayKnobs.removeFromTop (14));
+    outDriveSlider.setBounds (bayKnobs);
 
-    r.removeFromTop (10);
+    leftCol.removeFromTop (8);
+    auto rigRow1 = leftCol.removeFromTop (72);
+    auto r1a = rigRow1.removeFromLeft (rigRow1.getWidth() / 2);
+    outputGainLbl.setBounds (r1a.removeFromTop (14));
+    outputGainSlider.setBounds (r1a);
+    bendRangeLbl.setBounds (rigRow1.removeFromTop (14));
+    bendRangeSlider.setBounds (rigRow1);
 
-    // the licence line is painted along the very bottom, and the status line sits above it
-    r.removeFromBottom (14);
-    auto status = r.removeFromBottom (20);
-    patchLabel.setBounds (status.removeFromLeft (status.getWidth() / 3));
-    voicesLabel.setBounds (status);
-    r.removeFromBottom (14);
+    auto rigRow2 = leftCol.removeFromTop (72);
+    auto r2a = rigRow2.removeFromLeft (rigRow2.getWidth() / 2);
+    cutoffTrimLbl.setBounds (r2a.removeFromTop (14));
+    cutoffTrimSlider.setBounds (r2a);
+    resoTrimLbl.setBounds (rigRow2.removeFromTop (14));
+    resoTrimSlider.setBounds (rigRow2);
 
-    programPage.setBounds (r);
-    synthPage.setBounds (r);
+    // Right column (Slate Keypad + CONTROL Jog Wheel): width 236
+    auto rightCol = inner.removeFromRight (236);
+    auto keypad = rightCol.removeFromTop (172).reduced (8, 8);
+    const int kw = (keypad.getWidth() - 12) / 3;
+    const int kh = 42;
+    keyPageUpRect   = { keypad.getX(),            keypad.getY(),      kw, kh };
+    keyPageDownRect = { keypad.getX() + kw + 6,   keypad.getY(),      kw, kh };
+    keyAllRect      = { keypad.getX() + 2*(kw+6), keypad.getY(),      kw, kh };
+    keyLeftRect     = { keypad.getX(),            keypad.getY() + 52, kw, kh };
+    keyRightRect    = { keypad.getX() + kw + 6,   keypad.getY() + 52, kw, kh };
+    keyEntPlayRect  = { keypad.getX() + 2*(kw+6), keypad.getY() + 52, kw, kh };
 
-    performHeading.setBounds (r.removeFromTop (16));
-    r.removeFromTop (8);
+    jogWheelRect = rightCol.reduced (26, 8);
+    const int jSide = juce::jmin (jogWheelRect.getWidth(), jogWheelRect.getHeight());
+    jogWheelRect = jogWheelRect.withSizeKeepingCentre (jSide, jSide);
 
-    /*
-     * THE PERFORM TAB, AS THREE ROWS OF PANELS
-     *
-     *   row 1   FILTER | LFO | VELOCITY            the offsets, cyan
-     *   row 2   GLIDE & POLYPHONY | WIDE           the extras, violet
-     *   row 3   VCA ENVELOPE | VCF ENVELOPE        the offsets again, as shapes
-     *
-     * One knob cell is 68 wide; a panel is its knobs plus padding, and the rows share the
-     * width in proportion to what they hold, so nothing is stretched to fill. The knobs
-     * were 84 x 104 while the file browser opened inside this window and needed the room;
-     * with the system dialog outside it, they are sized for the controls alone.
-     */
-    constexpr int cellW = 68, cellH = 80, gap = 10;
-    const int headroom = look::Panel::headerHeight + 8;
+    // Center column: LCD + 8 Mode Buttons + 3-Column Chart
+    auto centerCol = inner.reduced (10, 4);
+    lcdRect = centerCol.removeFromTop (74);
 
-    /// A knob and its caption in one cell, the caption under the value.
-    auto placeKnob = [cellW] (juce::Rectangle<int> cell, juce::Slider& s, juce::Label& l)
+    centerCol.removeFromTop (8);
+    auto modeRow = centerCol.removeFromTop (44);
+    const int mbW = (modeRow.getWidth() - 7 * 4) / 8;
+    for (size_t i = 0; i < modeButtons.size(); ++i)
+        modeButtons[i].bounds = { modeRow.getX() + static_cast<int> (i) * (mbW + 4), modeRow.getY(), mbW, 42 };
+
+    centerCol.removeFromTop (10);
+    auto chartArea = centerCol;
+    const int colW = chartArea.getWidth() / 3;
+    const int rowH = 22;
+    for (size_t i = 0; i < chartRows.size(); ++i)
     {
-        cell = cell.withSizeKeepingCentre (juce::jmin (cell.getWidth(), cellW), cell.getHeight());
-        l.setBounds (cell.removeFromBottom (13));
-        s.setBounds (cell.reduced (1));
-    };
-
-    /*
-     * `n` equal cells across an area, so a panel's controls sit evenly in it rather than
-     * bunching at its left with a blank to their right. A knob keeps its own size inside
-     * its cell; only the spacing stretches.
-     */
-    auto cellsAcross = [] (juce::Rectangle<int> area, int n)
-    {
-        std::vector<juce::Rectangle<int>> cells;
-        for (int i = 0; i < n; ++i)
-            cells.push_back (juce::Rectangle<int> (area.getX() + area.getWidth() * i / n, area.getY(),
-                                                   area.getWidth() / n, area.getHeight()));
-        return cells;
-    };
-
-    /// Every offset knob of one group, spread across a panel's content area.
-    auto placeGroup = [&] (const look::Panel& panel, const char* group)
-    {
-        std::vector<Knob*> mine;
-        for (auto& k : knobs)
-            if (juce::String (k.group) == group) mine.push_back (&k);
-
-        const auto cells = cellsAcross (panel.content(), (int) mine.size());
-        for (size_t i = 0; i < mine.size(); ++i)
-            placeKnob (cells[i], *mine[i]->slider, *mine[i]->label);
-    };
-
-    /*
-     * Every row splits at the same centre gutter, so the panels line up down the page:
-     * FILTER and VELOCITY (two knobs each) on the left, the LFO's three on the right;
-     * glide beside wide; the two envelopes. Before, row 1 split in sixths and the others in
-     * half, and no edge lined up with any other.
-     */
-    const int half = (r.getWidth() - gap) / 2;
-
-    // --- row 1: the offsets - FILTER and VELOCITY on the left, in the ratio of their knobs
-    auto row1 = r.removeFromTop (cellH + headroom);
-    {
-        auto left = row1.removeFromLeft (half);
-        row1.removeFromLeft (gap);
-        filterPanel.setBounds (left.removeFromLeft ((left.getWidth() - gap) / 2));
-        left.removeFromLeft (gap);
-        velocityPanel.setBounds (left);
-        lfoPanel.setBounds (row1);
+        const int col = static_cast<int> (i) / 8;
+        const int row = static_cast<int> (i) % 8;
+        chartRows[i].bounds = { chartArea.getX() + col * colW + 4,
+                                chartArea.getY() + 22 + row * rowH,
+                                colW - 8,
+                                rowH - 2 };
     }
 
-    placeGroup (filterPanel,   "SAMPLE");
-    // The LFO's shape, wide enough to read "Square", then its four knobs in even cells.
+    // Lower Capability-Checked Page Inspector (y = 424..650)
+    auto inspector = area.reduced (16, 8);
+    auto kgStrip = inspector.removeFromTop (32);
+    kgPadRects.clear();
+    const int numPads = juce::jlimit (1, 16, processor.getActiveKeygroupCount()) + 1; // ALL + KG01..KGN
+    const int padW = juce::jmin (58, (kgStrip.getWidth() - (numPads - 1) * 4) / numPads);
+    for (int i = 0; i < numPads; ++i)
+        kgPadRects.push_back ({ kgStrip.getX() + i * (padW + 4), kgStrip.getY(), padW, 26 });
+
+    inspector.removeFromTop (6);
+    auto ctrlArea = inspector.reduced (8, 4);
+
+    if (activeMode == Mode::Disk)
     {
-        auto area = lfoPanel.content();
-        auto cell = area.removeFromLeft (80);
-        lfoShapeLabel.setBounds (cell.removeFromBottom (13));
+        auto btnRow = ctrlArea.removeFromTop (46);
+        const int bw = (btnRow.getWidth() - 20) / 3;
+        actionBtn1.setBounds (btnRow.removeFromLeft (bw));
+        btnRow.removeFromLeft (10);
+        actionBtn2.setBounds (btnRow.removeFromLeft (bw));
+        btnRow.removeFromLeft (10);
+        actionBtn3.setBounds (btnRow);
 
-        // the Shape box and the Sync switch under it, centred in what is left
-        auto stack = cell.withSizeKeepingCentre (76, 24 + 6 + 22);
-        lfoShape.setBounds (stack.removeFromTop (24));
-        stack.removeFromTop (6);
-        lfoSyncButton.setBounds (stack);
+        ctrlArea.removeFromTop (10);
+        inspectorNoteLabel.setBounds (ctrlArea.removeFromTop (36));
+    }
+    else
+    {
+        if (programCombo.isVisible())
+            programCombo.setBounds (ctrlArea.removeFromTop (28).removeFromLeft (260));
 
-        const auto cells = cellsAcross (area, 4);
-        int i = 0;
-        for (auto& k : knobs)
-            if (juce::String (k.group) == "LFO")
+        if (inspectorNoteLabel.isVisible())
+            inspectorNoteLabel.setBounds (ctrlArea.removeFromTop (34));
+
+        if (actionBtn1.isVisible())
+            actionBtn1.setBounds (ctrlArea.removeFromTop (34).removeFromLeft (280));
+
+        // Layout active sliders in a crisp 2-column grid
+        int activeCount = 0;
+        for (const auto& ip : inspectorParams)
+            if (ip.active) ++activeCount;
+
+        if (activeCount > 0)
+        {
+            const int halfW = (ctrlArea.getWidth() - 24) / 2;
+            int idx = 0;
+            for (auto& ip : inspectorParams)
             {
-                placeKnob (cells[(size_t) i++], *k.slider, *k.label);
-
-                // the division knob sits exactly where Rate does, and shows in its place
-                if (juce::String (k.id) == "lfoRate")
-                    lfoDivision.setBounds (k.slider->getBounds());
+                if (! ip.active) continue;
+                const int col = idx % 2;
+                const int row = idx / 2;
+                juce::Rectangle<int> cell (ctrlArea.getX() + col * (halfW + 24),
+                                           ctrlArea.getY() + row * 42,
+                                           halfW, 38);
+                ip.label.setBounds (cell.removeFromTop (15));
+                ip.slider.setBounds (cell);
+                ++idx;
             }
+        }
     }
-    placeGroup (velocityPanel, "VELOCITY");
+}
 
-    // --- row 2: the extras, violet, and told apart from the row above by it
-    r.removeFromTop (gap);
-    auto row2 = r.removeFromTop (cellH + headroom);
+void VirtualS950Editor::paint (juce::Graphics& g)
+{
+    auto bounds = getLocalBounds();
+    drawRackHeader (g, bounds.removeFromTop (40));
+    drawFaceplate (g, bounds.removeFromTop (384));
+    drawInspectorFrame (g, bounds);
+}
 
-    glidePanel.setBounds (row2.removeFromLeft (half));
-    row2.removeFromLeft (gap);
-    widePanel.setBounds (row2);
+void VirtualS950Editor::drawRackHeader (juce::Graphics& g, juce::Rectangle<int> area)
+{
+    g.setColour (kHeaderBg);
+    g.fillRect (area);
+    g.setColour (kHeaderBorder);
+    g.drawHorizontalLine (area.getBottom() - 1, 0.0f, static_cast<float> (area.getWidth()));
 
+    g.setColour (juce::Colours::white);
+    g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    g.drawText ("ATLANTIS  ·  AKAI S-SERIES ENGINE", 18, 0, 320, area.getHeight(), juce::Justification::centredLeft);
+
+    // Model class pills
+    g.setColour (kLcdScreen);
+    g.fillRoundedRectangle (s950PillRect.toFloat(), 4.0f);
+    g.setColour (kMintAccent);
+    g.drawRoundedRectangle (s950PillRect.toFloat(), 4.0f, 1.2f);
+    g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+    g.drawText ("S950 (ACTIVE)", s950PillRect, juce::Justification::centred);
+
+    g.setColour (juce::Colour (0xff232933));
+    g.fillRoundedRectangle (s1000PillRect.toFloat(), 4.0f);
+    g.setColour (juce::Colour (0xff495668));
+    g.drawRoundedRectangle (s1000PillRect.toFloat(), 4.0f, 1.0f);
+    g.setColour (juce::Colour (0xff8a99ad));
+    g.drawText ("S1000 (CLASS)", s1000PillRect, juce::Justification::centred);
+
+    // Right status badges
+    const juce::String badge = processor.getPatchName().isNotEmpty()
+                                 ? processor.getPatchName().toUpperCase()
+                                 : "PLACEHOLDER";
+    const juce::String irTag = processor.isJsonProgramActive()
+                                 ? ("IR v" + processor.getActiveSchemaVersion())
+                                 : (processor.getDiskName().isNotEmpty() ? "DISK IMG" : "SYNTH");
+    const juce::String voices = "VOICES " + juce::String (processor.getActiveVoices()) + "/8";
+
+    g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+    g.setColour (kLcdText);
+    g.drawText (badge + "   [" + irTag + "]   " + voices,
+                area.getWidth() - 360, 0, 342, area.getHeight(), juce::Justification::centredRight);
+}
+
+void VirtualS950Editor::drawFaceplate (juce::Graphics& g, juce::Rectangle<int> area)
+{
+    // Rack ears
+    g.setColour (kRackEarBg);
+    g.fillRect (area);
+
+    auto plate = area.reduced (16, 4);
+    juce::ColourGradient grad (kFaceplateTop, 0.0f, static_cast<float> (plate.getY()),
+                               kFaceplateBot, 0.0f, static_cast<float> (plate.getBottom()), false);
+    g.setGradientFill (grad);
+    g.fillRoundedRectangle (plate.toFloat(), 4.0f);
+    g.setColour (juce::Colour (0xff99a3ae));
+    g.drawRoundedRectangle (plate.toFloat(), 4.0f, 1.5f);
+
+    // Rack mounting screw slots
+    g.setColour (juce::Colour (0xff0e1115));
+    for (int side : { 4, area.getWidth() - 12 })
+        for (int sy : { area.getY() + 34, area.getBottom() - 48 })
+            g.fillRoundedRectangle (static_cast<float> (side), static_cast<float> (sy), 8.0f, 16.0f, 3.0f);
+
+    // Brand logo top-left
+    g.setColour (juce::Colour (0xffc92a2a));
+    g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+    g.drawText ("AKAI", plate.getX() + 14, plate.getY() + 10, 60, 18, juce::Justification::centredLeft);
+    g.setColour (kFaceplateMuted);
+    g.setFont (juce::FontOptions (11.0f));
+    g.drawText ("professional", plate.getX() + 58, plate.getY() + 12, 90, 16, juce::Justification::centredLeft);
+
+    g.setColour (kFaceplateInk);
+    g.setFont (juce::FontOptions (26.0f, juce::Font::bold));
+    g.drawText ("S950", plate.getX() + 14, plate.getY() + 26, 95, 28, juce::Justification::centredLeft);
+    g.setColour (kFaceplateMuted);
+    g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+    g.drawText ("MIDI DIGITAL SAMPLER", plate.getX() + 102, plate.getY() + 36, 165, 16, juce::Justification::centredLeft);
+
+    // Hardware · Analog & Converter Bay frame
+    juce::Rectangle<int> bay (plate.getX() + 10, plate.getY() + 60, 266, 152);
+    g.setColour (kBayBg);
+    g.fillRoundedRectangle (bay.toFloat(), 5.0f);
+    g.setColour (kBayBorder);
+    g.drawRoundedRectangle (bay.toFloat(), 5.0f, 1.2f);
+    g.setColour (kMintAccent);
+    g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+    g.drawText ("HARDWARE · ANALOG & CONVERTER BAY", bay.getX() + 8, bay.getY() + 4, bay.getWidth() - 16, 16, juce::Justification::centredLeft);
+
+    drawLcdScreen (g, lcdRect);
+    drawModeButtons (g);
+    drawFrontPanelChart (g, { lcdRect.getX(), modeButtons[0].bounds.getBottom() + 10, lcdRect.getWidth(), 202 });
+    drawKeypadAndJogWheel (g, { lcdRect.getRight() + 10, plate.getY() + 6, 236, plate.getHeight() - 12 });
+}
+
+void VirtualS950Editor::drawLcdScreen (juce::Graphics& g, juce::Rectangle<int> area)
+{
+    g.setColour (kLcdBezel);
+    g.fillRoundedRectangle (area.toFloat(), 5.0f);
+
+    auto screen = area.reduced (8, 8);
+    auto ledZone = screen.removeFromRight (52);
+
+    g.setColour (kLcdScreen);
+    g.fillRoundedRectangle (screen.toFloat(), 3.0f);
+    g.setColour (juce::Colour (0xff1c5749));
+    g.drawRoundedRectangle (screen.toFloat(), 3.0f, 1.0f);
+
+    // Monospace 40x2 backlit EL LCD text
+    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 14.5f, juce::Font::bold));
+    g.setColour (kLcdText);
+    g.drawText (lcdLine1, screen.reduced (10, 6).removeFromTop (22), juce::Justification::centredLeft, false);
+    g.drawText (lcdLine2, screen.reduced (10, 6).removeFromBottom (22), juce::Justification::centredLeft, false);
+
+    // MIDI RECEIVE LED
+    const bool ledOn = (midiLedTicks > 0);
+    g.setColour (ledOn ? kLedRedOn : kLedRedOff);
+    g.fillEllipse (static_cast<float> (ledZone.getCentreX() - 5), static_cast<float> (ledZone.getY() + 10), 10.0f, 10.0f);
+    if (ledOn)
     {
-        const auto cells = cellsAcross (glidePanel.content(), 3);
-        glideButton.setBounds (cells[0].withSizeKeepingCentre (juce::jmin (cells[0].getWidth(), 76), 24));
-        placeKnob (cells[1], glideTime,  glideTimeLabel);
-        placeKnob (cells[2], voiceCount, voiceCountLabel);
+        g.setColour (kLedRedOn.withAlpha (0.35f));
+        g.fillEllipse (static_cast<float> (ledZone.getCentreX() - 9), static_cast<float> (ledZone.getY() + 6), 18.0f, 18.0f);
     }
+    g.setColour (juce::Colour (0xff9aa5b4));
+    g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+    g.drawText ("MIDI", ledZone.withY (ledZone.getY() + 26).withHeight (12), juce::Justification::centred);
+    g.drawText ("RCV",  ledZone.withY (ledZone.getY() + 37).withHeight (12), juce::Justification::centred);
+}
+
+void VirtualS950Editor::drawModeButtons (juce::Graphics& g)
+{
+    for (const auto& mb : modeButtons)
     {
-        const auto cells = cellsAcross (widePanel.content(), 4);
-        wideButton.setBounds (cells[0].withSizeKeepingCentre (juce::jmin (cells[0].getWidth(), 76), 24));
-        placeKnob (cells[1], wideDetune, wideDetuneLabel);
-        placeKnob (cells[2], wideSpread, wideSpreadLabel);
-        offsetButton.setBounds (cells[3].withSizeKeepingCentre (juce::jmin (cells[3].getWidth(), 112), 24));
+        const bool isActive = (mb.mode == activeMode);
+        const auto r = mb.bounds.toFloat();
+
+        g.setColour (mb.omitted ? juce::Colour (0xffc3c9d0) : (isActive ? juce::Colour (0xff2b323b) : juce::Colour (0xff3d4550)));
+        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (isActive ? kMintAccent : juce::Colour (0xff22272e));
+        g.drawRoundedRectangle (r, 3.0f, isActive ? 1.5f : 1.0f);
+
+        // Red hardware LED
+        g.setColour (isActive ? kLedRedOn : kLedRedOff);
+        g.fillEllipse (r.getCentreX() - 3.5f, r.getY() + 5.0f, 7.0f, 7.0f);
+
+        g.setColour (mb.omitted ? juce::Colour (0xff6e7782) : juce::Colours::white);
+        g.setFont (juce::FontOptions (8.8f, juce::Font::bold));
+        g.drawText (mb.label, mb.bounds.withTrimmedTop (14), juce::Justification::centred);
+    }
+}
+
+void VirtualS950Editor::drawFrontPanelChart (juce::Graphics& g, juce::Rectangle<int> area)
+{
+    g.setColour (juce::Colour (0xffe0e4e8));
+    g.fillRoundedRectangle (area.toFloat(), 4.0f);
+    g.setColour (juce::Colour (0xffb2bac4));
+    g.drawRoundedRectangle (area.toFloat(), 4.0f, 1.0f);
+
+    const int colW = area.getWidth() / 3;
+    static const char* headers[3] = { "EDIT SAMPLE", "EDIT PROGRAM", "DISK / MIDI / REC" };
+    for (int c = 0; c < 3; ++c)
+    {
+        juce::Rectangle<int> hdr (area.getX() + c * colW + 4, area.getY() + 3, colW - 8, 16);
+        g.setColour (kKeySlate);
+        g.fillRoundedRectangle (hdr.toFloat(), 2.0f);
+        g.setColour (juce::Colours::white);
+        g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+        g.drawText (headers[c], hdr, juce::Justification::centred);
     }
 
-    // --- row 3: the two envelopes as shapes, the filter's with its Amount beside it. The
-    // row takes what is left, which the window's height was chosen to make about right.
-    r.removeFromTop (gap);
-    auto row3 = r;
-
-    vcaPanel.setBounds (row3.removeFromLeft (half));
-    row3.removeFromLeft (gap);
-    vcfPanel.setBounds (row3);
-
-    vcaEnvelope.setBounds (vcaPanel.content());
-
+    for (const auto& row : chartRows)
     {
-        auto area = vcfPanel.content();
-        auto side = area.removeFromRight (cellW);
-        area.removeFromRight (6);
+        const bool selected = (row.mode == activeMode && row.page == activePage);
+        if (selected)
+        {
+            g.setColour (kLcdScreen);
+            g.fillRoundedRectangle (row.bounds.toFloat(), 2.5f);
+            g.setColour (kLcdText);
+        }
+        else
+        {
+            g.setColour (row.supported ? kFaceplateInk : kFaceplateMuted.withAlpha (0.55f));
+        }
 
-        // the Amount knob halfway down beside its envelope, not stuck to the top
-        for (auto& k : knobs)
-            if (juce::String (k.group) == "VCF")
-                placeKnob (side.withSizeKeepingCentre (cellW, cellH), *k.slider, *k.label);
+        g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.0f, selected ? juce::Font::bold : juce::Font::plain));
+        g.drawText (juce::String (row.code) + " " + row.label, row.bounds.reduced (4, 0), juce::Justification::centredLeft);
+    }
+}
 
-        vcfEnvelope.setBounds (area);
+void VirtualS950Editor::drawKeypadAndJogWheel (juce::Graphics& g, juce::Rectangle<int> /*area*/)
+{
+    auto drawKey = [&] (juce::Rectangle<int> r, const char* txt, juce::Colour bg, bool active = false)
+    {
+        g.setColour (active ? kLcdScreen : bg);
+        g.fillRoundedRectangle (r.toFloat(), 4.0f);
+        g.setColour (active ? kMintAccent : bg.darker (0.35f));
+        g.drawRoundedRectangle (r.toFloat(), 4.0f, active ? 1.5f : 1.0f);
+        g.setColour (active ? kLcdText : juce::Colours::white);
+        g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+        g.drawText (txt, r, juce::Justification::centred);
+    };
+
+    drawKey (keyPageUpRect,   "PAGE ▲",   kKeySlate);
+    drawKey (keyPageDownRect, "PAGE ▼",   kKeySlate);
+    drawKey (keyAllRect,      "ALL KG",   kKeySlateHi, editAllScope);
+    drawKey (keyLeftRect,     "◄ KG",     kKeySlate);
+    drawKey (keyRightRect,    "KG ►",     kKeySlate);
+    drawKey (keyEntPlayRect,  "ENT/PLAY", kKeyAccent, previewNote >= 0);
+
+    // Brushed CONTROL Jog Wheel
+    const auto jr = jogWheelRect.toFloat();
+    g.setColour (juce::Colour (0xff232830));
+    g.fillEllipse (jr);
+    g.setColour (juce::Colour (0xff56606d));
+    g.drawEllipse (jr, 2.5f);
+
+    const auto inner = jr.reduced (12.0f);
+    g.setColour (juce::Colour (0xff313842));
+    g.fillEllipse (inner);
+    g.setColour (juce::Colour (0xff707b8a));
+    g.drawEllipse (inner, 1.2f);
+
+    // Finger dimple rotates with jogAngle
+    const float rad = inner.getWidth() * 0.30f;
+    const float dx  = inner.getCentreX() + std::cos (jogAngle) * rad;
+    const float dy  = inner.getCentreY() + std::sin (jogAngle) * rad;
+    g.setColour (juce::Colour (0xff191d23));
+    g.fillEllipse (dx - 11.0f, dy - 11.0f, 22.0f, 22.0f);
+    g.setColour (kMintAccent.withAlpha (0.75f));
+    g.drawEllipse (dx - 11.0f, dy - 11.0f, 22.0f, 22.0f, 1.2f);
+
+    g.setColour (kFaceplateInk);
+    g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+    g.drawText ("CONTROL", jogWheelRect.getX(), jogWheelRect.getBottom() + 2, jogWheelRect.getWidth(), 14, juce::Justification::centred);
+}
+
+void VirtualS950Editor::drawInspectorFrame (juce::Graphics& g, juce::Rectangle<int> area)
+{
+    g.setColour (kInspectorBg);
+    g.fillRect (area);
+
+    auto card = area.reduced (12, 6);
+    g.setColour (kInspectorCard);
+    g.fillRoundedRectangle (card.toFloat(), 6.0f);
+    g.setColour (kBayBorder);
+    g.drawRoundedRectangle (card.toFloat(), 6.0f, 1.0f);
+
+    // Draw Keygroup Strip pads (ALL + KG01..KGN)
+    for (size_t i = 0; i < kgPadRects.size(); ++i)
+    {
+        const auto& r = kgPadRects[i];
+        const bool isAll = (i == 0);
+        const int  kgIdx = static_cast<int> (i) - 1;
+        const bool sel   = isAll ? editAllScope : (! editAllScope && selectedKeygroup == kgIdx);
+        const bool hit   = (! isAll) && processor.getKeygroupActivity (kgIdx).sounding;
+
+        g.setColour (hit ? kAmberAccent : (sel ? kLcdScreen : juce::Colour (0xff2a313c)));
+        g.fillRoundedRectangle (r.toFloat(), 4.0f);
+        g.setColour (sel ? kMintAccent : kBayBorder);
+        g.drawRoundedRectangle (r.toFloat(), 4.0f, sel ? 1.5f : 1.0f);
+
+        g.setColour (hit ? juce::Colours::black : (sel ? kLcdText : juce::Colour (0xffc4ceda)));
+        g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+        g.drawText (isAll ? "ALL" : ("KG" + juce::String (kgIdx + 1).paddedLeft ('0', 2)),
+                    r, juce::Justification::centred);
+    }
+}
+
+void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
+{
+    const auto pt = e.getPosition();
+
+    // S1000 Class Pill
+    if (s1000PillRect.contains (pt))
+    {
+        statusBanner = "S1000 40x8 CLASS LAYOUT: ROADMAP READY";
+        statusBannerTicks = 72;
+        updateLcdText();
+        repaint();
+        return;
+    }
+
+    // 8 Hardware Mode Buttons
+    for (const auto& mb : modeButtons)
+    {
+        if (mb.bounds.contains (pt))
+        {
+            int defaultPage = 1;
+            if (mb.mode == Mode::EditProgram) defaultPage = 6;
+            selectModeAndPage (mb.mode, defaultPage);
+            return;
+        }
+    }
+
+    // 3-Column Front-Panel Chart
+    for (const auto& row : chartRows)
+    {
+        if (row.bounds.contains (pt))
+        {
+            selectModeAndPage (row.mode, row.page);
+            if (row.mode == Mode::Disk && row.page == 1) triggerDiskLoad();
+            if (row.mode == Mode::Disk && row.page == 2) triggerDiskSaveJson();
+            if (row.mode == Mode::Disk && row.page == 3) triggerDiskClear();
+            return;
+        }
+    }
+
+    // Slate Keypad
+    if (keyPageUpRect.contains (pt))   { stepPage (-1); return; }
+    if (keyPageDownRect.contains (pt)) { stepPage (+1); return; }
+    if (keyLeftRect.contains (pt))     { stepKeygroup (-1); return; }
+    if (keyRightRect.contains (pt))    { stepKeygroup (+1); return; }
+    if (keyAllRect.contains (pt))
+    {
+        editAllScope = ! editAllScope;
+        updateLcdText();
+        repaint();
+        return;
+    }
+    if (keyEntPlayRect.contains (pt))
+    {
+        const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+        previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : 60;
+        processor.triggerPreviewNote (previewNote, 110);
+        repaint();
+        return;
+    }
+
+    // Keygroup Strip Pads
+    for (size_t i = 0; i < kgPadRects.size(); ++i)
+    {
+        if (kgPadRects[i].contains (pt))
+        {
+            if (i == 0)
+            {
+                editAllScope = true;
+            }
+            else
+            {
+                editAllScope = false;
+                selectedKeygroup = static_cast<int> (i) - 1;
+            }
+            syncInspectorFromProcessor();
+            updateLcdText();
+            repaint();
+            return;
+        }
+    }
+
+    // CONTROL Jog Wheel
+    if (jogWheelRect.contains (pt))
+    {
+        draggingJog = true;
+        jogLastY    = static_cast<float> (pt.y);
+        jogAccum    = 0.0f;
+    }
+}
+
+void VirtualS950Editor::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! draggingJog) return;
+    const float dy = jogLastY - static_cast<float> (e.getPosition().y);
+    jogLastY = static_cast<float> (e.getPosition().y);
+    jogAngle += dy * 0.04f;
+    jogAccum += dy;
+
+    const int steps = static_cast<int> (jogAccum / 5.0f);
+    if (steps != 0)
+    {
+        jogAccum -= static_cast<float> (steps) * 5.0f;
+        nudgePrimaryParam (steps);
+    }
+    repaint (jogWheelRect);
+}
+
+void VirtualS950Editor::mouseUp (const juce::MouseEvent&)
+{
+    draggingJog = false;
+    if (previewNote >= 0)
+    {
+        processor.releasePreviewNote (previewNote);
+        previewNote = -1;
+        repaint (keyEntPlayRect);
+    }
+}
+
+void VirtualS950Editor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (jogWheelRect.contains (e.getPosition()))
+    {
+        const int dir = wheel.deltaY > 0.0f ? 1 : (wheel.deltaY < 0.0f ? -1 : 0);
+        if (dir != 0)
+        {
+            jogAngle += dir * 0.25f;
+            nudgePrimaryParam (dir);
+            repaint (jogWheelRect);
+        }
     }
 }

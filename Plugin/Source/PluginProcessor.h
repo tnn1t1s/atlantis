@@ -244,6 +244,29 @@ public:
      */
     bool saveDiskAs (const juce::File& file, juce::String& error) const;
 
+    // ----------------------------------------- Atlantis IR v2 JSON & S950 Hardware UI API
+    bool loadJsonFile (const juce::File& file, juce::String& error);
+    bool saveJsonFile (const juce::File& file, juce::String& error) const;
+    bool importWavFile (const juce::File& file, juce::String& error);
+    void clearActiveProgram();
+
+    void  setHardwareParams (int dacMode, int dacOversample, float filterSat, float outputDrive);
+    int   getDacMode() const          { return jsonDacMode.load (std::memory_order_relaxed); }
+    int   getDacOversample() const    { return jsonDacOversample.load (std::memory_order_relaxed); }
+    float getFilterSaturation() const { return jsonFilterSaturation.load (std::memory_order_relaxed); }
+    float getOutputDrive() const      { return jsonOutputDrive.load (std::memory_order_relaxed); }
+
+    bool         isJsonProgramActive() const { return ! jsonProgramState.empty(); }
+    juce::String getActiveModelName() const  { return activeModelName; }
+    juce::String getActiveSchemaVersion() const { return activeSchemaVersion; }
+    int          getActiveKeygroupCount() const;
+    s950::KeygroupPatch getActiveKeygroupSnapshot (int index) const;
+    void         setActiveKeygroupValue (int keygroup, s950::KeygroupParam p, int value);
+
+    void triggerPreviewNote (int note, int velocity);
+    void releasePreviewNote (int note);
+    unsigned getMidiActivityCount() const { return midiActivityCounter.load (std::memory_order_relaxed); }
+
 private:
     /// The directory entry of the programme that is playing, or nullptr.
     const s950::Disk::Entry* selectedEntry() const;
@@ -422,10 +445,14 @@ private:
     // Plain UTF-8 JSON program state (for Spotify Pedalboard raw_state / headless WAV slicing).
     bool loadProgramJson (const std::string& jsonText);
     std::string          jsonProgramState;
+    juce::String         activeModelName     { "s950" };
+    juce::String         activeSchemaVersion { "2.0.0" };
+    std::vector<std::string> activeSamplePaths;
     std::atomic<int>     jsonDacMode          { 0 };
     std::atomic<int>     jsonDacOversample    { 2 };
     std::atomic<float>   jsonFilterSaturation { 0.0f };
     std::atomic<float>   jsonOutputDrive      { 0.0f };
+    std::atomic<unsigned> midiActivityCounter { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VirtualS950Processor)
 };

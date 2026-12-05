@@ -445,6 +445,93 @@ int main()
                "JSON timestretch render is bit-exact deterministic");
     }
 
+    // 7. Test Akai S-Series IR v2: shared samples[] pool, Soft/Loud velocity switch, reverse playback
+    {
+        auto softTone = makeSine (8000, 220.0, sr, 0.35f);
+        auto loudTone = makeSine (8000, 880.0, sr, 0.85f);
+        // Ramp sample to verify reverse playback puts energy at the start instead of the end
+        std::vector<float> ramp (8000, 0.0f);
+        for (int i = 0; i < 8000; ++i)
+            ramp[static_cast<size_t> (i)] = (i < 4000) ? 0.0f : 0.8f * static_cast<float> (std::sin (2.0 * 3.14159265358979323846 * 440.0 * i / sr));
+
+        const float* bufs[3]  = { softTone.data(), loudTone.data(), ramp.data() };
+        const int    lens[3]  = { 8000, 8000, 8000 };
+        const int    rates[3] = { sr, sr, sr };
+        const char*  names[3] = { "soft_mem", "loud_mem", "ramp_mem" };
+
+        const std::string v2Json = R"({
+            "schema_version": "2.0.0",
+            "model": "s950",
+            "hardware": {
+                "sample_rate_hz": 44100,
+                "output_gain": 1.0,
+                "dac_mode": "zoh",
+                "dac_oversample": 2,
+                "filter_saturation": 0.1,
+                "output_drive": 0.05
+            },
+            "midi": { "basic_channel": 1, "omni": true, "pitch_bend_range_semitones": 7 },
+            "global": { "master_tune_cents": 0.0 },
+            "samples": [
+                { "id": "S_SOFT", "name": "SOFT", "source": { "type": "memory", "uri": "soft_mem" }, "nominal_pitch": 36, "replay_mode": "one_shot", "time_direction": "normal" },
+                { "id": "S_LOUD", "name": "LOUD", "source": { "type": "memory", "uri": "loud_mem" }, "nominal_pitch": 36, "replay_mode": "one_shot", "time_direction": "normal" },
+                { "id": "S_REV",  "name": "REV",  "source": { "type": "memory", "uri": "ramp_mem" }, "nominal_pitch": 38, "replay_mode": "one_shot", "time_direction": "reverse" }
+            ],
+            "program": {
+                "name": "IRV2_TEST",
+                "positional_crossfade": false,
+                "keygroups": [
+                    {
+                        "index": 1,
+                        "low_key": 36,
+                        "high_key": 36,
+                        "velocity_switch_threshold": 90,
+                        "zones": [
+                            { "role": "soft", "sample_id": "S_SOFT", "loudness": 0, "filter": 99 },
+                            { "role": "loud", "sample_id": "S_LOUD", "loudness": 0, "filter": 99 }
+                        ],
+                        "constant_pitch": true,
+                        "one_shot": true
+                    },
+                    {
+                        "index": 2,
+                        "low_key": 38,
+                        "high_key": 38,
+                        "velocity_switch_threshold": 128,
+                        "zones": [
+                            { "role": "soft", "sample_id": "S_REV", "loudness": 0, "filter": 99 }
+                        ],
+                        "constant_pitch": true,
+                        "one_shot": true
+                    }
+                ]
+            },
+            "global_trims": { "cutoff": 0, "resonance": 0 }
+        })";
+
+        const std::string midiSoft = R"([{ "type": "note_on", "note": 36, "velocity": 50, "sample": 0 }])";
+        const std::string midiLoud = R"([{ "type": "note_on", "note": 36, "velocity": 110, "sample": 0 }])";
+        const std::string midiRev  = R"([{ "type": "note_on", "note": 38, "velocity": 100, "sample": 0 }])";
+
+        std::vector<float> outSoft (8000, 0.0f), outLoud (8000, 0.0f), outRev (8000, 0.0f);
+        char errBuf[256] {};
+
+        check (s950_render_memory (v2Json.c_str(), midiSoft.c_str(), bufs, lens, rates, names, 3, outSoft.data(), nullptr, 8000, sr, errBuf, 256) == 0,
+               "IR v2 Soft velocity zone renders cleanly");
+        check (s950_render_memory (v2Json.c_str(), midiLoud.c_str(), bufs, lens, rates, names, 3, outLoud.data(), nullptr, 8000, sr, errBuf, 256) == 0,
+               "IR v2 Loud velocity zone renders cleanly");
+        const double rmsSoft = rmsRange (outSoft, 200, 4000);
+        const double rmsLoud = rmsRange (outLoud, 200, 4000);
+        std::cout << "INFO: IR v2 vel switch -> soft=" << rmsSoft << ", loud=" << rmsLoud << "\n";
+        check (rmsSoft > 0.1 && rmsLoud > rmsSoft * 1.5,
+               "IR v2 velocity_switch_threshold switches Soft vs Loud zones cleanly");
+
+        check (s950_render_memory (v2Json.c_str(), midiRev.c_str(), bufs, lens, rates, names, 3, outRev.data(), nullptr, 8000, sr, errBuf, 256) == 0,
+               "IR v2 reverse sample renders cleanly");
+        check (rmsRange (outRev, 200, 3000) > 0.3 && rmsRange (outRev, 5000, 7500) < 0.05,
+               "IR v2 time_direction=reverse plays audio backwards");
+    }
+
     if (failures > 0)
     {
         std::cerr << failures << " test(s) failed.\n";
