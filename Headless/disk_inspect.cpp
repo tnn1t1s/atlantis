@@ -128,7 +128,15 @@ int main (int argc, char** argv)
             s950::Engine eng (sr);
             eng.setPatch (patch);
 
-            struct Ev { int sample; int note; int vel; bool isOn; };
+            struct Ev
+            {
+                int sample = 0;
+                int type   = 0; // 0=note_on, 1=note_off, 2=modwheel, 3=trim
+                int note   = 36;
+                int vel    = 110;
+                std::string param;
+                float value = 0.0f;
+            };
             std::vector<Ev> evs;
             int nFrames = sr * 2;
 
@@ -143,9 +151,33 @@ int main (int argc, char** argv)
                     int maxOff = 0;
                     for (const auto& item : mj.arr)
                     {
-                        const int off = static_cast<int> (std::llround (item.getNumber ("time", 0.0) * sr));
-                        const bool isOn = (item.getString ("type", "note_on") == "note_on");
-                        evs.push_back ({ std::max (0, off), item.getInt ("note", 36), item.getInt ("velocity", 110), isOn });
+                        const int off = std::max (0, static_cast<int> (std::llround (item.getNumber ("time", 0.0) * sr)));
+                        const std::string t = item.getString ("type", "note_on");
+                        Ev ev;
+                        ev.sample = off;
+                        if (t == "note_on")
+                        {
+                            ev.type = 0;
+                            ev.note = item.getInt ("note", 36);
+                            ev.vel  = item.getInt ("velocity", 110);
+                        }
+                        else if (t == "note_off")
+                        {
+                            ev.type = 1;
+                            ev.note = item.getInt ("note", 36);
+                        }
+                        else if (t == "modwheel")
+                        {
+                            ev.type = 2;
+                            ev.vel  = item.getInt ("value", 0);
+                        }
+                        else if (t == "trim")
+                        {
+                            ev.type  = 3;
+                            ev.param = item.getString ("param", "");
+                            ev.value = static_cast<float> (item.getNumber ("value", 0.0));
+                        }
+                        evs.push_back (std::move (ev));
                         if (off > maxOff) maxOff = off;
                     }
                     std::stable_sort (evs.begin(), evs.end(), [] (const Ev& a, const Ev& b) { return a.sample < b.sample; });
@@ -157,21 +189,36 @@ int main (int argc, char** argv)
                 const int trigNote = ! patch->keygroups.empty()
                                        ? (patch->keygroups[0].lowKey + patch->keygroups[0].highKey) / 2
                                        : 60;
-                evs.push_back ({ 0, trigNote, 110, true });
-                evs.push_back ({ sr, trigNote, 0, false });
+                evs.push_back ({ 0, 0, trigNote, 110, {}, 0.0f });
+                evs.push_back ({ sr, 1, trigNote, 0, {}, 0.0f });
             }
 
             std::vector<float> l (static_cast<size_t> (nFrames), 0.0f), r (static_cast<size_t> (nFrames), 0.0f);
-            constexpr int Block = 2048;
+            constexpr int Block = 64;
             size_t ei = 0;
             for (int pos = 0; pos < nFrames; pos += Block)
             {
                 const int n = std::min (Block, nFrames - pos);
                 while (ei < evs.size() && evs[ei].sample < pos + n)
                 {
-                    const int at = std::max (0, evs[ei].sample - pos);
-                    if (evs[ei].isOn) eng.noteOn (evs[ei].note, evs[ei].vel, at);
-                    else              eng.noteOff (evs[ei].note, at);
+                    const auto& ev = evs[ei];
+                    const int at = std::max (0, ev.sample - pos);
+                    if (ev.type == 0)      eng.noteOn (ev.note, ev.vel, at);
+                    else if (ev.type == 1) eng.noteOff (ev.note, at);
+                    else if (ev.type == 2) eng.modwheel (ev.vel, at);
+                    else if (ev.type == 3)
+                    {
+                        if      (ev.param == "cutoff")           eng.trims.cutoff.store (ev.value);
+                        else if (ev.param == "resonance")        eng.trims.resonance.store (ev.value);
+                        else if (ev.param == "lfoRate")          eng.trims.lfoRate.store (ev.value);
+                        else if (ev.param == "lfoDepth")         eng.trims.lfoDepth.store (ev.value);
+                        else if (ev.param == "lfoToFilter")      eng.trims.lfoToFilter.store (ev.value);
+                        else if (ev.param == "lfoShape")         eng.trims.lfoShape.store (ev.value);
+                        else if (ev.param == "lfoDelay")         eng.trims.lfoDelay.store (ev.value);
+                        else if (ev.param == "amount")           eng.trims.amount.store (ev.value);
+                        else if (ev.param == "filterSaturation") eng.filterSaturation.store (ev.value);
+                        else if (ev.param == "outputDrive")      eng.outputDrive.store (ev.value);
+                    }
                     ++ei;
                 }
                 eng.render (l.data() + pos, r.data() + pos, n);
