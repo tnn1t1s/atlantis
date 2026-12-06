@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_devices/juce_audio_devices.h>
 
 #include "S950/Engine.h"
 #include "S950/Disk.h"
@@ -545,6 +546,32 @@ private:
     PreviewEvent         previewQueue[PreviewQueueSize] {};
     std::atomic<int>     previewWrite { 0 };
     std::atomic<int>     previewRead  { 0 };
+
+    // Standalone CoreMIDI virtual input port ("Atlantis MIDI In") + lock-free SPSC raw MIDI/SysEx queue
+    struct RawMidiSlot { uint8_t data[256] {}; uint16_t len = 0; };
+    static constexpr int ExtMidiQueueSize = 128;
+    RawMidiSlot          extMidiQueue[ExtMidiQueueSize] {};
+    std::atomic<int>     extMidiWrite { 0 };
+    std::atomic<int>     extMidiRead  { 0 };
+
+    struct VirtualMidiReceiver final : public juce::MidiInputCallback
+    {
+        VirtualS950Processor& owner;
+        explicit VirtualMidiReceiver (VirtualS950Processor& o) : owner (o) {}
+        void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& msg) override
+        {
+            const int sz = msg.getRawDataSize();
+            if (sz <= 0 || sz > 256) return;
+            const int w = owner.extMidiWrite.load (std::memory_order_relaxed);
+            const int next = (w + 1) % ExtMidiQueueSize;
+            if (next == owner.extMidiRead.load (std::memory_order_acquire)) return;
+            std::memcpy (owner.extMidiQueue[w].data, msg.getRawData(), static_cast<size_t> (sz));
+            owner.extMidiQueue[w].len = static_cast<uint16_t> (sz);
+            owner.extMidiWrite.store (next, std::memory_order_release);
+        }
+    };
+    VirtualMidiReceiver              virtualMidiReceiver { *this };
+    std::unique_ptr<juce::MidiInput> virtualMidiInput;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VirtualS950Processor)
 };

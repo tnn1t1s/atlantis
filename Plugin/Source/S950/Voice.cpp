@@ -606,14 +606,14 @@ namespace s950
                         if (i0 > last) i0 = last;
                         else if (i0 < 0) i0 = 0;
 
-                        // True zero-order hold: raw staircase sample into oversampled 36 dB/oct filter.
-                        filtered = filter.process (audio[i0]);
+                        // True zero-order hold: raw staircase sample into oversampled filter.
+                        filtered = useDigital18dB ? filter18L.process (audio[i0]) : filter.process (audio[i0]);
                         pos += subStep * dir;
                     }
 
                     const float s = static_cast<float> (filtered * gainNow);
-                    buffer[done + j] += s * panL;
-                    if (stereo) right[done + j] += s * panR;
+                    buffer[done + j] += s * blkPanL;
+                    if (stereo) right[done + j] += s * blkPanR;
                     gainNow += gainStep;
                 }
             }

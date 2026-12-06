@@ -485,6 +485,20 @@ VirtualS950Processor::VirtualS950Processor()
 
     patch = makePlaceholderPatch();
 
+    if (const char* autoPath = std::getenv ("ATLANTIS_AUTOLOAD"))
+    {
+        const juce::File f (autoPath);
+        if (f.existsAsFile())
+        {
+            juce::String err;
+            const auto ext = f.getFileExtension().toLowerCase();
+            if      (ext == ".json") loadJsonFile (f, err);
+            else if (ext == ".wav")  importWavFile (f, err);
+            else if (ext == ".iso" || ext == ".hda" || ext == ".bin") loadS1000Disk (f, err);
+            else                     loadDisk (f, err);
+        }
+    }
+
     /*
      * The engine hands a replaced programme back to be freed, and it must be freed on this
      * thread rather than in the audio callback. Nothing else would ever ask.
@@ -497,6 +511,11 @@ VirtualS950Processor::VirtualS950Processor()
 
 VirtualS950Processor::~VirtualS950Processor()
 {
+    if (virtualMidiInput != nullptr)
+    {
+        virtualMidiInput->stop();
+        virtualMidiInput.reset();
+    }
     stopTimer();
 
     // A render still running holds copies of its own; let it finish rather than tear the
@@ -546,6 +565,15 @@ void VirtualS950Processor::prepareToPlay (double sampleRate, int samplesPerBlock
      */
     engine = std::make_unique<s950::Engine> (sampleRate);
     engine->setPatch (patch);
+
+   #if JUCE_MAC || JUCE_LINUX
+    if (wrapperType == wrapperType_Standalone && virtualMidiInput == nullptr)
+    {
+        virtualMidiInput = juce::MidiInput::createNewDevice ("Atlantis MIDI In", &virtualMidiReceiver);
+        if (virtualMidiInput != nullptr)
+            virtualMidiInput->start();
+    }
+   #endif
 
     // A new engine starts with glide off, whatever the parameter says; this makes the next
     // block tell it.
@@ -616,6 +644,20 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
 
     // Demo mode only (see Demo.h): the script's notes, at their samples, among the host's.
     demoTap.addDueMidi (midi, count);
+
+    // Drain Standalone CoreMIDI virtual input ("Atlantis MIDI In") into this block's MIDI buffer
+    {
+        int r = extMidiRead.load (std::memory_order_relaxed);
+        const int w = extMidiWrite.load (std::memory_order_acquire);
+        while (r != w)
+        {
+            const auto& slot = extMidiQueue[r];
+            r = (r + 1) % ExtMidiQueueSize;
+            if (slot.len > 0)
+                midi.addEvent (slot.data, static_cast<int> (slot.len), 0);
+        }
+        extMidiRead.store (r, std::memory_order_release);
+    }
 
     const float baseGain = (gainParameter != nullptr ? gainParameter->load() : 0.7f)
                          * sysexGainScale.load (std::memory_order_relaxed);
@@ -1837,6 +1879,7 @@ bool VirtualS950Processor::loadS1000Disk (const juce::File& file, juce::String& 
     diskPath            = file.getFullPathName();
     activeModelName     = "s1000";
     activeSchemaVersion = "2.1.0";
+    jsonDacMode.store (0, std::memory_order_relaxed); // S1000 16-bit VLSI linear DAC
     patch               = built;
     sendPatch();
     ++editRevision;
