@@ -177,13 +177,39 @@ namespace s950
             // never asks for legato.
             case EvNoteOn:
                 if (isDrumNote (e.a, e.b)) { startNote (e.a, e.b, false); break; }
-                pressKey (e.a, e.b);
-                startNote (e.a, e.b, heldCount > 1);
+                {
+                    const int effVel = softDown ? std::max (1, (static_cast<int> (e.b) * 65) / 100) : static_cast<int> (e.b);
+                    sustainedNotes[e.a & 127] = false;
+                    pressKey (e.a, effVel);
+                    startNote (e.a, effVel, heldCount > 1);
+                }
                 break;
 
             case EvNoteOff:
                 if (! isDrumNote (e.a, 127)) liftKey (e.a);
-                stopNote (e.a);
+                if (sustainDown)
+                    sustainedNotes[e.a & 127] = true;
+                else
+                    stopNote (e.a);
+                break;
+
+            case EvSustain:
+                sustainDown = (e.a != 0);
+                if (! sustainDown)
+                {
+                    for (int n = 0; n < 128; ++n)
+                    {
+                        if (sustainedNotes[n])
+                        {
+                            sustainedNotes[n] = false;
+                            stopNote (n);
+                        }
+                    }
+                }
+                break;
+
+            case EvSoft:
+                softDown = (e.a != 0);
                 break;
 
             case EvWide:    wideOn = e.a != 0;           break;
@@ -198,6 +224,8 @@ namespace s950
 
             case EvAllOff:
                 heldCount = 0;
+                sustainDown = false;
+                for (int n = 0; n < 128; ++n) sustainedNotes[n] = false;
                 for (int i = 0; i < Polyphony; ++i) releaseVoice (i, true);   // a panic: no latency
                 break;
 
@@ -782,11 +810,15 @@ namespace s950
                 return x >= 0.0f ? y : -y;
             };
 
+            const float panBias = stereoPanBias.load (std::memory_order_relaxed);
+            const float gL = (right != nullptr && panBias > 0.0f) ? g * (1.0f - panBias) : g;
+            const float gR = (right != nullptr && panBias < 0.0f) ? g * (1.0f + panBias) : g;
+
             for (int i = 0; i < count; ++i)
             {
-                buffer[i] = softCeil (buffer[i] * g);
+                buffer[i] = softCeil (buffer[i] * gL);
                 if (right != nullptr)
-                    right[i] = softCeil (right[i] * g);
+                    right[i] = softCeil (right[i] * gR);
             }
         }
         else

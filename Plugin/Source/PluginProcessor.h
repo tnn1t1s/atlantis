@@ -534,6 +534,10 @@ private:
     std::atomic<float>   monitorLevel         { 0.5f };
     std::atomic<int>     s1000Polyphony       { 16 };
     std::atomic<int>     masterTransposeSt    { 0 };
+    std::atomic<int>     sysexExChannel       { 0 };
+    std::atomic<int>     pendingProgChange    { -1 };
+    std::atomic<float>   sysexCutoffOverride  { -1000.0f }; // >-200 when SysEx KDATA wrote cutoff in real time
+    std::atomic<float>   sysexGainScale       { 1.0f };  // real-time loudness scale from SysEx PDATA/KDATA
 
     // Lock-free SPSC preview queue: GUI thread produces, audio thread drains in processBlock.
     struct PreviewEvent { uint8_t note = 60; uint8_t velocity = 0; bool isOn = false; };

@@ -228,6 +228,11 @@ namespace s950
          * is read when a note starts.
          */
         void wide (bool on, int at = 0)                  { post (EvWide, on ? 1 : 0, 0, at); }
+        void sustainPedal (bool down, int at = 0)        { post (EvSustain, down ? 1 : 0, 0, at); }
+        void softPedal (bool down, int at = 0)           { post (EvSoft, down ? 1 : 0, 0, at); }
+
+        /// Optional real-time master stereo pan override (-1..+1, 0 = centered) for S1000 SysEx/CC10.
+        std::atomic<float> stereoPanBias { 0.0f };
 
         std::atomic<double> wideCents  { 10.0 };        // each half, either way
         std::atomic<double> wideSpread { 0.7 };         // 0 centred, 1 hard left and right
@@ -307,6 +312,8 @@ namespace s950
         static constexpr unsigned char EvGlide    = 7;
         static constexpr unsigned char EvVoices   = 8;
         static constexpr unsigned char EvWide     = 9;
+        static constexpr unsigned char EvSustain  = 10;
+        static constexpr unsigned char EvSoft     = 11;
 
         static constexpr int RingSize = 256;
 
@@ -421,8 +428,11 @@ namespace s950
             keygroupHits[keygroupIndex].fetch_add (1u, std::memory_order_relaxed);
         }
 
-        int  voiceLimit = 8;             // 8 default for S950; raised to 16 for S1000 patches
-        bool wideOn     = false;
+        int  voiceLimit  = 8;             // 8 default for S950; raised to 16 for S1000 patches
+        bool wideOn      = false;
+        bool sustainDown = false;
+        bool softDown    = false;
+        bool sustainedNotes[128] {};
 
         /// Kill voice i, and its twin with it if it is half of a pair. See Engine::wide.
         void killPair (int i);

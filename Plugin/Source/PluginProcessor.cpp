@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "ProgramLoader.h"
+#include "S950/AkaiSysEx.h"
 #include <unordered_map>
 
 #include <cmath>
@@ -509,6 +510,10 @@ void VirtualS950Processor::timerCallback()
     if (engine != nullptr)
         engine->collectRetiredPatch();
 
+    const int pc = pendingProgChange.exchange (-1, std::memory_order_relaxed);
+    if (pc >= 0 && pc < programNames.size())
+        selectProgram (pc);
+
     if (patchOwed)
         sendPatch();
 
@@ -612,8 +617,9 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
     // Demo mode only (see Demo.h): the script's notes, at their samples, among the host's.
     demoTap.addDueMidi (midi, count);
 
-    engine->gain.store (gainParameter != nullptr ? gainParameter->load() : 0.7f,
-                        std::memory_order_relaxed);
+    const float baseGain = (gainParameter != nullptr ? gainParameter->load() : 0.7f)
+                         * sysexGainScale.load (std::memory_order_relaxed);
+    engine->gain.store (baseGain, std::memory_order_relaxed);
     engine->dacMode.store (jsonDacMode.load (std::memory_order_relaxed), std::memory_order_relaxed);
     engine->dacOversample.store (jsonDacOversample.load (std::memory_order_relaxed), std::memory_order_relaxed);
     engine->filterSaturation.store (jsonFilterSaturation.load (std::memory_order_relaxed), std::memory_order_relaxed);
@@ -703,6 +709,38 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
         const auto m  = meta.getMessage();
         const int  at = meta.samplePosition;
 
+        if (m.isSysEx())
+        {
+            const auto edit = akai::sysex::inspectFastRealtimeEdit (
+                m.getSysExData(), static_cast<size_t> (m.getSysExDataSize()), -1);
+            if (edit.valid)
+            {
+                if (edit.hasCutoff)
+                    sysexCutoffOverride.store (static_cast<float> (edit.cutoffValue - 99), std::memory_order_relaxed);
+                if (edit.hasLoudness)
+                {
+                    const float dbScale = std::pow (10.0f, static_cast<float> (edit.loudnessDb) / 40.0f);
+                    sysexGainScale.store (juce::jlimit (0.05f, 2.0f, dbScale), std::memory_order_relaxed);
+                    engine->gain.store ((gainParameter != nullptr ? gainParameter->load() : 0.7f)
+                                        * sysexGainScale.load (std::memory_order_relaxed),
+                                        std::memory_order_relaxed);
+                }
+                if (edit.hasPan)
+                    engine->stereoPanBias.store (static_cast<float> (edit.panMinus50_50) / 50.0f, std::memory_order_relaxed);
+                if (edit.hasPolyphony)
+                {
+                    engine->setVoiceLimit (edit.polyphony, at);
+                    voicesPosted = edit.polyphony;
+                }
+                if (edit.hasBasicCh)
+                    midiBaseChannel.store (edit.basicCh, std::memory_order_relaxed);
+                if (edit.hasOmni)
+                    midiOmni.store (edit.omni, std::memory_order_relaxed);
+                midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
+            }
+            continue;
+        }
+
         if (! omniOn && m.getChannel() > 0 && m.getChannel() != baseCh)
             continue;
 
@@ -719,6 +757,44 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
         {
             engine->noteOff (m.getNoteNumber(), at);
             holdNote (m.getNoteNumber(), false);
+        }
+        else if (m.isProgramChange())
+        {
+            if (midiProgChange.load (std::memory_order_relaxed))
+                pendingProgChange.store (m.getProgramChangeNumber(), std::memory_order_relaxed);
+            midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
+        }
+        else if (m.isController() && m.getControllerNumber() == 64)
+        {
+            engine->sustainPedal (m.getControllerValue() >= 64, at);
+        }
+        else if (m.isController() && m.getControllerNumber() == 67)
+        {
+            engine->softPedal (m.getControllerValue() >= 64, at);
+        }
+        else if (m.isController() && m.getControllerNumber() == 10)
+        {
+            const float pan = (static_cast<float> (m.getControllerValue()) - 64.0f) / 63.0f;
+            engine->stereoPanBias.store (juce::jlimit (-1.0f, 1.0f, pan), std::memory_order_relaxed);
+        }
+        else if (m.isController() && m.getControllerNumber() == 121)
+        {
+            engine->modwheel (0, at);
+            engine->aftertouch (0, at);
+            engine->pitchBend (8192, at);
+            engine->sustainPedal (false, at);
+            engine->softPedal (false, at);
+            engine->stereoPanBias.store (0.0f, std::memory_order_relaxed);
+            sysexCutoffOverride.store (-1000.0f, std::memory_order_relaxed);
+            sysexGainScale.store (1.0f, std::memory_order_relaxed);
+        }
+        else if (m.isController() && m.getControllerNumber() == 124)
+        {
+            midiOmni.store (false, std::memory_order_relaxed);
+        }
+        else if (m.isController() && m.getControllerNumber() == 125)
+        {
+            midiOmni.store (true, std::memory_order_relaxed);
         }
         else if (cc7On && m.isController() && m.getControllerNumber() == 7)
         {
@@ -827,6 +903,11 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
     for (const auto& t : trimControls)
         if (t.value != nullptr)
             (engine->trims.*(t.target)).store (t.value->load(), std::memory_order_relaxed);
+
+    // Apply real-time Akai SysEx cutoff override if active (from S950/S1000 KDATA SysEx)
+    const float sxCut = sysexCutoffOverride.load (std::memory_order_relaxed);
+    if (sxCut > -200.0f)
+        engine->trims.cutoff.store (sxCut, std::memory_order_relaxed);
 
     // After the messages for the same reason as the trims: CC 5 in this block is heard in it.
     if (glideTimeParameter != nullptr)
