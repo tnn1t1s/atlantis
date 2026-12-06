@@ -183,6 +183,18 @@ namespace akai::sysex
         bool  valid         = false;
         bool  hasCutoff     = false;
         int   cutoffValue   = 99;    // absolute 0..99
+        bool  hasResonance  = false;
+        int   resonanceVal  = 0;     // S3000 FILQ 0..15 -> 0..90
+        bool  hasEnv1Decay  = false;
+        int   env1Decay     = 0;
+        bool  hasEnv1Sust   = false;
+        int   env1Sustain   = 99;
+        bool  hasEnv1Rel    = false;
+        int   env1Release   = 10;
+        bool  hasLfoRate    = false;
+        int   lfoRate       = 0;
+        bool  hasLfoDepth   = false;
+        int   lfoDepth      = 0;
         bool  hasLoudness   = false;
         int   loudnessDb    = 0;     // -50..+50
         bool  hasPan        = false;
@@ -234,9 +246,13 @@ namespace akai::sysex
                     uint8_t b = 0;
                     if (! rdNibByte (9 + i * 2, b)) break;
                     const int field = off + static_cast<int> (i);
-                    if (field == 7)  { r.valid = true; r.hasCutoff   = true; r.cutoffValue = std::min (99, static_cast<int> (b)); }
-                    if (field == 51) { r.valid = true; r.hasLoudness = true; r.loudnessDb  = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b)))); }
-                    if (field == 53) { r.valid = true; r.hasPan      = true; r.panMinus50_50 = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b)))); }
+                    if (field == 7)  { r.valid = true; r.hasCutoff    = true; r.cutoffValue  = std::min (99, static_cast<int> (b)); }
+                    if (field == 11) { r.valid = true; r.hasResonance = true; r.resonanceVal = std::min (99, static_cast<int> (b) * 6); }
+                    if (field == 13) { r.valid = true; r.hasEnv1Decay = true; r.env1Decay    = std::min (99, static_cast<int> (b)); }
+                    if (field == 14) { r.valid = true; r.hasEnv1Sust  = true; r.env1Sustain  = std::min (99, static_cast<int> (b)); }
+                    if (field == 15) { r.valid = true; r.hasEnv1Rel   = true; r.env1Release  = std::min (99, static_cast<int> (b)); }
+                    if (field == 51) { r.valid = true; r.hasLoudness  = true; r.loudnessDb   = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b)))); }
+                    if (field == 53) { r.valid = true; r.hasPan       = true; r.panMinus50_50 = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b)))); }
                 }
             }
             else if (fn == PDATA && n >= 10)
@@ -248,9 +264,11 @@ namespace akai::sysex
                     uint8_t b = 0;
                     if (! rdNibByte (8 + i * 2, b)) break;
                     const int field = off + static_cast<int> (i);
-                    if (field == 18) { r.valid = true; r.hasPolyphony = true; r.polyphony = std::max (1, std::min (16, static_cast<int> (b) + 1)); }
+                    if (field == 18) { r.valid = true; r.hasPolyphony = true; r.polyphony     = std::max (1, std::min (16, static_cast<int> (b) + 1)); }
                     if (field == 26) { r.valid = true; r.hasPan       = true; r.panMinus50_50 = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b)))); }
-                    if (field == 27) { r.valid = true; r.hasLoudness  = true; r.loudnessDb = std::max (-50, std::min (50, static_cast<int> (b) - 50)); }
+                    if (field == 27) { r.valid = true; r.hasLoudness  = true; r.loudnessDb    = std::max (-50, std::min (50, static_cast<int> (b) - 50)); }
+                    if (field == 29) { r.valid = true; r.hasLfoRate   = true; r.lfoRate       = std::min (99, static_cast<int> (b)); }
+                    if (field == 30) { r.valid = true; r.hasLfoDepth  = true; r.lfoDepth      = std::min (99, static_cast<int> (b)); }
                 }
             }
             else if (fn == MDATA && n >= 8)
