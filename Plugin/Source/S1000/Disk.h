@@ -41,7 +41,7 @@ namespace s1000
         static constexpr int HdVolDirMax     = 100;
         static constexpr int HdFatOffset     = 0x070A;
         static constexpr int HdPartTblOffset = 0x4500;
-        static constexpr int HdMaxPartitions = 9;
+        static constexpr int HdMaxPartitions = 18;
         static constexpr int HdVolFilesMax   = 126;
 
         static constexpr int FileEntrySize   = 24;

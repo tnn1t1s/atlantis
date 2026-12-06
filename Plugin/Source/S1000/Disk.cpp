@@ -302,14 +302,31 @@ namespace s1000
 
     bool Disk::parseHardDiskOrIso (std::string& error)
     {
-        // Read partition sizes from Partition A's table at 0x4500; fallback to 0x0000 single partition.
+        // Real Akai S1000 HD/CD-ROM partition table at 0x4500:
+        //   0x4500: uint16 numParts (1..18)
+        //   0x4502: uint16 partSizes[0..numParts-1] (each in 8 KB blocks, <= 7680)
+        // Fallback: if 0x4500 looks directly like a partition size (>= 64), read legacy table.
         std::vector<int> partSizes;
-        for (int p = 0; p < HdMaxPartitions; ++p)
+        const int firstWord = static_cast<int> (u16 (static_cast<std::size_t> (HdPartTblOffset)));
+        if (firstWord >= 1 && firstWord <= HdMaxPartitions)
         {
-            const int sz = static_cast<int> (u16 (static_cast<std::size_t> (HdPartTblOffset) + static_cast<std::size_t> (p) * 2u));
-            if (sz == 0 || sz == 0x0FFF || sz > 7680)
-                break;
-            partSizes.push_back (sz);
+            for (int p = 0; p < firstWord; ++p)
+            {
+                const int sz = static_cast<int> (u16 (static_cast<std::size_t> (HdPartTblOffset) + 2u + static_cast<std::size_t> (p) * 2u));
+                if (sz == 0 || sz == 0x0FFF || sz > 7680)
+                    break;
+                partSizes.push_back (sz);
+            }
+        }
+        else if (firstWord >= 64 && firstWord <= 7680)
+        {
+            for (int p = 0; p < HdMaxPartitions; ++p)
+            {
+                const int sz = static_cast<int> (u16 (static_cast<std::size_t> (HdPartTblOffset) + static_cast<std::size_t> (p) * 2u));
+                if (sz == 0 || sz == 0x0FFF || sz > 7680)
+                    break;
+                partSizes.push_back (sz);
+            }
         }
 
         if (partSizes.empty())

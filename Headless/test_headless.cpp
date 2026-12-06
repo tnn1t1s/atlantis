@@ -621,10 +621,10 @@ int main()
             for (size_t i = 0; i < 4; ++i) iso[at + i] = static_cast<unsigned char> ((v >> (8 * i)) & 0xFF);
         };
 
-        // Partition A: 8 blocks, declared at 0x0000 and Partition Table at 0x4500
+        // Partition A: 8 blocks, declared at 0x0000 and Partition Table at 0x4500 (numParts=1, size=8)
         put16 (0x0000, 8);
-        put16 (0x4500, 8);
-        put16 (0x4502, 0x0FFF);
+        put16 (0x4500, 1);
+        put16 (0x4502, 8);
 
         // Volume 0 at 0x00CA: name="FACTORY VOL", type=1 (S1000), startBlock=3
         s1000::Disk::encodeAkaii ("FACTORY VOL", iso.data() + 0x00CA, 12);
