@@ -1875,11 +1875,58 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
         const juce::String pName = processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase().substring (0, 12) : "PLACEHOLDER";
         const juce::String kgStr = editAllScope ? "ALL " : ("KG" + fmtUnsigned2 (selectedKeygroup + 1));
 
+        // SELECT PROG, first soft key: the page the S1000 shows at power-on.
+        const bool programsPage = (activeMode == Mode::Play && s1kSubPage == 0);
+
         // Top row, inverse across the full width: unit, program, keygroup, voices in use.
-        put (0, 0, (" S10000 " + pName.paddedRight (' ', 12) + " " + kgStr + "  "
+        if (! programsPage)
+            put (0, 0, (" S10000 " + pName.paddedRight (' ', 12) + " " + kgStr + "  "
                     + juce::String (processor.getActiveVoices()) + "/16V").paddedRight (' ', 40), true);
 
-        if (activeMode == Mode::EditSample)
+        if (programsPage)
+        {
+            /*
+             * PROGRAMS IN MEMORY, laid out after photos of stock S1000/S1100 screens: inverse
+             * title over the left pane, volume in brackets to its right, a 1-dot divider, the
+             * program list on the left and the selection on the right, with the value being
+             * edited in inverse. With nothing loaded the S1000 holds one program named
+             * TEST PROGRAM, which is what this page shows in that case.
+             */
+            constexpr int kSplitCol = 19;                 // left pane: text columns 0-18
+            constexpr int kDividerX = kSplitCol * kAdv + 2;
+
+            auto names = processor.getProgramNames();
+            if (names.isEmpty())
+                names.add (processor.getPatchName().isNotEmpty() ? processor.getPatchName() : juce::String ("TEST PROGRAM"));
+            const int count = names.size();
+            const int sel   = juce::jlimit (0, count - 1, processor.getSelectedProgram());
+
+            put (0, 0, "PROGRAMS IN MEMORY", true);
+            auto vol = processor.getS1000VolumeLabel();
+            if (vol.startsWith ("NO ")) vol = "NO VOL. READ";
+            put (kSplitCol + 1, 0, "(vol: " + vol.substring (0, 12) + ")");
+
+            px.vline (kDividerX, 8, 54);
+
+            // Up to six programs, scrolled so the selected one stays in view; * marks it.
+            constexpr int kListRows = 6;
+            const int first = juce::jlimit (0, juce::jmax (0, count - kListRows), sel - kListRows / 2);
+            for (int i = 0; i < kListRows && first + i < count; ++i)
+            {
+                const int idx = first + i;
+                put (0, 1 + i, juce::String (idx == sel ? "*" : " ")
+                                 + juce::String (idx + 1).paddedLeft (' ', 3) + " "
+                                 + names[idx].toUpperCase().substring (0, kSplitCol - 5));
+            }
+
+            constexpr int rc = kSplitCol + 1;
+            put (rc + 1, 1, juce::String (count) + " program(s)");
+            put (rc + 1, 2, juce::String (sel + 1) + " now active");
+            put (rc, 3, "PROGRAM NUMBER:");
+            put (rc + 15, 3, juce::String (sel + 1).paddedLeft (' ', 3), true);
+            put (rc, 4, "DATA knob to select");
+        }
+        else if (activeMode == Mode::EditSample)
         {
             juce::String sInfo;
             if (s1kSubPage == 4)
