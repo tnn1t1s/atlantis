@@ -18,18 +18,23 @@ namespace nativeDialog
     namespace
     {
         /*
-         * JUCE's own browser, inside the editor - what both of these used to be, kept for
-         * anywhere the system dialog cannot be shown. Held here because launchAsync returns
-         * at once and a chooser that goes out of scope takes its window with it.
+         * A juce::FileChooser, held here because launchAsync returns at once and a chooser
+         * that goes out of scope takes its window with it.
+         *
+         * useSystemDialog true: the OS open/save panel, a window of its own (macOS).
+         * useSystemDialog false: JUCE's own browser drawn inside the editor, for anywhere the
+         * system dialog cannot be shown. The editor is 380 px tall, shorter than that browser,
+         * so its Open/Cancel row is cut off; it is a last resort only.
          */
         std::unique_ptr<juce::FileChooser> fallbackChooser;
 
         void fallback (juce::Component& over, const juce::String& title, const juce::File& start,
                        const Filter& filter, bool save, const juce::String& extension,
-                       std::function<void (const juce::File&)> done)
+                       bool useSystemDialog, std::function<void (const juce::File&)> done)
         {
             fallbackChooser = std::make_unique<juce::FileChooser> (title, start, filter.patterns,
-                                                                   false, false, &over);
+                                                                   useSystemDialog, false,
+                                                                   useSystemDialog ? nullptr : &over);
 
             const int flags = save ? (juce::FileBrowserComponent::saveMode
                                       | juce::FileBrowserComponent::canSelectFiles
@@ -177,10 +182,10 @@ namespace nativeDialog
                 }
 
                 if (safe != nullptr)
-                    fallback (*safe, title, folder.getChildFile (fileName), filter, save, extension, done);
+                    fallback (*safe, title, folder.getChildFile (fileName), filter, save, extension, false, done);
             });
            #else
-            fallback (over, title, folder.getChildFile (fileName), filter, save, extension, done);
+            fallback (over, title, folder.getChildFile (fileName), filter, save, extension, true, done);
            #endif
         }
     }

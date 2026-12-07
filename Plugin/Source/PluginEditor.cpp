@@ -977,7 +977,7 @@ void VirtualS950Editor::triggerDiskLoad()
         *this,
         "DISK LOAD: Atlantis IR JSON, WAV Sample, or S950/S1000 Disk/ISO",
         startDir,
-        { "Akai S950 / S1000 / Atlantis", "*.json;*.wav;*.img;*.hfe;*.akai;*.iso;*.hda" },
+        { "Akai S950 / S1000 / Atlantis", "*.json;*.wav;*.img;*.hfe;*.akai;*.iso;*.hda;*.bin" },
         [this] (const juce::File& chosen)
         {
             if (! chosen.existsAsFile()) return;
