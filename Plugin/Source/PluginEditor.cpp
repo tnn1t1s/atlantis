@@ -1879,7 +1879,10 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
         const bool programsPage = (activeMode == Mode::Play && s1kSubPage == 0);
 
         // Top row, inverse across the full width: unit, program, keygroup, voices in use.
-        if (! programsPage)
+        // EDIT PROG keygroup pages (all but the envelope plots) carry their own top line.
+        const bool kgPage = activeMode == Mode::EditProgram && activePage != 9 && activePage != 10;
+
+        if (! programsPage && ! kgPage)
             put (0, 0, (" S10000 " + pName.paddedRight (' ', 12) + " " + kgStr + "  "
                     + juce::String (processor.getActiveVoices()) + "/16V").paddedRight (' ', 40), true);
 
@@ -2000,6 +2003,80 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
             put (27, 3, "DEC " + fmtUnsigned2 (d));
             put (27, 4, "SUS " + fmtUnsigned2 (s));
             put (27, 5, "REL " + fmtUnsigned2 (r));
+        }
+        else if (activeMode == Mode::EditProgram)
+        {
+            /*
+             * EDIT PROG keygroup pages. The manual (v2.0, pp. 52-53) puts the keygroup
+             * number, ONE/ALL scope and the program on the top line of each page; the
+             * layout below that is reconstructed from its descriptions, not from photos.
+             * Parameters run down the page, label left and value right, with the value
+             * under the cursor in inverse as on the S1000's own edit fields.
+             */
+            const int kgTotal = juce::jmax (1, processor.getActiveKeygroupCount());
+            const auto title  = juce::String (fLabels[static_cast<size_t> (s1kSubPage)]);
+            put (0, 0, title, true);
+            put (static_cast<int> (title.length()) + 1, 0,
+                 "KG" + juce::String (selectedKeygroup + 1).paddedLeft (' ', 2) + "/" + juce::String (kgTotal)
+                 + "  " + (editAllScope ? "ALL" : "ONE") + "  prog:" + pName);
+            px.hline (0, 239, 9);
+
+            // Rows below the rule sit 3 dots lower than the 8-dot text grid so the rule
+            // has clear space above and below; five rows end at dot 50, above the soft keys.
+            constexpr int kTop = 11;
+            auto putAt = [&px] (int col, int y, const juce::String& s, bool inverse = false)
+            {
+                px.text (col * kAdv, y, s.substring (0, 40 - col).toStdString(), kAdv, inverse);
+            };
+
+            if (s1kSubPage == 1)
+            {
+                // SPAN: up to four keyboards (MIDI 0-127, one dot per note) with each
+                // keygroup's span as a bar beneath, and the KG/LOW/HIGH/TUNE table beside them.
+                constexpr int kbX = 0, kbW = 128;
+                putAt (23, kTop, "KG LOW  HIGH TUNE");
+                const int firstKg = juce::jlimit (0, juce::jmax (0, kgTotal - 4), selectedKeygroup);
+                for (int i = 0; i < 4 && firstKg + i < kgTotal; ++i)
+                {
+                    const int idx = firstKg + i;
+                    const auto k  = processor.getActiveKeygroupSnapshot (idx);
+                    const int y   = kTop + 9 + i * 9;
+                    px.rect (kbX, y, kbW + 2, 5);
+                    for (int n = 0; n < 128; ++n)
+                    {
+                        const int pc = n % 12;
+                        if (pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10)
+                            px.vline (kbX + 1 + n, y + 1, y + 2);   // black keys: upper part only
+                        else if (pc == 0)
+                            px.set (kbX + 1 + n, y + 3);            // C marks along the bottom
+                    }
+                    px.hline (kbX + 1 + k.lowKey, kbX + 1 + std::max (k.lowKey, k.highKey), y + 6);
+                    const int semi = static_cast<int> (std::llround (k.zoneTranspose));
+                    putAt (23, y - 1, juce::String (idx + 1).paddedLeft (' ', 2) + " "
+                                    + midiNoteName (k.lowKey).paddedRight (' ', 4) + " "
+                                    + midiNoteName (k.highKey).paddedRight (' ', 4) + " "
+                                    + fmtSigned2 (semi),
+                         false);
+                    if (idx == selectedKeygroup)
+                        px.invertRect (23 * kAdv - 1, y - 1, 2 * kAdv + 1, 8);
+                }
+            }
+            else
+            {
+                for (size_t i = 0; i < pageParams.size() && i < 5; ++i)
+                {
+                    const auto& p = pageParams[i];
+                    juce::String v;
+                    const int iv = static_cast<int> (std::llround (p.value));
+                    if (p.isBool)                v = iv != 0 ? "ON" : "OFF";
+                    else if (p.minV < 0.0)       v = fmtSigned2 (iv);
+                    else if (p.maxV > 99.0)      v = fmtUnsigned3 (iv);
+                    else                         v = fmtUnsigned2 (iv);
+                    const int y = kTop + 8 * static_cast<int> (i);
+                    putAt (1, y, p.name.toLowerCase());
+                    putAt (16, y, v.paddedLeft (' ', 3), static_cast<int> (i) == selectedParamIdx);
+                }
+            }
         }
         else if (activeMode == Mode::Disk)
         {
