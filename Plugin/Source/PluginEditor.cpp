@@ -411,55 +411,55 @@ void VirtualS950Editor::rebuildPageParams()
             {
                 case 0: // KGRP
                     addCustom ("KEYGROUP",   "kgSelect",     1, kgCount);
-                    addCustom ("ALL SCOPE",  "editAllScope", 0, 1, true);
-                    addCustom ("POS X-FADE", "posXfade",     0, 1, true);
+                    addCustom ("EDIT ALL",  "editAllScope", 0, 1, true);
+                    addCustom ("GROUP XFADE", "posXfade",     0, 1, true);
                     addCustom ("POLYPHONY",  "s1kPoly",      1, 16);
                     break;
                 case 1: // SPAN
                     addKg ("LOW KEY",   s950::KeygroupParam::LowKey,         0, 127);
                     addKg ("HIGH KEY",  s950::KeygroupParam::HighKey,        0, 127);
-                    addKg ("TRANSPOSE", s950::KeygroupParam::Zone1Transpose, -50, 50);
-                    addKg ("FINE TUNE", s950::KeygroupParam::Zone1Fine,      -50, 50);
+                    addKg ("TUNE SEMI", s950::KeygroupParam::Zone1Transpose, -50, 50);
+                    addKg ("TUNE CENT", s950::KeygroupParam::Zone1Fine,      -50, 50);
                     break;
                 case 2: // FILT (18 dB/oct + ENV2 -> Pitch)
-                    addKg     ("18dB CUTOFF", s950::KeygroupParam::Zone1Filter,   0, 99);
+                    addKg     ("CUTOFF", s950::KeygroupParam::Zone1Filter,   0, 99);
                     addKg     ("KEY FOLLOW",  s950::KeygroupParam::KeyToFilter, -50, 50);
-                    addKg     ("VEL->FREQ",   s950::KeygroupParam::VelToFilter, -50, 50);
-                    addKg     ("ENV2->FREQ",  s950::KeygroupParam::VcfAmount,   -50, 50);
-                    addCustom ("ENV2->PITCH", "s1kEnv2Pitch",                   -50, 50);
+                    addKg     ("VELOCITY>FREQ",   s950::KeygroupParam::VelToFilter, -50, 50);
+                    addKg     ("ENV-2 >FREQ",  s950::KeygroupParam::VcfAmount,   -50, 50);
+                    addCustom ("ENV-2 >PITCH", "s1kEnv2Pitch",                   -50, 50);
                     break;
                 case 3: // ENV-1 (Amp)
-                    addKg ("ENV1 ATTK", s950::KeygroupParam::VcaAttack,  0, 99);
-                    addKg ("ENV1 DECY", s950::KeygroupParam::VcaDecay,   0, 99);
-                    addKg ("ENV1 SUST", s950::KeygroupParam::VcaSustain, 0, 99);
-                    addKg ("ENV1 RELS", s950::KeygroupParam::VcaRelease, 0, 99);
+                    addKg ("ATTACK", s950::KeygroupParam::VcaAttack,  0, 99);
+                    addKg ("DECAY", s950::KeygroupParam::VcaDecay,   0, 99);
+                    addKg ("SUSTAIN", s950::KeygroupParam::VcaSustain, 0, 99);
+                    addKg ("RELEASE", s950::KeygroupParam::VcaRelease, 0, 99);
                     break;
                 case 4: // ENV2 (Filter/Pitch)
-                    addKg ("ENV2 ATTK", s950::KeygroupParam::VcfAttack,  0, 99);
-                    addKg ("ENV2 DECY", s950::KeygroupParam::VcfDecay,   0, 99);
-                    addKg ("ENV2 SUST", s950::KeygroupParam::VcfSustain, 0, 99);
-                    addKg ("ENV2 RELS", s950::KeygroupParam::VcfRelease, 0, 99);
-                    addKg ("ENV2 AMT",  s950::KeygroupParam::VcfAmount, -50, 50);
+                    addKg ("ATTACK", s950::KeygroupParam::VcfAttack,  0, 99);
+                    addKg ("DECAY", s950::KeygroupParam::VcfDecay,   0, 99);
+                    addKg ("SUSTAIN", s950::KeygroupParam::VcfSustain, 0, 99);
+                    addKg ("RELEASE", s950::KeygroupParam::VcfRelease, 0, 99);
+                    addKg (">FREQ",  s950::KeygroupParam::VcfAmount, -50, 50);
                     break;
                 case 5: // SMP1 (Velocity zones & VXFADE)
-                    addCustom ("VEL XFADE",  "s1kVxfade",                         0,   1, true);
+                    addCustom ("XFD",  "s1kVxfade",                         0,   1, true);
                     addKg     ("VEL SWITCH", s950::KeygroupParam::VelocitySwitch, 0, 128);
                     addKg     ("CONST PTCH", s950::KeygroupParam::ConstantPitch,  0,   1, true);
                     addKg     ("ONE-SHOT",   s950::KeygroupParam::OneShot,        0,   1, true);
                     break;
                 case 6: // OUT (Stereo Pan + Pan LFO2)
                     addKg     ("LOUDNESS",    s950::KeygroupParam::Zone1Loudness, -50, 50);
-                    addCustom ("STEREO PAN",  "s1kPan",                           -50, 50);
-                    addCustom ("LFO2 RATE",   "s1kPanLfoRate",                      0, 99);
-                    addCustom ("LFO2 DEPTH",  "s1kPanLfoDepth",                     0, 99);
-                    addCustom ("LFO2 DELAY",  "s1kPanLfoDelay",                     0, 99);
+                    addCustom ("STER.PAN",  "s1kPan",                           -50, 50);
+                    addCustom ("PAN SPEED",   "s1kPanLfoRate",                      0, 99);
+                    addCustom ("PAN DEPTH",  "s1kPanLfoDepth",                     0, 99);
+                    addCustom ("PAN DELAY",  "s1kPanLfoDelay",                     0, 99);
                     break;
                 case 7: // PTCH (Pitch LFO1 + Bend)
-                    addKg    ("LFO1 DEPTH", s950::KeygroupParam::LfoDepth,  0, 99);
-                    addKg    ("LFO1 RATE",  s950::KeygroupParam::LfoRate,   0, 99);
-                    addKg    ("LFO1 DELAY", s950::KeygroupParam::LfoDelay,  0, 99);
+                    addKg    ("LFO DEPTH", s950::KeygroupParam::LfoDepth,  0, 99);
+                    addKg    ("LFO SPEED",  s950::KeygroupParam::LfoRate,   0, 99);
+                    addKg    ("LFO DELAY", s950::KeygroupParam::LfoDelay,  0, 99);
                     addKg    ("LFO DESYNC", s950::KeygroupParam::LfoDesync, 0,  1, true);
-                    addApvts ("BEND RANGE", "bendRange",                    0, 12);
+                    addApvts ("BENDWHEEL", "bendRange",                    0, 12);
                     break;
                 default: break;
             }
@@ -1878,13 +1878,38 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
         // SELECT PROG, first soft key: the page the S1000 shows at power-on.
         const bool programsPage = (activeMode == Mode::Play && s1kSubPage == 0);
 
-        // Top row, inverse across the full width: unit, program, keygroup, voices in use.
-        // EDIT PROG keygroup pages (all but the envelope plots) carry their own top line.
-        const bool kgPage = activeMode == Mode::EditProgram && activePage != 9 && activePage != 10;
+        // EDIT PROG pages carry their own top line (see below); other pages get an inverse
+        // row across the full width: unit, program, keygroup, voices in use.
+        const bool kgPage = activeMode == Mode::EditProgram;
 
         if (! programsPage && ! kgPage)
             put (0, 0, (" S10000 " + pName.paddedRight (' ', 12) + " " + kgStr + "  "
                     + juce::String (processor.getActiveVoices()) + "/16V").paddedRight (' ', 40), true);
+
+        // Rows below the EDIT PROG rule sit 3 dots lower than the 8-dot text grid so the rule
+        // has clear space above and below; five rows end at dot 50, above the soft keys.
+        constexpr int kTop = 11;
+        auto putAt = [&px] (int col, int y, const juce::String& s, bool inverse = false)
+        {
+            px.text (col * kAdv, y, s.substring (0, 40 - col).toStdString(), kAdv, inverse);
+        };
+
+        if (kgPage)
+        {
+            /*
+             * EDIT PROG pages. The manual (v2.0, pp. 52-53) puts the keygroup number,
+             * ONE/ALL scope and the program on the top line of each page; the layout below
+             * that is reconstructed from its descriptions, not from photos. Values under the
+             * cursor are inverse, as on the S1000's own edit fields.
+             */
+            const int kgTotal = juce::jmax (1, processor.getActiveKeygroupCount());
+            const auto title  = juce::String (fLabels[static_cast<size_t> (s1kSubPage)]);
+            put (0, 0, title, true);
+            put (static_cast<int> (title.length()) + 1, 0,
+                 "KG" + juce::String (selectedKeygroup + 1).paddedLeft (' ', 2) + "/" + juce::String (kgTotal)
+                 + "  " + (editAllScope ? "ALL" : "ONE") + "  prog:" + pName);
+            px.hline (0, 239, 9);
+        }
 
         if (programsPage)
         {
@@ -1981,10 +2006,8 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
             const int d = isVcf ? kg.vcfDecay   : kg.vcaDecay;
             const int s = isVcf ? kg.vcfSustain : kg.vcaSustain;
             const int r = isVcf ? kg.vcfRelease : kg.vcaRelease;
-            put (0, 1, isVcf ? "ENV2 (FILTER / PITCH)" : "ENV-1 (AMPLITUDE)");
-
-            // Envelope plot in text rows 2-6, left 25 columns; values in the right column.
-            constexpr int x0 = 0, y0 = 17, pw = 150, ph = 38;
+            // Envelope plot below the rule in the left 25 columns; values to its right.
+            constexpr int x0 = 0, y0 = kTop + 1, pw = 150, ph = 41;
             px.rect (x0, y0, pw, ph);
             const float w = static_cast<float> (pw - 8);
             const int xA = x0 + 4;
@@ -1999,36 +2022,20 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
             px.line (x2, ySus, x3, ySus);
             px.line (x3, ySus, x4, yBot);
 
-            put (27, 2, "ATT " + fmtUnsigned2 (a));
-            put (27, 3, "DEC " + fmtUnsigned2 (d));
-            put (27, 4, "SUS " + fmtUnsigned2 (s));
-            put (27, 5, "REL " + fmtUnsigned2 (r));
+            for (size_t i = 0; i < pageParams.size() && i < 5; ++i)
+            {
+                const auto& p = pageParams[i];
+                const int iv  = static_cast<int> (std::llround (p.value));
+                const int y   = kTop + 8 * static_cast<int> (i);
+                putAt (26, y, p.name.toLowerCase());
+                putAt (36, y, p.minV < 0.0 ? fmtSigned2 (iv) : " " + fmtUnsigned2 (iv),
+                       static_cast<int> (i) == selectedParamIdx);
+            }
         }
         else if (activeMode == Mode::EditProgram)
         {
-            /*
-             * EDIT PROG keygroup pages. The manual (v2.0, pp. 52-53) puts the keygroup
-             * number, ONE/ALL scope and the program on the top line of each page; the
-             * layout below that is reconstructed from its descriptions, not from photos.
-             * Parameters run down the page, label left and value right, with the value
-             * under the cursor in inverse as on the S1000's own edit fields.
-             */
+            // Parameters run down the page, label left and value right.
             const int kgTotal = juce::jmax (1, processor.getActiveKeygroupCount());
-            const auto title  = juce::String (fLabels[static_cast<size_t> (s1kSubPage)]);
-            put (0, 0, title, true);
-            put (static_cast<int> (title.length()) + 1, 0,
-                 "KG" + juce::String (selectedKeygroup + 1).paddedLeft (' ', 2) + "/" + juce::String (kgTotal)
-                 + "  " + (editAllScope ? "ALL" : "ONE") + "  prog:" + pName);
-            px.hline (0, 239, 9);
-
-            // Rows below the rule sit 3 dots lower than the 8-dot text grid so the rule
-            // has clear space above and below; five rows end at dot 50, above the soft keys.
-            constexpr int kTop = 11;
-            auto putAt = [&px] (int col, int y, const juce::String& s, bool inverse = false)
-            {
-                px.text (col * kAdv, y, s.substring (0, 40 - col).toStdString(), kAdv, inverse);
-            };
-
             if (s1kSubPage == 1)
             {
                 // SPAN: up to four keyboards (MIDI 0-127, one dot per note) with each
