@@ -708,7 +708,7 @@ void VirtualS950Editor::updateLcdText()
 {
     if (statusBanner.isNotEmpty())
     {
-        lcdLine1 = ">ATLANTIS S950   [IR v" + processor.getActiveSchemaVersion() + "]";
+        lcdLine1 = juce::String (isS1000Model() ? ">ATLANTIS S10000 [IR v" : ">ATLANTIS S9500   [IR v") + processor.getActiveSchemaVersion() + "]";
         lcdLine2 = statusBanner.substring (0, 40);
         return;
     }
@@ -975,9 +975,9 @@ void VirtualS950Editor::triggerDiskLoad()
 
     nativeDialog::chooseFileToOpen (
         *this,
-        "DISK LOAD: Atlantis IR JSON, WAV Sample, or S950/S1000 Disk/ISO",
+        "DISK LOAD: Atlantis IR JSON, WAV Sample, or Disk/ISO Image",
         startDir,
-        { "Akai S950 / S1000 / Atlantis", "*.json;*.wav;*.img;*.hfe;*.akai;*.iso;*.hda;*.bin" },
+        { "Atlantis programs, samples and disk images", "*.json;*.wav;*.img;*.hfe;*.akai;*.iso;*.hda;*.bin" },
         [this] (const juce::File& chosen)
         {
             if (! chosen.existsAsFile()) return;
@@ -1009,7 +1009,7 @@ void VirtualS950Editor::triggerDiskSaveJson()
 
     nativeDialog::chooseFileToSave (
         *this,
-        "DISK 05: Save Akai S-Series IR v2 JSON",
+        "DISK 05: Save Atlantis IR v2 JSON",
         startDir.getChildFile (baseName + ".json"),
         { "Atlantis IR v2 JSON", "*.json" },
         "json",
@@ -1111,8 +1111,8 @@ void VirtualS950Editor::showSettingsMenu()
 {
     juce::PopupMenu menu;
     menu.addSectionHeader ("Settings");
-    menu.addItem (1, "Akai S950  (12-bit · 36 dB/oct LPF · 8 voices)",  true, ! isS1000Model());
-    menu.addItem (2, "Akai S1000 (16-bit · 18 dB/oct LPF · 16 voices)", true,   isS1000Model());
+    menu.addItem (1, "S9500  (12-bit · 36 dB/oct LPF · 8 voices)",  true, ! isS1000Model());
+    menu.addItem (2, "S10000 (16-bit · 18 dB/oct LPF · 16 voices)", true,   isS1000Model());
     menu.addSeparator();
     menu.addItem (3, showingBack ? "Flip to Front Faceplate" : "Flip to Rear Parameter Panel");
 
@@ -1255,7 +1255,7 @@ void VirtualS950Editor::drawTopBar (juce::Graphics&, const Palette&, juce::Recta
 
 void VirtualS950Editor::drawS950Logo (juce::Graphics& g, const Palette& pal, float x, float y)
 {
-    // Exact squared geometric Akai S950 vector glyphs (zero bitmap, crisp at any DPI)
+    // Squared geometric S9500 vector glyphs (zero bitmap, crisp at any DPI)
     g.setColour (pal.isManualPrint ? pal.ink : pal.inkMuted);
     juce::Path sPath;
     sPath.startNewSubPath (x + 22, y);
@@ -1283,13 +1283,14 @@ void VirtualS950Editor::drawS950Logo (juce::Graphics& g, const Palette& pal, flo
     p5.lineTo (x + 76, y + 17);
     p5.lineTo (x + 56, y + 17);
     g.strokePath (p5, juce::PathStrokeType (2.6f));
-    // 0
+    // 0 0
     g.drawRect (x + 83, y, 20.0f, 17.0f, 2.6f);
+    g.drawRect (x + 110, y, 20.0f, 17.0f, 2.6f);
 }
 
 void VirtualS950Editor::drawS1000Logo (juce::Graphics& g, const Palette& pal, float x, float y)
 {
-    // Squared geometric Akai S1000 vector glyphs (flat, crisp at any DPI)
+    // Squared geometric S10000 vector glyphs (flat, crisp at any DPI)
     g.setColour (pal.isManualPrint ? pal.ink : pal.inkMuted);
     juce::Path sPath;
     sPath.startNewSubPath (x + 20, y);
@@ -1307,6 +1308,7 @@ void VirtualS950Editor::drawS1000Logo (juce::Graphics& g, const Palette& pal, fl
     g.drawRect (x + 42, y, 18.0f, 17.0f, 2.6f);
     g.drawRect (x + 66, y, 18.0f, 17.0f, 2.6f);
     g.drawRect (x + 90, y, 18.0f, 17.0f, 2.6f);
+    g.drawRect (x + 114, y, 18.0f, 17.0f, 2.6f);
 }
 
 void VirtualS950Editor::drawFlatKnob (juce::Graphics& g, const Palette& pal, juce::Point<float> c, float r,
@@ -1398,17 +1400,15 @@ void VirtualS950Editor::drawFaceplate (juce::Graphics& g, const Palette& pal, ju
                 g.fillRoundedRectangle (static_cast<float> (sx), static_cast<float> (sy), 8.0f, 10.0f, 2.0f);
     }
 
-    // Top-left branding: AKAI professional  MIDI DIGITAL SAMPLER
+    // Top-left branding: ATLANTIS  MIDI DIGITAL SAMPLER
     g.setColour (pal.brandRed);
     g.setFont (juce::FontOptions (21.0f, juce::Font::bold));
-    g.drawText ("AKAI", 30, oy + 20, 72, 24, juce::Justification::centredLeft);
-    g.setFont (juce::FontOptions (12.0f, juce::Font::italic));
-    g.drawText ("professional", 98, oy + 24, 82, 18, juce::Justification::centredLeft);
+    g.drawText ("ATLANTIS", 30, oy + 20, 140, 24, juce::Justification::centredLeft);
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
     g.drawText ("MIDI DIGITAL SAMPLER", 178, oy + 26, 150, 14, juce::Justification::centredLeft);
 
-    // Squared S950 geometric logo
+    // Squared S9500 geometric logo
     drawS950Logo (g, pal, 342.0f, static_cast<float> (oy + 24));
 
     const bool isOn = processor.isPoweredOn();
@@ -1649,12 +1649,10 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
                 g.fillRoundedRectangle (static_cast<float> (sx), static_cast<float> (sy), 8.0f, 10.0f, 2.0f);
     }
 
-    // Left column branding + S1000 squared logo
+    // Left column branding + S10000 squared logo
     g.setColour (pal.brandRed);
     g.setFont (juce::FontOptions (21.0f, juce::Font::bold));
-    g.drawText ("AKAI", 30, oy + 18, 72, 24, juce::Justification::centredLeft);
-    g.setFont (juce::FontOptions (12.0f, juce::Font::italic));
-    g.drawText ("professional", 98, oy + 22, 82, 18, juce::Justification::centredLeft);
+    g.drawText ("ATLANTIS", 30, oy + 18, 140, 24, juce::Justification::centredLeft);
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (8.8f, juce::Font::bold));
     g.drawText ("MIDI STEREO DIGITAL SAMPLER", 30, oy + 42, 190, 12, juce::Justification::centredLeft);
@@ -1742,7 +1740,7 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
         g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::bold));
         const juce::String pName = processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase().substring (0, 12) : "PLACEHOLDER";
         const juce::String kgStr = editAllScope ? "ALL " : ("KG" + fmtUnsigned2 (selectedKeygroup + 1));
-        g.drawText (" S1000 " + pName.paddedRight (' ', 12) + "  " + kgStr + "  18dB LPF  "
+        g.drawText (" S10000 " + pName.paddedRight (' ', 12) + "  " + kgStr + "  18dB LPF  "
                     + juce::String (processor.getActiveVoices()) + "/16V",
                     topRow.reduced (4, 0), juce::Justification::centredLeft, false);
 
@@ -2090,8 +2088,8 @@ void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, ju
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
     g.drawText (isS1000Model()
-                    ? "AKAI S1000  ·  REAR PARAMETER & KEYGROUP PANEL"
-                    : "AKAI S950  ·  REAR PARAMETER & KEYGROUP PANEL",
+                    ? "ATLANTIS S10000  ·  REAR PARAMETER & KEYGROUP PANEL"
+                    : "ATLANTIS S9500  ·  REAR PARAMETER & KEYGROUP PANEL",
                 40, oy + 16, 460, 18, juce::Justification::centredLeft);
 
     g.setColour (pal.inkMuted);
@@ -2143,7 +2141,7 @@ void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, ju
     if (activeMode == Mode::Disk)
     {
         static const char* labels[3] = {
-            "DISK 02: LOAD JSON / WAV / S950 DISK",
+            "DISK 02: LOAD JSON / WAV / DISK IMAGE",
             "DISK 05: SAVE IR v2 JSON",
             "DISK 08: CLEAR / RESET PROGRAM"
         };
@@ -2209,8 +2207,8 @@ void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, ju
                                        + juce::String (static_cast<int> (kg.sound->audio.size())) + " frames)")
                                     : "SAMPLE: NONE";
     const juce::String hwInfo = isS1000Model()
-                                  ? "AKAI S1000 · 16-BIT STEREO · 18dB/OCT DIGITAL LPF · 16 VOICES"
-                                  : "AKAI S950 · 12-BIT MONO · 36dB/OCT MF6 LPF · 8 VOICES";
+                                  ? "ATLANTIS S10000 · 16-BIT STEREO · 18dB/OCT DIGITAL LPF · 16 VOICES"
+                                  : "ATLANTIS S9500 · 12-BIT MONO · 36dB/OCT MF6 LPF · 8 VOICES";
     g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
     g.drawText (sampInfo, 40, area.getBottom() - 28, 560, 18, juce::Justification::centredLeft);
     g.drawText (hwInfo,  600, area.getBottom() - 28, 560, 18, juce::Justification::centredRight);
