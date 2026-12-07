@@ -1283,9 +1283,11 @@ void VirtualS950Editor::drawS950Logo (juce::Graphics& g, const Palette& pal, flo
     p5.lineTo (x + 76, y + 17);
     p5.lineTo (x + 56, y + 17);
     g.strokePath (p5, juce::PathStrokeType (2.6f));
-    // 0 0
-    g.drawRect (x + 83, y, 20.0f, 17.0f, 2.6f);
-    g.drawRect (x + 110, y, 20.0f, 17.0f, 2.6f);
+    // 0 0, stroked on the same centre-line as the other glyphs so they match in size
+    juce::Path zeros;
+    zeros.addRectangle (x + 83, y, 20, 17);
+    zeros.addRectangle (x + 110, y, 20, 17);
+    g.strokePath (zeros, juce::PathStrokeType (2.6f));
 }
 
 void VirtualS950Editor::drawS1000Logo (juce::Graphics& g, const Palette& pal, float x, float y)
@@ -1302,13 +1304,13 @@ void VirtualS950Editor::drawS1000Logo (juce::Graphics& g, const Palette& pal, fl
     g.strokePath (sPath, juce::PathStrokeType (2.6f));
 
     g.setColour (pal.ink);
-    // 1
-    g.drawLine (x + 32, y, x + 32, y + 17, 2.6f);
-    // 0 0 0
-    g.drawRect (x + 42, y, 18.0f, 17.0f, 2.6f);
-    g.drawRect (x + 66, y, 18.0f, 17.0f, 2.6f);
-    g.drawRect (x + 90, y, 18.0f, 17.0f, 2.6f);
-    g.drawRect (x + 114, y, 18.0f, 17.0f, 2.6f);
+    // 1, extended by half the stroke at each end to match the stroked glyphs' height
+    g.drawLine (x + 32, y - 1.3f, x + 32, y + 18.3f, 2.6f);
+    // 0 0 0 0, stroked on the same centre-line as the S
+    juce::Path zeros;
+    for (float zx : { 42.0f, 66.0f, 90.0f, 114.0f })
+        zeros.addRectangle (x + zx, y, 18, 17);
+    g.strokePath (zeros, juce::PathStrokeType (2.6f));
 }
 
 void VirtualS950Editor::drawFlatKnob (juce::Graphics& g, const Palette& pal, juce::Point<float> c, float r,
