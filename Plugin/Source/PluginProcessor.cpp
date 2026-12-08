@@ -583,11 +583,20 @@ void VirtualS950Processor::prepareToPlay (double sampleRate, int samplesPerBlock
     engine = std::make_unique<s950::Engine> (sampleRate);
     engine->setPatch (patch);
 
-    // A take armed or running at another rate would come out at the wrong pitch. Some
-    // hosts prepare again at the same rate (a script calling process() does), which must
-    // not drop an armed take.
+    // A take running at another rate would come out at the wrong pitch, so it is dropped. A take
+    // that is armed but has captured nothing is armed again at the new rate with the settings it
+    // was armed with: Pedalboard prepares at 44.1 kHz when state is set, then again at the rate
+    // it processes at. Preparing again at the same rate leaves an armed take alone.
     if (recorder.getState() != s950::Recorder::Idle && recordHostRate != sampleRate)
+    {
+        const bool nothingCaptured = recorder.getState() == s950::Recorder::Armed;
         recorder.cancel();
+        if (nothingCaptured)
+        {
+            recordSetup      = recordArmedWith;
+            recordArmPending = true;
+        }
+    }
     if (recordArmPending)
     {
         recordArmPending = false;
