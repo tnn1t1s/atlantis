@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S9500: 12-bit mono sampler based on the Akai S950 · Atlantis</title>
+  <meta name="description" content="S9500 technical specification sheet: 12-bit variable-rate ZOH DAC, 36 dB/oct MF6 LPF, 8 voices, native S900/S950 disk support, and 100% MIDI & SysEx coverage.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="Atlantis Home">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>ATLANTIS</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary Navigation">
+        <a href="index.html#collection" aria-current="page">Collection</a>
+        <a href="index.html#install">Install</a>
+        <a href="https://github.com/tnn1t1s/atlantis" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Breadcrumb -->
+    <div class="container">
+      <div class="breadcrumb">
+        <a href="index.html#collection">&larr; Back to Collection</a>
+        <span class="label">S9500 specification</span>
+      </div>
+    </div>
+
+    <!-- Product Header -->
+    <section class="sheet-header">
+      <div class="container">
+        <div class="sheet-header-grid">
+          <div>
+            <span class="label">Based on the Akai S950</span>
+            <h1 class="sheet-title">S9500</h1>
+            <p class="sheet-subtitle">12-Bit Mono Digital Sampler</p>
+          </div>
+
+          <div class="sheet-purchase-box">
+            <div class="sheet-price-row">
+              <span class="sheet-license">Free · Open Source (AGPLv3)</span>
+              <span class="status-dot" aria-hidden="true"></span>
+            </div>
+            <p class="sheet-unified-caption">
+              The Atlantis macOS installer contains both the S9500 and the S10000. You choose between them in Settings.
+            </p>
+            <a href="https://github.com/tnn1t1s/atlantis/releases/latest/download/Atlantis-macOS-arm64.pkg" class="btn-primary">
+              Download macOS Installer (.pkg)
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Large Flat Vector Faceplate -->
+    <section class="specimen-section">
+      <div class="container">
+        <div class="specimen-frame">
+          <img src="assets/s950-front.png" alt="S9500 12-Bit Mono Digital Sampler plugin window" width="1200" height="380">
+        </div>
+        <div class="specimen-caption">
+          <span>S9500 front panel, drawn after the 2U Akai S950</span>
+          <span>40&times;2 backlit LCD · 8 Mode Keys · Parameter Keypad · Control Wheel</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architectural Description -->
+    <section class="section">
+      <div class="container">
+        <div class="editorial-grid">
+          <div>
+            <span class="label">Architecture</span>
+            <h2 class="section-title" style="margin-top: 0.75rem;">The 12-bit variable-rate signal path</h2>
+          </div>
+
+          <div class="editorial-prose">
+            <p>
+              The S9500 models the signal path of the 1988 Akai S950. Samples are 12-bit linear PCM, played through a variable-rate zero-order hold DAC and then a 6th-order, 36 dB/oct MF6 switched-capacitor low-pass filter. When a sample is transposed down, the sample clock and the filter cutoff move down together, as they do on the hardware, so the aliasing and the low end follow the original.
+            </p>
+            <p>
+              The front-panel editing pages run on the 40&times;2 LCD: EDIT SAMPLE pages 01&ndash;14, including the S950&rsquo;s timestretch, and EDIT PROG pages 01&ndash;17. Akai S900 and S950 disk images (.img, .akai, .hfe) and OS 4.0 compressed samples load without conversion. The MIDI and SysEx implementation covers the S950&rsquo;s full protocol.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Technical Specifications -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title">Technical Specifications</h2>
+          <span class="label">S9500 · Implemented features</span>
+        </div>
+
+        <table class="spec-table">
+          <tbody>
+            <tr>
+              <th scope="row">DAC &amp; Resampling</th>
+              <td>12-bit variable-rate zero-order hold (ZOH) DAC</td>
+            </tr>
+            <tr>
+              <th scope="row">Analog Filter</th>
+              <td>36 dB/oct 6th-order MF6 switched-capacitor low-pass filter (LPF)</td>
+            </tr>
+            <tr>
+              <th scope="row">Polyphony</th>
+              <td>8 monophonic voices</td>
+            </tr>
+            <tr>
+              <th scope="row">Disk &amp; Sample Formats</th>
+              <td>Native Akai S900 / S950 <span class="spec-code">.img</span>, <span class="spec-code">.akai</span>, <span class="spec-code">.hfe</span> disk images + OS 4.0 compressed samples</td>
+            </tr>
+            <tr>
+              <th scope="row">Sample Editing</th>
+              <td>EDIT SAMPLE pp. 01&ndash;14 including Replay Mode, Start/End/Loop, Crossfade Loop, Splice X-Fade, and the S950&rsquo;s Timestretch</td>
+            </tr>
+            <tr>
+              <th scope="row">Program Editing</th>
+              <td>EDIT PROG pp. 01&ndash;17 including Keygroups, VCF/VCA ADSR, Velocity Sensitivity, Pitch Warp, and LFO</td>
+            </tr>
+            <tr>
+              <th scope="row">MIDI &amp; SysEx</th>
+              <td>100% Akai S950 MIDI &amp; SysEx protocol coverage</td>
+            </tr>
+            <tr>
+              <th scope="row">Display &amp; Controls</th>
+              <td>40&times;2 backlit alphanumeric LCD, 8 mode switches, 3&times;4 parameter keypad, arrow/cursor block, rotary control wheel</td>
+            </tr>
+            <tr>
+              <th scope="row">Distribution &amp; Format</th>
+              <td>Atlantis macOS installer (<span class="spec-code">Atlantis-macOS-arm64.pkg</span>) · AU / VST3 / Standalone · chosen in Settings</td>
+            </tr>
+            <tr>
+              <th scope="row">License</th>
+              <td>Free · Open Source (AGPLv3)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Bottom Sheet Navigation -->
+    <section class="container">
+      <div class="sheet-nav">
+        <a href="https://github.com/tnn1t1s/atlantis/releases/latest/download/Atlantis-macOS-arm64.pkg" class="btn-primary">
+          Download macOS Installer (.pkg)
+        </a>
+        <a href="s1000.html" class="inspect-link">Next Unit: S10000 &rarr;</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>ATLANTIS · S9500 SPECIFICATION · AGPLv3</span>
+      <div class="footer-links">
+        <a href="index.html">Collection</a>
+        <a href="s1000.html">S10000</a>
+        <a href="https://github.com/tnn1t1s/atlantis/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/tnn1t1s/atlantis" target="_blank" rel="noopener noreferrer">Source Code</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S10000: 16-bit stereo sampler based on the Akai S1000 · Atlantis</title>
+  <meta name="description" content="S10000 technical specification sheet: 16-bit stereo VLSI, 18 dB/oct digital Butterworth LPF, 16 voices, 40x8 graphic LCD + F1-F8 softkeys, raw 8 KB multi-partition S1000 CD-ROM ISO parser, 4-zone VXFADE, and CYCLIC/INTELL ROM Timestretch.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="Atlantis Home">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>ATLANTIS</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary Navigation">
+        <a href="index.html#collection" aria-current="page">Collection</a>
+        <a href="index.html#install">Install</a>
+        <a href="https://github.com/tnn1t1s/atlantis" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Breadcrumb -->
+    <div class="container">
+      <div class="breadcrumb">
+        <a href="index.html#collection">&larr; Back to Collection</a>
+        <span class="label">S10000 specification</span>
+      </div>
+    </div>
+
+    <!-- Product Header -->
+    <section class="sheet-header">
+      <div class="container">
+        <div class="sheet-header-grid">
+          <div>
+            <span class="label">Based on the Akai S1000</span>
+            <h1 class="sheet-title">S10000</h1>
+            <p class="sheet-subtitle">16-Bit Stereo Digital Sampler</p>
+          </div>
+
+          <div class="sheet-purchase-box">
+            <div class="sheet-price-row">
+              <span class="sheet-license">Free · Open Source (AGPLv3)</span>
+              <span class="status-dot" aria-hidden="true"></span>
+            </div>
+            <p class="sheet-unified-caption">
+              The Atlantis macOS installer contains both the S10000 and the S9500. You choose between them in Settings.
+            </p>
+            <a href="https://github.com/tnn1t1s/atlantis/releases/latest/download/Atlantis-macOS-arm64.pkg" class="btn-primary">
+              Download macOS Installer (.pkg)
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Large Flat Vector Faceplate -->
+    <section class="specimen-section">
+      <div class="container">
+        <div class="specimen-frame">
+          <img src="assets/s1000-front.png" alt="S10000 16-Bit Stereo Digital Sampler plugin window" width="1200" height="380">
+        </div>
+        <div class="specimen-caption">
+          <span>S10000 front panel, drawn after the 3U Akai S1000</span>
+          <span>40&times;8 / 240&times;64 Graphic LCD · F1&ndash;F8 Softkeys · Numeric Keypad · Cursor and Data Knobs</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architectural Description -->
+    <section class="section">
+      <div class="container">
+        <div class="editorial-grid">
+          <div>
+            <span class="label">Architecture</span>
+            <h2 class="section-title" style="margin-top: 0.75rem;">The 16-bit stereo engine and S1000 CD-ROM libraries</h2>
+          </div>
+
+          <div class="editorial-prose">
+            <p>
+              The S10000 reproduces the 16-bit stereo engine of the Akai S1000. Its sixteen stereo voices run through an 18 dB/oct digital Butterworth low-pass filter. It has the S1000&rsquo;s 4-zone velocity crossfade (VXFADE), the pan LFO (LFO2), ENV2-to-pitch modulation, and the CYCLIC and INTELL timestretch algorithms from the OS 2.0 ROM.
+            </p>
+            <p>
+              Editing uses the 40&times;8 graphic LCD and the eight F1&ndash;F8 softkeys. Atlantis reads S1000 CD-ROM images directly, with up to 18 partitions in 8 KB blocks, and the reader was checked against real 497 MB Akai CD-ROM images. The SysEx implementation covers the S1000&rsquo;s full protocol.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Technical Specifications -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title">Technical Specifications</h2>
+          <span class="label">S10000 · Implemented features</span>
+        </div>
+
+        <table class="spec-table">
+          <tbody>
+            <tr>
+              <th scope="row">Audio Engine</th>
+              <td>16-bit stereo VLSI architecture (44.1 / 22.05 kHz paired <span class="spec-code">-L/-R</span> stereo samples)</td>
+            </tr>
+            <tr>
+              <th scope="row">Digital Filter</th>
+              <td>18 dB/oct digital Butterworth low-pass filter (LPF)</td>
+            </tr>
+            <tr>
+              <th scope="row">Polyphony</th>
+              <td>16 stereo voices</td>
+            </tr>
+            <tr>
+              <th scope="row">Display &amp; Softkeys</th>
+              <td>40&times;8 / 240&times;64 graphic LCD, F1&ndash;F8 softkeys, numeric keypad</td>
+            </tr>
+            <tr>
+              <th scope="row">Optical &amp; Disk Media</th>
+              <td>Raw 8 KB multi-partition S1000 CD-ROM ISO parser (up to 18 partitions, verified on 497 MB real ISO)</td>
+            </tr>
+            <tr>
+              <th scope="row">Velocity Matrix</th>
+              <td>4-zone keygroup velocity switching and crossfade (VXFADE)</td>
+            </tr>
+            <tr>
+              <th scope="row">Modulation</th>
+              <td>Pan LFO2, ENV2&rarr;Pitch routing, 4-rate / 4-level envelope generators</td>
+            </tr>
+            <tr>
+              <th scope="row">Time Stretching</th>
+              <td>OS 2.0 CYCLIC / INTELL ROM Timestretch</td>
+            </tr>
+            <tr>
+              <th scope="row">MIDI &amp; SysEx</th>
+              <td>100% Akai S1000 SysEx protocol coverage</td>
+            </tr>
+            <tr>
+              <th scope="row">Distribution &amp; Format</th>
+              <td>Atlantis macOS installer (<span class="spec-code">Atlantis-macOS-arm64.pkg</span>) · AU / VST3 / Standalone · chosen in Settings</td>
+            </tr>
+            <tr>
+              <th scope="row">License</th>
+              <td>Free · Open Source (AGPLv3)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Bottom Sheet Navigation -->
+    <section class="container">
+      <div class="sheet-nav">
+        <a href="s950.html" class="inspect-link">&larr; Previous Unit: S9500</a>
+        <a href="https://github.com/tnn1t1s/atlantis/releases/latest/download/Atlantis-macOS-arm64.pkg" class="btn-primary">
+          Download macOS Installer (.pkg)
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>ATLANTIS · S10000 SPECIFICATION · AGPLv3</span>
+      <div class="footer-links">
+        <a href="index.html">Collection</a>
+        <a href="s950.html">S9500</a>
+        <a href="https://github.com/tnn1t1s/atlantis/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/tnn1t1s/atlantis" target="_blank" rel="noopener noreferrer">Source Code</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

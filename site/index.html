@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atlantis: Akai S950 and S1000 samplers in software</title>
+  <meta name="description" content="Open-source hardware-accurate recreations of the Akai S950 and S1000 digital samplers for macOS (AU / VST3 / Standalone).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="Atlantis Home">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>ATLANTIS</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary Navigation">
+        <a href="#collection" aria-current="page">Collection</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/tnn1t1s/atlantis" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Architectural Intro -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-meta">
+          <span class="label">Software samplers</span>
+          <span class="label">macOS Apple Silicon · AU / VST3 / Standalone</span>
+        </div>
+
+        <div class="hero-grid">
+          <h1 class="hero-title">Akai S950 and S1000 samplers in software</h1>
+          <p class="hero-copy">
+            Atlantis is free, open-source software that reproduces the Akai S950 and S1000 rack samplers from 1988. It is built from their hardware schematics and ROM specifications, and covers their signal paths, filters, operating systems and native disk formats.
+          </p>
+        </div>
+
+        <div class="unified-note">
+          <span class="unified-note-text">
+            <span class="status-dot" aria-hidden="true"></span>
+            The macOS installer contains both samplers, the S9500 and the S10000. You choose between them in Settings.
+          </span>
+          <a href="#install" class="inspect-link">Download Installer &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2-Column Product Catalog Grid -->
+    <section id="collection" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title">Collection</h2>
+          <span class="label">Two samplers · Free · Open source (AGPLv3)</span>
+        </div>
+
+        <div class="catalog-grid">
+          <!-- Unit 01: S9500 -->
+          <article class="product-card">
+            <div class="card-topbar">
+              <span class="card-index">Based on the Akai S950</span>
+              <span class="card-price">Free · Open Source (AGPLv3)</span>
+            </div>
+
+            <a href="s950.html" class="card-stage" aria-label="Inspect S9500">
+              <img src="assets/s950-front.png" alt="S9500 12-Bit Mono Digital Sampler plugin window" width="1200" height="380">
+            </a>
+
+            <div class="card-body">
+              <div class="card-heading-row">
+                <h3 class="card-name">S9500</h3>
+                <span class="card-arch">12-Bit Mono · 8 Voices</span>
+              </div>
+              <p class="card-subtitle">12-Bit Mono Digital Sampler</p>
+
+              <ul class="card-specs">
+                <li><span class="k">Converter</span><span class="v">12-Bit Variable-Rate ZOH DAC</span></li>
+                <li><span class="k">Filter</span><span class="v">36 dB/oct MF6 Switched-Cap LPF</span></li>
+                <li><span class="k">Media</span><span class="v">S900/S950 .img / .akai / .hfe + OS 4.0</span></li>
+                <li><span class="k">Interface</span><span class="v">40&times;2 backlit LCD · Complete EDIT Menus</span></li>
+              </ul>
+
+              <div class="card-footer">
+                <span class="label">Included in Atlantis .pkg</span>
+                <a href="s950.html" class="inspect-link">S9500 details &rarr;</a>
+              </div>
+            </div>
+          </article>
+
+          <!-- Unit 02: S10000 -->
+          <article class="product-card">
+            <div class="card-topbar">
+              <span class="card-index">Based on the Akai S1000</span>
+              <span class="card-price">Free · Open Source (AGPLv3)</span>
+            </div>
+
+            <a href="s1000.html" class="card-stage" aria-label="Inspect S10000">
+              <img src="assets/s1000-front.png" alt="S10000 16-Bit Stereo Digital Sampler plugin window" width="1200" height="380">
+            </a>
+
+            <div class="card-body">
+              <div class="card-heading-row">
+                <h3 class="card-name">S10000</h3>
+                <span class="card-arch">16-Bit Stereo · 16 Voices</span>
+              </div>
+              <p class="card-subtitle">16-Bit Stereo Digital Sampler</p>
+
+              <ul class="card-specs">
+                <li><span class="k">Engine</span><span class="v">16-Bit Stereo VLSI · 44.1 / 22.05 kHz</span></li>
+                <li><span class="k">Filter</span><span class="v">18 dB/oct Digital Butterworth LPF</span></li>
+                <li><span class="k">Media</span><span class="v">Multi-Partition S1000 CD-ROM ISO</span></li>
+                <li><span class="k">Interface</span><span class="v">40&times;8 Graphic LCD + F1&ndash;F8 Softkeys</span></li>
+              </ul>
+
+              <div class="card-footer">
+                <span class="label">Included in Atlantis .pkg</span>
+                <a href="s1000.html" class="inspect-link">S10000 details &rarr;</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Step Zero-Git Installation -->
+    <section id="install" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title">Installation</h2>
+          <span class="label">One macOS package; no Terminal or build tools needed</span>
+        </div>
+
+        <div class="install-grid">
+          <div class="install-step">
+            <div class="step-num"><span>01</span></div>
+            <h3 class="step-title">Download Installer</h3>
+            <p class="step-desc">
+              Download the macOS Apple Silicon package from GitHub Releases. No Git, Xcode or command line required.
+            </p>
+          </div>
+
+          <div class="install-step">
+            <div class="step-num"><span>02</span></div>
+            <h3 class="step-title">Run macOS Package</h3>
+            <p class="step-desc">
+              Open Atlantis-macOS-arm64.pkg. The package isn't signed with an Apple Developer ID, so the first time macOS blocks it: go to System Settings → Privacy &amp; Security and click Open Anyway. The installer puts the Audio Unit, VST3 and standalone app in place.
+            </p>
+          </div>
+
+          <div class="install-step">
+            <div class="step-num"><span>03</span></div>
+            <h3 class="step-title">Select Unit in Settings</h3>
+            <p class="step-desc">
+              Restart your DAW so it finds the new plugin, then load Atlantis on a MIDI track or open the standalone app. Right-click the faceplate to choose the S9500 or the S10000 in Settings.
+            </p>
+          </div>
+        </div>
+
+        <div class="install-actions">
+          <div class="install-meta">
+            <strong>Atlantis macOS installer (S9500 and S10000)</strong>
+            <span>Atlantis-macOS-arm64.pkg · Free · Open Source (AGPLv3) · AU / VST3 / Standalone</span>
+          </div>
+          <div class="cta-group">
+            <a href="https://github.com/tnn1t1s/atlantis/releases/latest/download/Atlantis-macOS-arm64.pkg" class="btn-primary">
+              Download macOS Installer (.pkg)
+            </a>
+            <a href="https://github.com/tnn1t1s/atlantis/releases/latest" class="btn-secondary" target="_blank" rel="noopener noreferrer">
+              GitHub Releases &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>ATLANTIS · OPEN-SOURCE AKAI SAMPLER EMULATION · AGPLv3</span>
+      <div class="footer-links">
+        <a href="s950.html">S9500</a>
+        <a href="s1000.html">S10000</a>
+        <a href="https://github.com/tnn1t1s/atlantis/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/tnn1t1s/atlantis" target="_blank" rel="noopener noreferrer">Source Code</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
