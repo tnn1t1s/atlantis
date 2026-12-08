@@ -439,7 +439,7 @@ void VirtualS950Editor::rebuildPageParams()
                     addKg ("DECAY", s950::KeygroupParam::VcfDecay,   0, 99);
                     addKg ("SUSTAIN", s950::KeygroupParam::VcfSustain, 0, 99);
                     addKg ("RELEASE", s950::KeygroupParam::VcfRelease, 0, 99);
-                    addKg (">FREQ",  s950::KeygroupParam::VcfAmount, -50, 50);
+                    addKg ("ENV>FREQ",  s950::KeygroupParam::VcfAmount, -50, 50);
                     break;
                 case 5: // SMP1 (Velocity zones & VXFADE)
                     addCustom ("XFD",  "s1kVxfade",                         0,   1, true);
@@ -2076,6 +2076,7 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
                     juce::String v;
                     const int iv = static_cast<int> (std::llround (p.value));
                     if (p.isBool)                v = iv != 0 ? "ON" : "OFF";
+                    else if (p.apvtsId == "s1kPan") v = iv == 0 ? "MID" : (iv < 0 ? "L" : "R") + juce::String (std::abs (iv)).paddedLeft ('0', 2);
                     else if (p.minV < 0.0)       v = fmtSigned2 (iv);
                     else if (p.maxV > 99.0)      v = fmtUnsigned3 (iv);
                     else                         v = fmtUnsigned2 (iv);
