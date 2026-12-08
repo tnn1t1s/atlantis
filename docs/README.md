@@ -52,6 +52,7 @@ Click the **Floppy / SCSI / CD-ROM** slot on the front panel (or **DISK -> 02 LO
 
 | Document | Audience | Contents |
 |---|---|---|
+| `docs/GETTING_STARTED.md` | Users | Installing, opening Atlantis in a DAW, first sound, troubleshooting |
 | `docs/agents/README.md` | Engineering Agents | Architecture map, invariants, and file ownership for fast models |
 | `docs/agents/BUILD_AND_TEST.md` | Engineering Agents | Copy-paste build, test, Pedalboard, and live CoreMIDI runbook |
 | `docs/agents/KNOWN_GOTCHAS.md` | Engineering Agents | Hard-won bug fixes and non-obvious hardware/JUCE/Pedalboard traps |
