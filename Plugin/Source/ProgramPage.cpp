@@ -462,7 +462,7 @@ ProgramPage::ProgramPage (VirtualS950Processor& p) : processor (p)
     saveButton.onClick = [this] { saveDisk(); };
     addAndMakeVisible (saveButton);
 
-    heading.setText ("What is on the disk: absolute settings, in the S950's own units, saved "
+    heading.setText ("What is on the disk: absolute settings, in the S9500's own units, saved "
                      "with the set and written into the disk.",
                      juce::dontSendNotification);
     heading.setFont (look::font (11.5f));
@@ -792,7 +792,7 @@ void ProgramPage::saveDisk()
     // The Windows dialog, owned by the plugin window - for the reason openDisk gives.
     nativeDialog::chooseFileToSave (*this, "Save the disk, with its edits, as an image",
                                     folder.getChildFile (name + "-edited.img"),
-                                    { "Akai S900/S950 disk image (*.img)", "*.img" }, "img",
+                                    { "Floppy disk image (*.img)", "*.img" }, "img",
                                     [this] (const juce::File& chosen)
     {
         auto file = chosen;

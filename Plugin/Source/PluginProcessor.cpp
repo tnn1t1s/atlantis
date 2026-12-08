@@ -1858,14 +1858,14 @@ bool VirtualS950Processor::loadS1000Disk (const juce::File& file, juce::String& 
 
     if (foundProg == nullptr)
     {
-        error = "S1000 disk contains no programs";
+        error = "Disk contains no S10000 programs";
         return false;
     }
 
     auto built = opened->buildPatch (foundP, foundV, *foundProg);
     if (built == nullptr || built->keygroups.empty())
     {
-        error = "Could not build S1000 program patch";
+        error = "Could not build S10000 program patch";
         return false;
     }
 
@@ -1890,10 +1890,10 @@ bool VirtualS950Processor::loadS1000Disk (const juce::File& file, juce::String& 
 juce::String VirtualS950Processor::getS1000VolumeLabel() const
 {
     if (s1000Disk == nullptr || s1000PartIdx < 0 || s1000PartIdx >= static_cast<int> (s1000Disk->getPartitions().size()))
-        return "NO S1000 VOL";
+        return "NO S10000 VOL";
     const auto& part = s1000Disk->getPartitions()[static_cast<size_t> (s1000PartIdx)];
     if (s1000VolIdx < 0 || s1000VolIdx >= static_cast<int> (part.volumes.size()))
-        return "NO S1000 VOL";
+        return "NO S10000 VOL";
     return juce::String::charToString (part.letter) + ":" + juce::String (part.volumes[static_cast<size_t> (s1000VolIdx)].name);
 }
 

@@ -204,6 +204,16 @@ private:
     juce::Rectangle<int> s1kLcdRect, s1kCursorWheelRect, s1kDataWheelRect, s1kEntRect;
     std::array<juce::Rectangle<int>, 8> s1kSoftkeyRects;
     std::array<juce::Rectangle<int>, 8> s1kModeRects;
+    // S10000 keypad (4x4 under the wheels) and the boxed input panel to its right.
+    // Key ids: 0-9 digits, 10 +/<, 11 -/>, 20 MARK, 21 JUMP, 22 NAME, 23 ENT/PLAY.
+    std::vector<KeypadBtn> s1kKeypad;
+    juce::Rectangle<int>   s1kInputPanelRect, s1kXlrLeftRect, s1kXlrRightRect, s1kRecGainRect;
+    bool                   layoutIsS1000 = false;   // which model resized() last laid out
+    juce::String           s1kTyped;                // digits typed into the cursor field so far
+    bool                   s1kHasMark = false;      // MARK/JUMP page bookmark
+    Mode                   s1kMarkMode = Mode::Play;
+    int                    s1kMarkPage = 1, s1kMarkSub = 0;
+    void handleS1000Key (int id);
     int s1kSubPage = 0; // active F1..F8 sub-page in S1000 mode
     std::array<ModeKey, 8>  modeKeys;
     std::vector<ChartRow>   chartRows;
