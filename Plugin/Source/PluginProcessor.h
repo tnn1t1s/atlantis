@@ -6,6 +6,7 @@
 #include "S950/Engine.h"
 #include "S950/Disk.h"
 #include "S950/SynthPatch.h"
+#include "S950/Recorder.h"
 #include "S1000/Disk.h"
 #include "Demo.h"
 
@@ -318,7 +319,59 @@ public:
     float getRecInputLevel() const            { return recInputLevel.load (std::memory_order_relaxed); }
     void  setRecInputLevel (float v)          { recInputLevel.store (juce::jlimit (0.0f, 1.0f, v), std::memory_order_relaxed); }
     float getMonitorLevel() const             { return monitorLevel.load (std::memory_order_relaxed); }
+
+    /// The loudest input sample since the last call, 0..1+, for the input meter. Resets on read.
+    float takeInputPeak()                     { return inputPeak.exchange (0.0f, std::memory_order_relaxed); }
+    /// Channels the host or standalone has given the recording input; 0 when it is off.
+    int   getInputChannelCount() const        { return getTotalNumInputChannels(); }
     void  setMonitorLevel (float v)           { monitorLevel.store (juce::jlimit (0.0f, 1.0f, v), std::memory_order_relaxed); }
+
+    // ---------------------------------------------------------------- recording
+
+    /*
+     * What the next recording will be. The editor's REC pages edit this directly; message
+     * thread only. Defaults, and why:
+     *   bandwidthHz  S950: 16000 Hz, which makes the sampling rate 40 kHz (the S950 samples
+     *                at 2.5 x the bandwidth, manual p. 17), the rate most of its library uses.
+     *                S1000: 20000 Hz, the 44.1 kHz setting on REC1.
+     *   triggerDb    -20 dB, the S1000's REC2 default.
+     *   seconds      4.0 s: two bars at 120 BPM, a typical break. Limit kMaxRecordSeconds.
+     *   rootNote     60 (C3), both machines' default "original pitch".
+     * The machines' memory limits are not applied; a take is limited only by seconds.
+     */
+    struct RecordSetup
+    {
+        int    bandwidthHz = 16000;
+        bool   stereo      = false;   // S1000 only; the S950 records mono
+        int    start       = s950::Recorder::OnLevel;
+        float  triggerDb   = -20.0f;
+        double seconds     = 4.0;
+        int    rootNote    = 60;
+        bool   fromOutput  = false;   // resample: record the sampler's own output, not the input
+    };
+    RecordSetup recordSetup;
+
+    /// Longest take, seconds. A parameter: 60 s of stereo at 96 kHz is 46 MB of floats,
+    /// allocated at arm time, which is the cost this bounds.
+    static constexpr double kMaxRecordSeconds = 60.0;
+
+    /// Arm with recordSetup. Returns an empty string, or why it could not arm.
+    juce::String armRecording();
+    /// Keep what has been captured and finish the take.
+    void stopRecording()   { recorder.requestStop(); }
+    /// Drop the take.
+    void cancelRecording() { recorder.cancel(); }
+    s950::Recorder::State getRecordState() const { return recorder.getState(); }
+    /// 0..1 of the take's length captured so far.
+    float getRecordProgress() const;
+
+    /// Every take recorded since the plugin was opened or the project restored, oldest first.
+    int          getTakeCount() const           { return static_cast<int> (takes.size()); }
+    juce::String getTakeName (int index) const;
+    /// The take the MONITOR programme is playing, or -1 when a disk or file programme is.
+    int          getMonitoredTake() const       { return monitoredTake; }
+    /// Play a take across the whole keyboard as the MONITOR programme.
+    void         monitorTake (int index);
 
     // Pass 2: Real EDIT SAMPLE DSP operations (S950 pp. 01-14 & S1000 TRIM/LOOP/REV/TIME/RATE)
     void  setSampleReplayMode (int keygroup, int mode); // 0=OneShot, 1=Looping, 2=Alternating
@@ -546,6 +599,35 @@ private:
     std::atomic<int>     lastMidiRxVel        { 0 };
     std::atomic<float>   recInputLevel        { 0.5f };
     std::atomic<float>   monitorLevel         { 0.5f };
+    std::atomic<float>   inputPeak            { 0.0f };   // audio thread raises, editor takes
+
+    // Recording. See RecordSetup and Recorder.h.
+    s950::Recorder recorder;
+    double         recordHostRate = 0.0;    // the rate the armed take is captured at
+    std::atomic<bool> recordFromOutput { false };   // set at arm time; read by the audio thread
+    bool              recordArmPending = false;     // a record command came before audio started
+    juce::String      recordError;                  // why the last arm failed, for scripts
+
+    /// A JSON state of the form {"record": {...}}: set up and arm. See AGENT_API.md.
+    bool handleRecordCommand (const std::string& jsonText);
+    bool           recordModelS1000 = false;
+    RecordSetup    recordArmedWith;         // the setup at arm time, used when it finishes
+
+    struct Take
+    {
+        juce::String                 name;
+        s950::SoundPtr               sound;
+        juce::String                 encoded;   // gzip + base64 of 16-bit frames, made once, for the saved project
+    };
+    std::vector<Take> takes;
+    int               monitoredTake = -1;
+
+    /// The timer's: turn a finished capture into a take and play it.
+    void finishTake();
+    /// The MONITOR programme's sample, if an edit has replaced it, becomes the take.
+    void adoptEditedTake();
+    void saveTakes (juce::XmlElement& parent) const;
+    void restoreTakes (const juce::XmlElement& node);
     std::atomic<int>     s1000Polyphony       { 16 };
     std::atomic<int>     masterTransposeSt    { 0 };
     std::atomic<int>     sysexExChannel       { 0 };

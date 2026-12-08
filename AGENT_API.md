@@ -86,3 +86,28 @@ Top-level object:
   - `constant_pitch` (bool: `true` for drum chops, `false` for parallel chords/melodic playback), `one_shot` (bool), `choke_group` (`0..8`, `0` = off)
   - `zone_filter` (`0..99`), `zone_transpose` (semitones), `zone_loudness` (dB), `vel_to_filter`, `key_to_filter`, `vel_to_loudness` (`0..99`)
   - `vca_attack`, `vca_decay`, `vca_sustain`, `vca_release` (`0..99`), `vcf_attack`, `vcf_decay`, `vcf_sustain`, `vcf_release` (`0..99`), `vcf_amount` (`-50..+50`)
+
+## 6. Recording and resampling
+
+A `raw_state` that is a JSON object with the single key `record` sets up the recorder and arms it. It does not change the loaded program. If audio is not running yet, the recorder arms the next time the plugin is prepared, so the command can come before the first `process()` call.
+
+```json
+{"record": {"model": "s1000", "source": "input", "start": "at_once", "seconds": 2.0, "bandwidth_hz": 20000}}
+```
+
+All fields are optional. A field that is left out keeps its current value.
+
+- `source`: `"input"` records the audio passed to `process()`. `"output"` records what the sampler itself plays, for resampling.
+- `start`: `"level"` starts at the first sample at or above `trigger_db`, `"note"` starts at the first MIDI note-on, and `"at_once"` starts at once.
+- `seconds`: the take's length, from 0.25 to 60.
+- `trigger_db`: the level trigger in dBFS. The default is -20.
+- `bandwidth_hz`:
+  - S950: 3000 to 19000. The take is sampled at 2.5 times this rate, in 12 bits.
+  - S1000: below 12000 gives 22.05 kHz, otherwise 44.1 kHz, in 16 bits.
+- `root_note`: the MIDI note that plays the take at its recorded pitch. The default is 60.
+- `stereo`: S1000 only. The S950 records mono.
+- `model`: `"s950"` or `"s1000"`. This also switches the machine.
+
+When the take is full, it becomes the newest take (`TAKE 01`, `TAKE 02`, ...) and plays across the keyboard as the `MONITOR` program. Earlier takes are kept.
+
+Reading `raw_state` afterwards returns the plugin's XML state. Each take is a `<TAKE>` element inside `<TAKES>`, with these attributes: `name`, `rate`, `root`, `frames`, `channels`, `loops`, `loopFrom` and `loopTo`. Its text is the audio as base64 of zlib-compressed little-endian 16-bit samples, interleaved when stereo. Setting that state on another instance restores the takes. `Headless/test_pedalboard_recording.py` does all of this end to end.
