@@ -1324,32 +1324,43 @@ void VirtualS950Editor::resized()
     layoutIsS1000 = isS1000Model();
     if (layoutIsS1000)
     {
-        contrastRect = { 44,  oy + 74,  56, 56 };
-        powerRect    = { 40,  oy + 262, 64, 72 };
-        floppyRect   = { 130, oy + 40,  48, 296 };
+        // Every section shares one top line and one bottom line, as on the S1000's panel.
+        constexpr int kTopY = 44, kBotY = 336;
 
-        s1kLcdRect = { 200, oy + 44, 516, 166 };
+        contrastRect = { 44,  oy + 74,           56, 56 };
+        powerRect    = { 40,  oy + kBotY - 72,   64, 72 };
+        floppyRect   = { 130, oy + kTopY,        48, kBotY - kTopY };
+
+        // LCD column: bezel on the top line, mode buttons on the bottom line, keys spanning the LCD width.
+        s1kLcdRect = { 200, oy + kTopY, 516, 166 };
+        constexpr int kKeyW = 56;
         for (int i = 0; i < 8; ++i)
         {
-            s1kSoftkeyRects[static_cast<size_t> (i)] = { 204 + i * 64, oy + 222, 56, 24 };
-            s1kModeRects[static_cast<size_t> (i)]    = { 204 + i * 64, oy + 288, 56, 32 };
+            const int x = s1kLcdRect.getX() + (i * (s1kLcdRect.getWidth() - kKeyW)) / 7;
+            s1kSoftkeyRects[static_cast<size_t> (i)] = { x, oy + 224,        kKeyW, 24 };
+            s1kModeRects[static_cast<size_t> (i)]    = { x, oy + kBotY - 32, kKeyW, 32 };
         }
-        s1kCursorWheelRect = { 742, oy + 58, 80, 80 };
-        s1kDataWheelRect   = { 842, oy + 58, 80, 80 };
 
+        // Wheel column: wheels on the top line, keypad box on the bottom line, same left and right edges.
+        constexpr int kpX = 738, kpStepX = 48, kpStepY = 40, kpKeyW = 40, kpKeyH = 24;
+        const int kpLastRowY = kBotY - 8 - kpKeyH;            // box extends 8 below the last row
         for (size_t i = 0; i < s1kKeypad.size(); ++i)
         {
             const int col = static_cast<int> (i) % 4, row = static_cast<int> (i) / 4;
-            s1kKeypad[i].bounds = { 738 + col * 48, oy + 182 + row * 40, 40, 24 };
+            s1kKeypad[i].bounds = { kpX + col * kpStepX, oy + kpLastRowY - (3 - row) * kpStepY, kpKeyW, kpKeyH };
         }
         s1kEntRect = s1kKeypad.back().bounds;
+        const int kpBoxL = kpX - 8, kpBoxR = kpX + 3 * kpStepX + kpKeyW + 8;
+        s1kCursorWheelRect = { kpBoxL,      oy + kTopY, 80, 80 };
+        s1kDataWheelRect   = { kpBoxR - 80, oy + kTopY, 80, 80 };
 
-        s1kInputPanelRect = { 944, oy + 40, 228, 296 };
-        // REC LEVEL and MAIN VOLUME across the top as on the S1000; MONITOR beside REC GAIN.
-        recKnobRect       = { 974,  oy + 82,  52, 52 };
-        outKnobRect       = { 1090, oy + 82,  52, 52 };
-        s1kRecGainRect    = { 962,  oy + 192, 110, 14 };
-        monKnobRect       = { 1098, oy + 172, 52, 52 };
+        // Input panel, full height. REC LEVEL and MAIN VOLUME across the top as on the S1000;
+        // MONITOR beside REC GAIN.
+        s1kInputPanelRect = { 944,  oy + kTopY, 228, kBotY - kTopY };
+        recKnobRect       = { 974,  oy + 86,  52, 52 };
+        outKnobRect       = { 1090, oy + 86,  52, 52 };
+        s1kRecGainRect    = { 962,  oy + 196, 110, 14 };
+        monKnobRect       = { 1098, oy + 176, 52, 52 };
         s1kXlrLeftRect    = { 978,  oy + 262, 56, 56 };
         s1kXlrRightRect   = { 1084, oy + 262, 56, 56 };
     }
