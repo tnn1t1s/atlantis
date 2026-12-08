@@ -289,6 +289,15 @@ void VirtualS950Editor::timerCallback()
         dirty = true;
     }
 
+    {
+        // Input meter: hold the newest peak, fall by a fixed factor per timer tick so a
+        // transient stays visible for a few frames.
+        const float decayPerTick = 0.80f;
+        const float next = std::max (processor.takeInputPeak(), inputMeter * decayPerTick);
+        if (std::abs (next - inputMeter) > 0.002f) dirty = true;
+        inputMeter = next < 0.001f ? 0.0f : next;
+    }
+
     if (statusBannerTicks > 0)
     {
         --statusBannerTicks;
@@ -2461,6 +2470,26 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
     g.drawText ("LOW",  s1kRecGainRect.getX(),             s1kRecGainRect.getBottom() + 3, third, 10, juce::Justification::centredLeft);
     g.drawText ("MID",  s1kRecGainRect.getX() + third,     s1kRecGainRect.getBottom() + 3, third, 10, juce::Justification::centred);
     g.drawText ("HIGH", s1kRecGainRect.getX() + 2 * third, s1kRecGainRect.getBottom() + 3, third, 10, juce::Justification::centredRight);
+
+    // Input meter, a vertical bar at the panel's right edge. "OFF" when no input channels
+    // are enabled, which is how a host that never turned the input on leaves it.
+    {
+        const auto meter = juce::Rectangle<int> (s1kInputPanelRect.getRight() - 12, s1kInputPanelRect.getY() + 10, 6, s1kInputPanelRect.getHeight() - 20);
+        g.setColour (pal.floppySlot);
+        g.fillRect (meter);
+        if (processor.getInputChannelCount() > 0)
+        {
+            const int h = juce::roundToInt (juce::jlimit (0.0f, 1.0f, inputMeter) * meter.getHeight());
+            g.setColour (inputMeter >= 0.99f ? juce::Colours::red : juce::Colour (0xff4caf50));
+            g.fillRect (meter.withTop (meter.getBottom() - h));
+        }
+        else
+        {
+            g.setColour (pal.ink);
+            g.setFont (juce::FontOptions (7.0f, juce::Font::bold));
+            g.drawText ("OFF", meter.getX() - 8, meter.getBottom() + 1, 22, 8, juce::Justification::centred);
+        }
+    }
 
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
     g.drawText ("REC IN", s1kXlrLeftRect.getX(), s1kXlrLeftRect.getY() - 16, s1kXlrRightRect.getRight() - s1kXlrLeftRect.getX(), 11, juce::Justification::centred);

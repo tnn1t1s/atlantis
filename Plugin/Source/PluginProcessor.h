@@ -318,6 +318,11 @@ public:
     float getRecInputLevel() const            { return recInputLevel.load (std::memory_order_relaxed); }
     void  setRecInputLevel (float v)          { recInputLevel.store (juce::jlimit (0.0f, 1.0f, v), std::memory_order_relaxed); }
     float getMonitorLevel() const             { return monitorLevel.load (std::memory_order_relaxed); }
+
+    /// The loudest input sample since the last call, 0..1+, for the input meter. Resets on read.
+    float takeInputPeak()                     { return inputPeak.exchange (0.0f, std::memory_order_relaxed); }
+    /// Channels the host or standalone has given the recording input; 0 when it is off.
+    int   getInputChannelCount() const        { return getTotalNumInputChannels(); }
     void  setMonitorLevel (float v)           { monitorLevel.store (juce::jlimit (0.0f, 1.0f, v), std::memory_order_relaxed); }
 
     // Pass 2: Real EDIT SAMPLE DSP operations (S950 pp. 01-14 & S1000 TRIM/LOOP/REV/TIME/RATE)
@@ -546,6 +551,7 @@ private:
     std::atomic<int>     lastMidiRxVel        { 0 };
     std::atomic<float>   recInputLevel        { 0.5f };
     std::atomic<float>   monitorLevel         { 0.5f };
+    std::atomic<float>   inputPeak            { 0.0f };   // audio thread raises, editor takes
     std::atomic<int>     s1000Polyphony       { 16 };
     std::atomic<int>     masterTransposeSt    { 0 };
     std::atomic<int>     sysexExChannel       { 0 };

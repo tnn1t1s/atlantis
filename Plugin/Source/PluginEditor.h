@@ -172,6 +172,7 @@ private:
 
     unsigned lastMidiCounter = 0;
     int      midiLedTicks    = 0;
+    float    inputMeter      = 0.0f;   // input peak, decayed on the timer; drawn on the S10000 input panel
     int      lastDiskGen     = -1;
     int      lastEditRev     = -1;
     int      previewNote     = -1;

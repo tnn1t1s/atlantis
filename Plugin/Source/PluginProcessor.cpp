@@ -408,7 +408,15 @@ s950::PatchPtr VirtualS950Processor::makePlaceholderPatch()
 VirtualS950Processor::VirtualS950Processor()
     : AudioProcessor (BusesProperties().withOutput ("Output",
                                                     juce::AudioChannelSet::stereo(),
-                                                    true)),
+                                                    true)
+                                       /*
+                                        * The recording input. Off unless the host or the
+                                        * standalone turns it on, so a host that only wants an
+                                        * instrument sees one, as before.
+                                        */
+                                       .withInput ("Input",
+                                                   juce::AudioChannelSet::stereo(),
+                                                   false)),
       parameters (*this, nullptr, "state", describeParameters())
 {
     gainParameter = parameters.getRawParameterValue ("gain");
@@ -590,7 +598,10 @@ void VirtualS950Processor::prepareToPlay (double sampleRate, int samplesPerBlock
 bool VirtualS950Processor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
-    return out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
+    const auto in  = layouts.getMainInputChannelSet();
+    const bool outOk = out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
+    const bool inOk  = in.isDisabled() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo();
+    return outOk && inOk;
 }
 
 double VirtualS950Processor::getTailLengthSeconds() const
@@ -637,6 +648,20 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
     juce::ScopedNoDenormals noDenormals;
 
     const int count = buffer.getNumSamples();
+
+    /*
+     * The recording input arrives in the first channels of the buffer, which is also where
+     * the output goes. Read it before the clear below, or it is lost.
+     */
+    {
+        const int inChannels = std::min (getTotalNumInputChannels(), buffer.getNumChannels());
+        float peak = 0.0f;
+        for (int ch = 0; ch < inChannels; ++ch)
+            peak = std::max (peak, buffer.getMagnitude (ch, 0, count));
+        float held = inputPeak.load (std::memory_order_relaxed);
+        while (peak > held && ! inputPeak.compare_exchange_weak (held, peak, std::memory_order_relaxed)) {}
+    }
+
     buffer.clear();
 
     if (engine == nullptr || count <= 0 || ! poweredOn.load (std::memory_order_relaxed))
