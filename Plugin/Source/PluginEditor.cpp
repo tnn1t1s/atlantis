@@ -246,6 +246,15 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
         { 18, "ENT",    false, {} }, { 19, "P.B",    false, {} }
     };
 
+    // S10000 4x4 keypad. The manual (v2.0, pp. 13-21) lists 0-9, +/<, -/>, MARK, JUMP,
+    // NAME and ENT/PLAY; the arrangement in rows is read from its front-panel drawing.
+    s1kKeypad = {
+        {  7, "7",    true,  {} }, {  8, "8",    true,  {} }, {  9, "9",    true,  {} }, { 20, "MARK",     false, {} },
+        {  4, "4",    true,  {} }, {  5, "5",    true,  {} }, {  6, "6",    true,  {} }, { 21, "JUMP",     false, {} },
+        {  1, "1",    true,  {} }, {  2, "2",    true,  {} }, {  3, "3",    true,  {} }, { 22, "NAME",     false, {} },
+        { 10, "+/<",  false, {} }, {  0, "0",    true,  {} }, { 11, "-/>",  false, {} }, { 23, "ENT/PLAY", false, {} }
+    };
+
     lastMidiCounter = processor.getMidiActivityCount();
     rebuildPageParams();
     updateLcdText();
@@ -293,6 +302,14 @@ void VirtualS950Editor::timerCallback()
 
     const int dg = processor.getDiskGeneration();
     const int er = processor.getEditRevision();
+    if (isS1000Model() != layoutIsS1000)
+    {
+        rebuildPageParams();
+        updateLcdText();
+        resized();
+        dirty = true;
+    }
+
     if (dg != lastDiskGen || er != lastEditRev)
     {
         lastDiskGen = dg;
@@ -1297,6 +1314,46 @@ void VirtualS950Editor::resized()
     lineJackRect = { 1038, oy + 300, 32,  32 };
     trigJackRect = { 1118, oy + 300, 32,  32 };
 
+    /*
+     * S10000 front panel, after the S1000 front-panel drawing in the v2.0 manual (pp. 13-21),
+     * scaled to the 1200 x 380 plate: contrast under the logo and power at the bottom of the
+     * left column, a vertical drive slot, the LCD with soft keys and mode buttons under it,
+     * CURSOR and DATA with the keypad below them, and a boxed input panel on the right.
+     * The LCD keeps its 2-unit dot pitch, so it is wider than the drawing's proportion.
+     */
+    layoutIsS1000 = isS1000Model();
+    if (layoutIsS1000)
+    {
+        contrastRect = { 44,  oy + 74,  56, 56 };
+        powerRect    = { 40,  oy + 262, 64, 72 };
+        floppyRect   = { 130, oy + 40,  48, 296 };
+
+        s1kLcdRect = { 200, oy + 44, 516, 166 };
+        for (int i = 0; i < 8; ++i)
+        {
+            s1kSoftkeyRects[static_cast<size_t> (i)] = { 204 + i * 64, oy + 222, 56, 24 };
+            s1kModeRects[static_cast<size_t> (i)]    = { 204 + i * 64, oy + 288, 56, 32 };
+        }
+        s1kCursorWheelRect = { 742, oy + 58, 80, 80 };
+        s1kDataWheelRect   = { 842, oy + 58, 80, 80 };
+
+        for (size_t i = 0; i < s1kKeypad.size(); ++i)
+        {
+            const int col = static_cast<int> (i) % 4, row = static_cast<int> (i) / 4;
+            s1kKeypad[i].bounds = { 738 + col * 48, oy + 182 + row * 40, 40, 24 };
+        }
+        s1kEntRect = s1kKeypad.back().bounds;
+
+        s1kInputPanelRect = { 944, oy + 40, 228, 296 };
+        // REC LEVEL and MAIN VOLUME across the top as on the S1000; MONITOR beside REC GAIN.
+        recKnobRect       = { 974,  oy + 82,  52, 52 };
+        outKnobRect       = { 1090, oy + 82,  52, 52 };
+        s1kRecGainRect    = { 962,  oy + 192, 110, 14 };
+        monKnobRect       = { 1098, oy + 172, 52, 52 };
+        s1kXlrLeftRect    = { 978,  oy + 262, 56, 56 };
+        s1kXlrRightRect   = { 1084, oy + 262, 56, 56 };
+    }
+
     // Back panel layout (inside y = 32..412, only active when showingBack == true)
     kgPadRects.clear();
     const int numPads = juce::jlimit (1, 16, processor.getActiveKeygroupCount()) + 1;
@@ -1764,8 +1821,8 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
     g.drawText ("ATLANTIS", 30, oy + 18, 140, 24, juce::Justification::centredLeft);
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (8.8f, juce::Font::bold));
-    g.drawText ("MIDI STEREO DIGITAL SAMPLER", 30, oy + 42, 190, 12, juce::Justification::centredLeft);
-    drawS1000Logo (g, pal, 336.0f, static_cast<float> (oy + 18));
+    g.drawText ("MIDI STEREO DIGITAL SAMPLER", s1kLcdRect.getX(), oy + 24, 220, 12, juce::Justification::centredLeft);
+    drawS1000Logo (g, pal, static_cast<float> (s1kLcdRect.getRight() - 140), static_cast<float> (oy + 16));
 
     // POWER rocker switch
     g.setColour (pal.isManualPrint ? pal.plate : juce::Colour (0xff191c1f));
@@ -1792,21 +1849,25 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
     // Floppy Disk Drive slot (loads JSON/WAV/IMG/HFE/AKAI/ISO/HDA)
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
-    g.drawText ("FLOPPY / SCSI / CD-ROM", floppyRect.getX(), floppyRect.getY() - 15, floppyRect.getWidth(), 13, juce::Justification::centred);
+    // Vertical 3.5" drive between the left column and the LCD: slot, shutter, eject button.
+    g.drawText ("DISK", floppyRect.getX() - 10, floppyRect.getY() - 15, floppyRect.getWidth() + 20, 13, juce::Justification::centred);
     g.setColour (pal.floppyBg);
     g.fillRect (floppyRect);
     g.setColour (pal.ink);
     g.drawRect (floppyRect, 1);
     g.setColour (pal.floppySlot);
-    g.fillRect (floppyRect.getX() + 14, floppyRect.getY() + 26, floppyRect.getWidth() - 28, 7);
-    g.fillRect (floppyRect.getCentreX() - 36, floppyRect.getY() + 18, 72, 23);
-    g.fillRect (floppyRect.getRight() - 62, floppyRect.getBottom() - 20, 38, 11);
+    const juce::Rectangle<int> slot    (floppyRect.getCentreX() - 3, floppyRect.getY() + 16, 7, floppyRect.getHeight() - 70);
+    const juce::Rectangle<int> shutter (floppyRect.getCentreX() - 11, floppyRect.getY() + 90, 23, 72);
+    const juce::Rectangle<int> eject   (floppyRect.getX() + 10, floppyRect.getBottom() - 36, floppyRect.getWidth() - 20, 22);
+    g.fillRect (slot);
+    g.fillRect (shutter);
+    g.fillRect (eject);
     if (pal.isManualPrint)
     {
         g.setColour (pal.plate);
-        g.fillRect (floppyRect.getX() + 16, floppyRect.getY() + 28, floppyRect.getWidth() - 32, 3);
-        g.fillRect (floppyRect.getCentreX() - 34, floppyRect.getY() + 20, 68, 19);
-        g.fillRect (floppyRect.getRight() - 60, floppyRect.getBottom() - 18, 34, 7);
+        g.fillRect (slot.reduced (2));
+        g.fillRect (shutter.reduced (2));
+        g.fillRect (eject.reduced (2));
     }
 
     // ---- Center: 40x8 / 240x64 Backlit Graphic LCD ----
@@ -2208,19 +2269,149 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
     const float outNorm = processor.parameters.getRawParameterValue ("gain") != nullptr
                             ? juce::jlimit (0.0f, 1.0f, processor.parameters.getRawParameterValue ("gain")->load() * 0.5f)
                             : 0.35f;
-    drawFlatKnob (g, pal, recKnobRect.getCentre().toFloat(), 19.0f, recNorm, pal.knobRecBar, "REC LEVEL", "", true);
-    drawFlatKnob (g, pal, monKnobRect.getCentre().toFloat(), 19.0f, monNorm, pal.knobMonBar, "MONITOR",   "", true);
-    drawFlatKnob (g, pal, outKnobRect.getCentre().toFloat(), 19.0f, outNorm, pal.knobOutBar, "MAIN VOL",  "STEREO", true);
+    // Keypad under the wheels: legends above each key, as on the S9500 keypad.
+    {
+        const auto first = s1kKeypad.front().bounds, last = s1kKeypad.back().bounds;
+        const juce::Rectangle<int> kpBox (first.getX() - 8, first.getY() - 18, last.getRight() - first.getX() + 16, last.getBottom() - first.getY() + 26);
+        g.setColour (pal.keypadBg);
+        g.fillRect (kpBox);
+        g.setColour (pal.ink);
+        g.drawRect (kpBox, 1.2f);
+        for (const auto& kb : s1kKeypad)
+        {
+            const bool lit = kb.id == 23 && previewNote >= 0;
+            g.setColour (pal.keypadText);
+            g.setFont (juce::FontOptions (8.2f, juce::Font::bold));
+            g.drawText (kb.label, kb.bounds.getX() - 6, kb.bounds.getY() - 12, kb.bounds.getWidth() + 12, 10, juce::Justification::centred);
+            g.setColour (lit ? pal.ink : (kb.isBlue ? pal.keypadNumCap : pal.keypadNavCap));
+            g.fillRect (kb.bounds);
+            g.setColour (pal.ink);
+            g.drawRect (kb.bounds, 1.2f);
+        }
+    }
 
-    // ENT / PLAY audition key
-    g.setColour (previewNote >= 0 ? pal.ink : pal.keypadNavCap);
-    g.fillRect (s1kEntRect);
+    // Input panel: REC LEVEL, MAIN VOLUME and MONITOR knobs, the REC GAIN slider and the
+    // two XLR inputs. MONITOR is not on the S1000; it is kept here because it sets the
+    // plugin's output drive. REC GAIN is drawn at MID and is not connected to anything.
     g.setColour (pal.ink);
-    g.drawRect (s1kEntRect, 1);
-    g.setColour (pal.isManualPrint ? pal.ink : juce::Colours::white);
-    if (previewNote >= 0 && pal.isManualPrint) g.setColour (pal.plate);
-    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
-    g.drawText ("ENT / PLAY", s1kEntRect, juce::Justification::centred);
+    g.drawRect (s1kInputPanelRect, 1.2f);
+    drawFlatKnob (g, pal, recKnobRect.getCentre().toFloat(), 19.0f, recNorm, pal.knobRecBar, "REC LEVEL",   "", true);
+    drawFlatKnob (g, pal, outKnobRect.getCentre().toFloat(), 19.0f, outNorm, pal.knobOutBar, "MAIN VOLUME", "", true);
+    drawFlatKnob (g, pal, monKnobRect.getCentre().toFloat(), 19.0f, monNorm, pal.knobMonBar, "MONITOR",     "", true);
+
+    g.setColour (pal.ink);
+    g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+    g.drawText ("REC GAIN", s1kRecGainRect.getX(), s1kRecGainRect.getY() - 14, s1kRecGainRect.getWidth(), 11, juce::Justification::centred);
+    g.setColour (pal.floppySlot);
+    g.fillRect (s1kRecGainRect.withSizeKeepingCentre (s1kRecGainRect.getWidth(), 4));
+    g.setColour (pal.isManualPrint ? pal.plate : pal.keypadNavCap);
+    const juce::Rectangle<int> gainThumb (s1kRecGainRect.getCentreX() - 9, s1kRecGainRect.getY(), 18, s1kRecGainRect.getHeight());
+    g.fillRect (gainThumb);
+    g.setColour (pal.ink);
+    g.drawRect (gainThumb, 1);
+    g.setFont (juce::FontOptions (7.5f, juce::Font::bold));
+    const int third = s1kRecGainRect.getWidth() / 3;
+    g.drawText ("LOW",  s1kRecGainRect.getX(),             s1kRecGainRect.getBottom() + 3, third, 10, juce::Justification::centredLeft);
+    g.drawText ("MID",  s1kRecGainRect.getX() + third,     s1kRecGainRect.getBottom() + 3, third, 10, juce::Justification::centred);
+    g.drawText ("HIGH", s1kRecGainRect.getX() + 2 * third, s1kRecGainRect.getBottom() + 3, third, 10, juce::Justification::centredRight);
+
+    g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+    g.drawText ("REC IN", s1kXlrLeftRect.getX(), s1kXlrLeftRect.getY() - 16, s1kXlrRightRect.getRight() - s1kXlrLeftRect.getX(), 11, juce::Justification::centred);
+    for (auto [r, label] : { std::pair { s1kXlrLeftRect, "L" }, std::pair { s1kXlrRightRect, "R" } })
+    {
+        // XLR socket in a square plate, three pin holes in a triangle.
+        g.setColour (pal.ink);
+        g.drawRect (r, 1.2f);
+        const auto c = r.getCentre().toFloat();
+        const float rad = r.getWidth() * 0.36f;
+        g.setColour (pal.isManualPrint ? pal.plate : pal.ink);
+        g.fillEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f);
+        g.setColour (pal.ink);
+        g.drawEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f, 1.4f);
+        g.setColour (pal.isManualPrint ? pal.ink : pal.plate);
+        for (float a : { -2.6f, -0.55f, 1.57f })
+            g.fillEllipse (c.x + std::cos (a) * rad * 0.5f - 2.5f, c.y + std::sin (a) * rad * 0.5f - 2.5f, 5.0f, 5.0f);
+        g.setColour (pal.ink);
+        g.drawText (label, r.getX(), r.getBottom() + 3, r.getWidth(), 11, juce::Justification::centred);
+    }
+}
+
+void VirtualS950Editor::handleS1000Key (int id)
+{
+    const bool haveField = ! pageParams.empty();
+    const auto field = static_cast<size_t> (juce::jlimit (0, juce::jmax (0, static_cast<int> (pageParams.size()) - 1), selectedParamIdx));
+
+    if (id >= 0 && id <= 9)
+    {
+        if (activeMode == Mode::Play && s1kSubPage == 0)
+        {
+            // PROGRAMS IN MEMORY: a digit picks that program number.
+            const int nProgs = processor.getProgramNames().size();
+            if (nProgs > 0 && id > 0)
+            {
+                processor.selectProgram (juce::jlimit (0, nProgs - 1, id - 1));
+                syncParamsFromProcessor();
+                updateLcdText();
+                repaint();
+            }
+            return;
+        }
+        if (! haveField) return;
+
+        // Digits type a value into the field under the cursor, up to three of them; the value
+        // takes effect as typed and is clamped to the field's range.
+        if (s1kTyped.length() >= 3) s1kTyped.clear();
+        s1kTyped << id;
+        const double sign = pageParams[field].value < 0.0 ? -1.0 : 1.0;
+        setParamValue (field, sign * s1kTyped.getDoubleValue());
+        repaint();
+        return;
+    }
+
+    s1kTyped.clear();
+    switch (id)
+    {
+        case 10: if (haveField) setParamValue (field, pageParams[field].value + 1.0); break;   // +/<
+        case 11: if (haveField) setParamValue (field, pageParams[field].value - 1.0); break;   // -/>
+        case 20:                                                                                  // MARK
+            s1kHasMark  = true;
+            s1kMarkMode = activeMode;
+            s1kMarkPage = activePage;
+            s1kMarkSub  = s1kSubPage;
+            break;
+        case 21:                                                                                  // JUMP
+            if (s1kHasMark)
+            {
+                // Swap the current page with the marked one, so JUMP toggles between them.
+                const Mode m = s1kMarkMode;
+                const int  pg = s1kMarkPage, sub = s1kMarkSub;
+                s1kMarkMode = activeMode;
+                s1kMarkPage = activePage;
+                s1kMarkSub  = s1kSubPage;
+                selectModeAndPage (m, pg);
+                s1kSubPage = sub;
+                rebuildPageParams();
+                updateLcdText();
+            }
+            break;
+        case 22: break;                                                                           // NAME: letter entry not implemented
+        case 23:                                                                                  // ENT/PLAY
+            if (activeMode == Mode::EditSample
+                && (activePage == 5 || activePage == 6 || activePage == 7 || activePage == 8 || activePage == 9 || activePage == 10 || activePage == 14))
+            {
+                executeActiveSampleAction();
+                return;
+            }
+            else
+            {
+                const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+                previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey();
+                processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
+            }
+            break;
+        default: break;
+    }
+    repaint();
 }
 
 void VirtualS950Editor::handleS1000Softkey (int fIdx)
@@ -2455,8 +2646,9 @@ bool VirtualS950Editor::isPointOnFrontControl (juce::Point<int> pt) const
     if (isS1000Model())
     {
         if (s1kLcdRect.contains (pt) || s1kCursorWheelRect.contains (pt)
-            || s1kDataWheelRect.contains (pt) || s1kEntRect.contains (pt))
+            || s1kDataWheelRect.contains (pt))
             return true;
+        for (const auto& kb : s1kKeypad)      if (kb.bounds.contains (pt)) return true;
         for (const auto& r : s1kSoftkeyRects) if (r.contains (pt)) return true;
         for (const auto& r : s1kModeRects)    if (r.contains (pt)) return true;
         return false;
@@ -2597,24 +2789,19 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
             }
         }
 
-        if (s1kEntRect.contains (pt))
+        for (const auto& kb : s1kKeypad)
         {
-            if (activeMode == Mode::EditSample
-                && (activePage == 5 || activePage == 6 || activePage == 7 || activePage == 8 || activePage == 9 || activePage == 10 || activePage == 14))
+            if (kb.bounds.contains (pt))
             {
-                executeActiveSampleAction();
+                handleS1000Key (kb.id);
                 return;
             }
-            const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
-            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey();
-            processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
-            repaint();
-            return;
         }
 
         if (s1kCursorWheelRect.contains (pt) && ! pageParams.empty())
         {
             selectedParamIdx = (selectedParamIdx + 1) % static_cast<int> (pageParams.size());
+            s1kTyped.clear();
             repaint();
             return;
         }
