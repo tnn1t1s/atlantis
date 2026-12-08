@@ -605,6 +605,11 @@ private:
     s950::Recorder recorder;
     double         recordHostRate = 0.0;    // the rate the armed take is captured at
     std::atomic<bool> recordFromOutput { false };   // set at arm time; read by the audio thread
+    bool              recordArmPending = false;     // a record command came before audio started
+    juce::String      recordError;                  // why the last arm failed, for scripts
+
+    /// A JSON state of the form {"record": {...}}: set up and arm. See AGENT_API.md.
+    bool handleRecordCommand (const std::string& jsonText);
     bool           recordModelS1000 = false;
     RecordSetup    recordArmedWith;         // the setup at arm time, used when it finishes
 

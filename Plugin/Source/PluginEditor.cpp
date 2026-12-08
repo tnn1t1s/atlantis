@@ -2344,6 +2344,8 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
                 juce::String line;
                 if      (st == s950::Recorder::Armed)     line = "ARMED: waiting to start  ENT=STOP";
                 else if (st == s950::Recorder::Recording) line = "RECORDING " + juce::String (juce::roundToInt (processor.getRecordProgress() * 100.0f)) + "%   ENT=STOP";
+                else if (! processor.recordSetup.fromOutput && processor.getInputChannelCount() == 0)
+                                                          line = "INPUT OFF: turn on in audio settings";
                 else if (processor.getTakeCount() > 0)    line = processor.getTakeName (processor.getTakeCount() - 1) + " recorded   ENT=ARM";
                 else                                      line = "ENT=ARM";
                 putAt (0, 45, line, st == s950::Recorder::Recording);

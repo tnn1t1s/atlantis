@@ -411,13 +411,17 @@ VirtualS950Processor::VirtualS950Processor()
                                                     juce::AudioChannelSet::stereo(),
                                                     true)
                                        /*
-                                        * The recording input. Off unless the host or the
-                                        * standalone turns it on, so a host that only wants an
-                                        * instrument sees one, as before.
+                                        * The recording input. Off in a plugin host unless
+                                        * the host turns it on, so a host that only wants an
+                                        * instrument sees one, as before. On in the standalone
+                                        * app, which has no other way to turn it on: left off,
+                                        * it came back off at every launch, whatever the audio
+                                        * settings said.
                                         */
                                        .withInput ("Input",
                                                    juce::AudioChannelSet::stereo(),
-                                                   false)),
+                                                   juce::PluginHostType::getPluginLoadedAs()
+                                                       == juce::AudioProcessor::wrapperType_Standalone)),
       parameters (*this, nullptr, "state", describeParameters())
 {
     gainParameter = parameters.getRawParameterValue ("gain");
@@ -579,8 +583,16 @@ void VirtualS950Processor::prepareToPlay (double sampleRate, int samplesPerBlock
     engine = std::make_unique<s950::Engine> (sampleRate);
     engine->setPatch (patch);
 
-    // A take armed or running at the old rate would come out at the wrong pitch.
-    recorder.cancel();
+    // A take armed or running at another rate would come out at the wrong pitch. Some
+    // hosts prepare again at the same rate (a script calling process() does), which must
+    // not drop an armed take.
+    if (recorder.getState() != s950::Recorder::Idle && recordHostRate != sampleRate)
+        recorder.cancel();
+    if (recordArmPending)
+    {
+        recordArmPending = false;
+        recordError = armRecording();
+    }
 
    #if JUCE_MAC || JUCE_LINUX
     if (wrapperType == wrapperType_Standalone && virtualMidiInput == nullptr)
@@ -2021,6 +2033,11 @@ void VirtualS950Processor::stepS1000Volume (int delta)
 
 void VirtualS950Processor::getStateInformation (juce::MemoryBlock& destination)
 {
+    // Without a message loop (a script driving the plugin) the timer never runs, so a
+    // finished take is collected here too, before the state that should contain it.
+    if (recorder.getState() == s950::Recorder::Finished)
+        finishTake();
+
     // A JSON programme alone saves as plain JSON (the Pedalboard raw_state path). With takes
     // as well it rides inside the XML below, so neither is lost.
     if (! jsonProgramState.empty() && takes.empty())
@@ -2087,7 +2104,10 @@ void VirtualS950Processor::setStateInformation (const void* data, int size)
         while (i < size && std::isspace (static_cast<unsigned char> (p[i]))) ++i;
         if (i < size && p[i] == '{')
         {
-            if (loadProgramJson (std::string (p, static_cast<size_t> (size))))
+            const std::string text (p, static_cast<size_t> (size));
+            if (handleRecordCommand (text))
+                return;
+            if (loadProgramJson (text))
                 return;
         }
     }
@@ -2677,6 +2697,41 @@ int VirtualS950Processor::getActiveVoices() const
 }
 
 // ------------------------------------------------------------------------ recording
+
+bool VirtualS950Processor::handleRecordCommand (const std::string& jsonText)
+{
+    s950::headless::Json root;
+    std::string why;
+    if (! s950::headless::parseJson (jsonText, root, why) || ! root.isObject() || root.obj.size() != 1)
+        return false;
+    const auto* cmd = root.get ("record");
+    if (cmd == nullptr || ! cmd->isObject())
+        return false;
+
+    auto& rs = recordSetup;
+    rs.seconds     = cmd->getNumber ("seconds", rs.seconds);
+    rs.triggerDb   = static_cast<float> (cmd->getNumber ("trigger_db", rs.triggerDb));
+    rs.rootNote    = static_cast<int> (cmd->getNumber ("root_note", rs.rootNote));
+    rs.bandwidthHz = static_cast<int> (cmd->getNumber ("bandwidth_hz", rs.bandwidthHz));
+    rs.stereo      = cmd->getBool ("stereo", rs.stereo);
+    const auto start  = cmd->getString ("start", "");
+    const auto source = cmd->getString ("source", "");
+    if (start == "level")   rs.start = s950::Recorder::OnLevel;
+    if (start == "note")    rs.start = s950::Recorder::OnNote;
+    if (start == "at_once") rs.start = s950::Recorder::AtOnce;
+    if (source == "input")  rs.fromOutput = false;
+    if (source == "output") rs.fromOutput = true;
+    const auto model = cmd->getString ("model", "");
+    if (! model.empty())
+        setActiveModelName (juce::String (model));
+
+    // Arm now if audio is running, else when prepareToPlay next runs.
+    if (engine == nullptr)
+        recordArmPending = true;
+    else
+        recordError = armRecording();
+    return true;
+}
 
 juce::String VirtualS950Processor::armRecording()
 {
