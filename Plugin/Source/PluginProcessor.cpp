@@ -547,6 +547,7 @@ void VirtualS950Processor::timerCallback()
 
     if (recorder.getState() == s950::Recorder::Finished)
         finishTake();
+    adoptEditedTake();
 
     // The synth: collect a finished render, or start one that is due.
     if (renderThread != nullptr)
@@ -577,6 +578,9 @@ void VirtualS950Processor::prepareToPlay (double sampleRate, int samplesPerBlock
      */
     engine = std::make_unique<s950::Engine> (sampleRate);
     engine->setPatch (patch);
+
+    // A take armed or running at the old rate would come out at the wrong pitch.
+    recorder.cancel();
 
    #if JUCE_MAC || JUCE_LINUX
     if (wrapperType == wrapperType_Standalone && virtualMidiInput == nullptr)
@@ -646,6 +650,15 @@ void VirtualS950Processor::applySwitch (juce::RangedAudioParameter* p, bool on)
         p->setValueNotifyingHost (on ? 1.0f : 0.0f);
 }
 
+/// The frame of the first note-on in a block, or -1: what a recorder waiting for a note needs.
+static int firstNoteOn (const juce::MidiBuffer& midi)
+{
+    for (const auto meta : midi)
+        if (meta.getMessage().isNoteOn())
+            return meta.samplePosition;
+    return -1;
+}
+
 void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
                                          juce::MidiBuffer& midi)
 {
@@ -676,11 +689,8 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
         float held = inputPeak.load (std::memory_order_relaxed);
         while (peak > held && ! inputPeak.compare_exchange_weak (held, peak, std::memory_order_relaxed)) {}
 
-        int noteOnAt = -1;
-        for (const auto meta : midi)
-            if (meta.getMessage().isNoteOn()) { noteOnAt = meta.samplePosition; break; }
-
-        recorder.process (buffer.getArrayOfReadPointers(), inChannels, count, noteOnAt);
+        if (! recordFromOutput.load (std::memory_order_relaxed))
+            recorder.process (buffer.getArrayOfReadPointers(), inChannels, count, firstNoteOn (midi));
     }
 
     buffer.clear();
@@ -1051,6 +1061,10 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
 
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
         buffer.copyFrom (ch, 0, ch == 1 ? rightScratch : leftScratch, count);
+
+    // Resampling: the sampler's own output, after everything above, into the recorder.
+    if (recordFromOutput.load (std::memory_order_relaxed))
+        recorder.process (buffer.getArrayOfReadPointers(), buffer.getNumChannels(), count, firstNoteOn (midi));
 
     // Demo mode only: what was just rendered, into the recording.
     demoTap.capture (buffer, count);
@@ -2052,6 +2066,9 @@ void VirtualS950Processor::getStateInformation (juce::MemoryBlock& destination)
     synth->setAttribute ("recipe", juce::String (s950::synth::toText (recipe)));
     synth->setAttribute ("active", synthDisk);
 
+    // Which machine, so a project with takes reopens as the one it was made on.
+    xml->createNewChildElement ("MODEL")->setAttribute ("name", activeModelName);
+
     if (! jsonProgramState.empty())
         xml->createNewChildElement ("JSONPROGRAM")->addTextElement (juce::String::fromUTF8 (jsonProgramState.c_str()));
 
@@ -2112,6 +2129,13 @@ void VirtualS950Processor::setStateInformation (const void* data, int size)
         xml->removeChildElement (synth, true);
     }
 
+    juce::String savedModel;
+    if (auto* md = xml->getChildByName ("MODEL"))
+    {
+        savedModel = md->getStringAttribute ("name");
+        xml->removeChildElement (md, true);
+    }
+
     std::string savedJson;
     if (auto* js = xml->getChildByName ("JSONPROGRAM"))
     {
@@ -2133,13 +2157,14 @@ void VirtualS950Processor::setStateInformation (const void* data, int size)
     // playing, each replacing what plays, in the order they were last chosen in.
     struct Afterwards
     {
-        VirtualS950Processor& self; std::string json; int monitor;
+        VirtualS950Processor& self; juce::String model; std::string json; int monitor;
         ~Afterwards()
         {
-            if (! json.empty()) self.loadProgramJson (json);
-            if (monitor >= 0)   self.monitorTake (monitor);
+            if (model.isNotEmpty()) self.setActiveModelName (model);
+            if (! json.empty())     self.loadProgramJson (json);
+            if (monitor >= 0)       self.monitorTake (monitor);
         }
-    } afterwards { *this, savedJson, savedMonitor };
+    } afterwards { *this, savedModel, savedJson, savedMonitor };
 
     if (! haveDisk || encoded.isEmpty())
         return;
@@ -2657,7 +2682,7 @@ juce::String VirtualS950Processor::armRecording()
 {
     if (engine == nullptr || engine->getSampleRate() <= 0.0)
         return "Audio is not running";
-    if (getTotalNumInputChannels() <= 0)
+    if (! recordSetup.fromOutput && getTotalNumInputChannels() <= 0)
         return "Input is off: enable an input in the audio settings";
     if (recorder.getState() != s950::Recorder::Idle)
         return "Already recording";
@@ -2671,6 +2696,7 @@ juce::String VirtualS950Processor::armRecording()
     const bool   stereo  = recordModelS1000 && recordArmedWith.stereo;
     const float  thresh  = juce::Decibels::decibelsToGain (recordArmedWith.triggerDb);
 
+    recordFromOutput.store (recordArmedWith.fromOutput, std::memory_order_relaxed);
     if (! recorder.arm (frames, stereo, static_cast<s950::Recorder::Start> (recordArmedWith.start), thresh))
         return "Could not arm";
     return {};
@@ -2750,7 +2776,7 @@ void VirtualS950Processor::finishTake()
     cfg.enabled = true;
     if (recordModelS1000)
     {
-        cfg.targetSampleRate = recordArmedWith.bandwidthHz >= 20000 ? 44100.0 : 22050.0;
+        cfg.targetSampleRate = recordArmedWith.bandwidthHz >= 12000 ? 44100.0 : 22050.0;
         cfg.bitDepth         = 16;
         cfg.clipKnee         = 0.0;
     }
@@ -2803,7 +2829,9 @@ void VirtualS950Processor::monitorTake (int index)
      * The disk stays loaded; picking one of its programmes leaves MONITOR.
      */
     auto monitor = std::make_shared<s950::Patch>();
-    monitor->name = "MONITOR";
+    monitor->name             = "MONITOR";
+    monitor->filterTopology   = activeModelName == "s1000" ? s950::FilterTopology::Digital18dB : s950::FilterTopology::Analog36dB;
+    monitor->defaultPolyphony = activeModelName == "s1000" ? 16 : 8;
 
     s950::KeygroupPatch kg;
     kg.keygroupIndex = 0;
@@ -2825,6 +2853,21 @@ void VirtualS950Processor::monitorTake (int index)
     diskGeneration.fetch_add (1, std::memory_order_relaxed);
 }
 
+void VirtualS950Processor::adoptEditedTake()
+{
+    // TRIM, LOOP, REV and the rest replace the keygroup's Sound with an edited copy
+    // (mutateKeygroupSound). On MONITOR that copy is the take now: keep it, and encode it
+    // again for the project. Compared by pointer, so this costs one encode per edit.
+    if (monitoredTake < 0 || monitoredTake >= getTakeCount() || patch == nullptr || patch->keygroups.empty())
+        return;
+    auto& take = takes[static_cast<size_t> (monitoredTake)];
+    const auto& now = patch->keygroups.front().sound;
+    if (now == nullptr || now == take.sound)
+        return;
+    take.sound   = now;
+    take.encoded = encodeTakeAudio (*now);
+}
+
 void VirtualS950Processor::saveTakes (juce::XmlElement& parent) const
 {
     if (takes.empty())
@@ -2839,6 +2882,10 @@ void VirtualS950Processor::saveTakes (juce::XmlElement& parent) const
         e->setAttribute ("root",     t.sound->rootPitch);
         e->setAttribute ("frames",   static_cast<int> (t.sound->audio.size()));
         e->setAttribute ("channels", t.sound->audioR.empty() ? 1 : 2);
+        e->setAttribute ("loops",      t.sound->loops);
+        e->setAttribute ("alternates", t.sound->alternates);
+        e->setAttribute ("loopFrom",   t.sound->loopFrom);
+        e->setAttribute ("loopTo",     t.sound->loopTo);
         e->addTextElement (t.encoded);
     }
 }
@@ -2856,8 +2903,10 @@ void VirtualS950Processor::restoreTakes (const juce::XmlElement& node)
         sound->name        = e->getStringAttribute ("name").toStdString();
         sound->sourceRate  = e->getIntAttribute ("rate", 44100);
         sound->rootPitch   = e->getDoubleAttribute ("root", 60.0);
-        sound->loopFrom    = 0;
-        sound->loopTo      = frames;
+        sound->loops       = e->getBoolAttribute ("loops", false);
+        sound->alternates  = e->getBoolAttribute ("alternates", false);
+        sound->loopFrom    = juce::jlimit (0, frames, e->getIntAttribute ("loopFrom", 0));
+        sound->loopTo      = juce::jlimit (sound->loopFrom, frames, e->getIntAttribute ("loopTo", frames));
         sound->fingerprint = 0x7a6b0000ULL + static_cast<unsigned long long> (takes.size() + 1);
 
         Take t;

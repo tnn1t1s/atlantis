@@ -347,6 +347,7 @@ public:
         float  triggerDb   = -20.0f;
         double seconds     = 4.0;
         int    rootNote    = 60;
+        bool   fromOutput  = false;   // resample: record the sampler's own output, not the input
     };
     RecordSetup recordSetup;
 
@@ -603,13 +604,14 @@ private:
     // Recording. See RecordSetup and Recorder.h.
     s950::Recorder recorder;
     double         recordHostRate = 0.0;    // the rate the armed take is captured at
+    std::atomic<bool> recordFromOutput { false };   // set at arm time; read by the audio thread
     bool           recordModelS1000 = false;
     RecordSetup    recordArmedWith;         // the setup at arm time, used when it finishes
 
     struct Take
     {
         juce::String                 name;
-        std::shared_ptr<s950::Sound> sound;
+        s950::SoundPtr               sound;
         juce::String                 encoded;   // gzip + base64 of 16-bit frames, made once, for the saved project
     };
     std::vector<Take> takes;
@@ -617,6 +619,8 @@ private:
 
     /// The timer's: turn a finished capture into a take and play it.
     void finishTake();
+    /// The MONITOR programme's sample, if an edit has replaced it, becomes the take.
+    void adoptEditedTake();
     void saveTakes (juce::XmlElement& parent) const;
     void restoreTakes (const juce::XmlElement& node);
     std::atomic<int>     s1000Polyphony       { 16 };
