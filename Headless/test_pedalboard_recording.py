@@ -182,5 +182,18 @@ if 's1000_state' in dir():
     check(np.abs(y).max() > 0.05, f"restore: C3 plays the take (peak {np.abs(y).max():.3f})")
     check(abs(f - 440) < 3, f"restore: C3 plays it at the recorded pitch (got {f:.1f} Hz)")
 
+# 6. Armed before audio runs, then processed at 48 kHz: Pedalboard prepares at 44.1 kHz when the
+#    state is set and again at 48 kHz to process; the armed take must survive the change of rate.
+p = load_plugin(VST3)
+record(p, {"model": "s1000", "source": "input", "start": "at_once", "seconds": 1.0, "bandwidth_hz": 20000})
+t48 = np.arange(48000) / 48000
+x48 = (0.5 * np.sin(2 * np.pi * 440 * t48)).astype(np.float32)
+p.process(np.vstack([np.concatenate([x48, np.zeros(4096, np.float32)])] * 2), 48000, buffer_size=512, reset=False)
+t, _, _ = takes_from(p)
+check(len(t) == 1, f"48 kHz host: the armed take survives the change of rate (takes {len(t)})")
+if t:
+    a48, w48 = t[0]
+    check(abs(freq_of(w48[0], int(a48["rate"])) - 440) < 3, f"48 kHz host: take is at 440 Hz (got {freq_of(w48[0], int(a48['rate'])):.1f})")
+
 print("FAILURES:", fails)
 sys.exit(1 if fails else 0)
