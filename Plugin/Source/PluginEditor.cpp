@@ -290,6 +290,25 @@ void VirtualS950Editor::timerCallback()
     }
 
     {
+        const bool onRecPage = activeMode == Mode::Rec
+                            || (activeMode == Mode::EditSample && (activePage == 15 || activePage == 16));
+        const int  takesNow  = processor.getTakeCount();
+        const int  recNow    = static_cast<int> (processor.getRecordState());
+        if (takesNow != lastTakeCount)
+        {
+            lastTakeCount = takesNow;
+            rebuildPageParams();
+            dirty = true;
+        }
+        if (onRecPage && (recNow != lastRecState || recNow != 0 || inputMeter > 0.0f))
+        {
+            updateLcdText();
+            dirty = true;
+        }
+        lastRecState = recNow;
+    }
+
+    {
         // Input meter: hold the newest peak, fall by a fixed factor per timer tick so a
         // transient stays visible for a few frames.
         const float decayPerTick = 0.80f;
@@ -368,7 +387,7 @@ void VirtualS950Editor::stepPage (int delta)
     else if (activeMode == Mode::EditSample)  maxP = 14;
     else if (activeMode == Mode::Disk)        maxP = 12;
     else if (activeMode == Mode::Midi)        maxP = 5;
-    else if (activeMode == Mode::Rec)         maxP = 1;
+    else if (activeMode == Mode::Rec)         maxP = 7;
     else return;
 
     int next = activePage + delta;
@@ -614,6 +633,17 @@ void VirtualS950Editor::rebuildPageParams()
             case 10:
                 addCustom ("RATE PRESET", "resamplePreset", 0, 2);
                 break;
+            case 15: // S1000 REC1
+                addCustom ("MODE",        "recMode",  0, 1);
+                addCustom ("START",       "recStart", 0, 2);
+                addCustom ("BANDWIDTH",   "recBw1k",  0, 1);
+                addCustom ("ORIG. PITCH", "recRoot",  0, 127);
+                addCustom ("REC TIME",    "recTime",  3, 600);
+                break;
+            case 16: // S1000 REC2
+                addCustom ("TRIG LEVEL",  "recTrig", -60, 0);
+                addCustom ("MONITOR",     "recTake",  0, juce::jmax (0, processor.getTakeCount() - 1));
+                break;
             case 14:
                 addCustom ("STRETCH %",   "stretchPct",    50, 400);
                 addCustom ("CYCLE / D-T", "stretchCycle",  40, 2000);
@@ -625,6 +655,20 @@ void VirtualS950Editor::rebuildPageParams()
                 addCustom ("NOM PITCH",   "sampNomPitch",   0, 127);
                 addCustom ("REPLAY MODE", "sampReplayMode", 0, 2);
                 break;
+        }
+    }
+    else if (activeMode == Mode::Rec)
+    {
+        const int takeMax = juce::jmax (0, processor.getTakeCount() - 1);
+        switch (activePage)
+        {
+            case 1: addCustom ("MONITOR",   "recTake",  0, takeMax); break;
+            case 2: addCustom ("BANDWIDTH", "recBw950", 30, 190);    break;
+            case 3: addCustom ("REC TIME",  "recTime",  3, 600);     break;
+            case 4: addCustom ("PITCH",     "recRoot",  0, 127);     break;
+            case 5: addCustom ("START",     "recStart", 0, 2);       break;
+            case 6: addCustom ("TRIG LEVEL","recTrig", -60, 0);      break;
+            default: break;
         }
     }
     else if (activeMode == Mode::Play)
@@ -760,6 +804,14 @@ void VirtualS950Editor::syncParamsFromProcessor()
             else if (fp.apvtsId == "stretchWidth")    fp.value = stretchWidth;
             else if (fp.apvtsId == "stretchQual")     fp.value = stretchQual;
             else if (fp.apvtsId == "resamplePreset")  fp.value = resamplePreset;
+            else if (fp.apvtsId == "recTake")         fp.value = juce::jmax (0, processor.getMonitoredTake());
+            else if (fp.apvtsId == "recBw950")        fp.value = processor.recordSetup.bandwidthHz / 100;
+            else if (fp.apvtsId == "recBw1k")         fp.value = processor.recordSetup.bandwidthHz >= 20000 ? 1.0 : 0.0;
+            else if (fp.apvtsId == "recTime")         fp.value = std::round (processor.recordSetup.seconds * 10.0);
+            else if (fp.apvtsId == "recRoot")         fp.value = processor.recordSetup.rootNote;
+            else if (fp.apvtsId == "recStart")        fp.value = processor.recordSetup.start;
+            else if (fp.apvtsId == "recTrig")         fp.value = std::round (processor.recordSetup.triggerDb);
+            else if (fp.apvtsId == "recMode")         fp.value = processor.recordSetup.stereo ? 1.0 : 0.0;
         }
     }
 }
@@ -817,6 +869,14 @@ void VirtualS950Editor::setParamValue (size_t idx, double newVal)
         else if (fp.apvtsId == "stretchQual")     stretchQual     = iv;
         else if (fp.apvtsId == "resamplePreset")  resamplePreset  = iv;
         else if (fp.apvtsId == "sampExec")        executeActiveSampleAction();
+        else if (fp.apvtsId == "recTake")         processor.monitorTake (iv);
+        else if (fp.apvtsId == "recBw950")        processor.recordSetup.bandwidthHz = iv * 100;
+        else if (fp.apvtsId == "recBw1k")         processor.recordSetup.bandwidthHz = iv != 0 ? 20000 : 10000;
+        else if (fp.apvtsId == "recTime")         processor.recordSetup.seconds     = iv / 10.0;
+        else if (fp.apvtsId == "recRoot")         processor.recordSetup.rootNote    = iv;
+        else if (fp.apvtsId == "recStart")        processor.recordSetup.start       = iv;
+        else if (fp.apvtsId == "recTrig")         processor.recordSetup.triggerDb   = static_cast<float> (iv);
+        else if (fp.apvtsId == "recMode")         processor.recordSetup.stereo      = iv != 0;
     }
     updateLcdText();
     repaint();
@@ -1064,10 +1124,66 @@ void VirtualS950Editor::updateLcdText()
             break;
 
         case Mode::Rec:
-            lcdLine1 = ">REC  Analog Input  BW:19000Hz (48kHz)";
-            lcdLine2 = "REC LVL:" + fmtUnsigned2 (static_cast<int> (std::llround (processor.getRecInputLevel() * 99.0f)))
-                     + "   MON LVL:" + fmtUnsigned2 (static_cast<int> (std::llround (processor.getMonitorLevel() * 99.0f)));
+        {
+            // The S950's REC screens (manual pp. 16-18), one per page, in its order.
+            const auto& rs     = processor.recordSetup;
+            const int   takesN = processor.getTakeCount();
+            const auto  next   = "TAKE " + juce::String (takesN + 1).paddedLeft ('0', 2);
+            const auto  state  = processor.getRecordState();
+            switch (activePage)
+            {
+                case 1:
+                    lcdLine1 = ">01 REC  Next sample: " + next;
+                    lcdLine2 = takesN == 0 ? juce::String ("    No takes yet")
+                                           : "    Monitor: " + processor.getTakeName (juce::jmax (0, processor.getMonitoredTake()))
+                                             + "  (" + juce::String (takesN) + (takesN == 1 ? " take)" : " takes)");
+                    break;
+                case 2:
+                    lcdLine1 = ">02 Audio bandwidth  " + juce::String (rs.bandwidthHz) + "Hz";
+                    lcdLine2 = "    Sampling rate " + juce::String (juce::roundToInt (2.5 * rs.bandwidthHz)) + "Hz";
+                    break;
+                case 3:
+                    lcdLine1 = ">03 Recording time  " + juce::String (rs.seconds, 1) + " SEC";
+                    lcdLine2 = "    0.3 to 60.0 SEC";
+                    break;
+                case 4:
+                    lcdLine1 = ">04 Pitch of sound being recorded";
+                    lcdLine2 = "    " + juce::MidiMessage::getMidiNoteName (rs.rootNote, true, true, 3) + " (" + juce::String (rs.rootNote) + ")";
+                    break;
+                case 5:
+                {
+                    static const char* names[] = { "Audio level (3)", "Any key (1)", "At once (2)" };
+                    lcdLine1 = ">05 Start sampling trigger";
+                    lcdLine2 = "    " + juce::String (names[juce::jlimit (0, 2, rs.start)]);
+                    break;
+                }
+                case 6:
+                {
+                    // Line 2 is the bar-graph meter: bars for level, T at the trigger, # in
+                    // its place while recording (manual p. 18).
+                    constexpr int bars = 24;
+                    const auto dbToCol = [] (float db) { return juce::jlimit (0, bars - 1, juce::roundToInt ((db + 60.0f) / 60.0f * (bars - 1))); };
+                    const int  level   = inputMeter > 0.0f ? dbToCol (juce::Decibels::gainToDecibels (inputMeter)) + 1 : 0;
+                    juce::String meter;
+                    for (int i = 0; i < bars; ++i)
+                        meter << (i == dbToCol (rs.triggerDb) ? (state == s950::Recorder::Recording ? "#" : "T")
+                                                              : (i < level ? "|" : "."));
+                    if (state == s950::Recorder::Armed)
+                        lcdLine1 = ">06 ARMED. Waiting to start  ENT=STOP";
+                    else if (state == s950::Recorder::Recording)
+                        lcdLine1 = ">06 RECORDING " + juce::String (juce::roundToInt (processor.getRecordProgress() * 100.0f)) + "%  ENT=STOP";
+                    else
+                        lcdLine1 = ">06 KNOB SETS TRIG LEVEL. ENT WHEN READY";
+                    lcdLine2 = fmtSigned2 (juce::roundToInt (rs.triggerDb)) + "dB " + meter;
+                    break;
+                }
+                default:
+                    lcdLine1 = ">07 " + (takesN > 0 ? processor.getTakeName (takesN - 1) + " recorded" : juce::String ("Nothing recorded yet"));
+                    lcdLine2 = "    HIT ENT TO PLAY";
+                    break;
+            }
             break;
+        }
 
         case Mode::MasterTune:
         {
@@ -1152,6 +1268,30 @@ void VirtualS950Editor::triggerDiskClear()
     syncParamsFromProcessor();
     updateLcdText();
     resized();
+    repaint();
+}
+
+void VirtualS950Editor::flashStatus (const juce::String& text)
+{
+    statusBanner      = text;
+    statusBannerTicks = 72;
+    updateLcdText();
+    repaint();
+}
+
+void VirtualS950Editor::toggleRecording()
+{
+    if (processor.getRecordState() == s950::Recorder::Idle)
+    {
+        const auto error = processor.armRecording();
+        if (error.isNotEmpty())
+            flashStatus (error.toUpperCase());
+    }
+    else
+    {
+        processor.stopRecording();
+    }
+    updateLcdText();
     repaint();
 }
 
@@ -1909,7 +2049,7 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
     // Softkey legends per mode (F1..F8)
     std::array<const char*, 8> fLabels { "KGRP", "SPAN", "FILT", "ENV-1", "ENV2", "SMP1", "OUT", "PTCH" };
     if (activeMode == Mode::EditSample)
-        fLabels = { "SLCT", "TRIM", "LOOP", "REV", "TIME", "RATE", "LOAD", "PLAY" };
+        fLabels = { "SLCT", "REC1", "REC2", "TRIM", "LOOP", "REV", "TIME", "RATE" };
     else if (activeMode == Mode::Disk)
         fLabels = { "LOAD", "SAVE", "VOL-", "VOL+", "CLR", "HDSK", "S900", "INFO" };
     else if (activeMode == Mode::Play)
@@ -1976,9 +2116,16 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
         };
 
         // A page parameter's value as the LCD shows it.
-        auto fieldText = [] (const FlatParam& p) -> juce::String
+        auto fieldText = [this] (const FlatParam& p) -> juce::String
         {
             const int iv = static_cast<int> (std::llround (p.value));
+            if (p.apvtsId == "recMode")           return iv != 0 ? "STEREO" : "MONO";
+            if (p.apvtsId == "recStart")          return iv == 1 ? "MIDI NOTE" : (iv == 2 ? "AT ONCE" : "INPUT LEVEL");
+            if (p.apvtsId == "recBw1k")           return iv != 0 ? "20kHz" : "10kHz";
+            if (p.apvtsId == "recRoot")           return juce::MidiMessage::getMidiNoteName (iv, true, true, 3);
+            if (p.apvtsId == "recTime")           return juce::String (iv / 10.0, 1) + "s";
+            if (p.apvtsId == "recTrig")           return juce::String (iv) + "dB";
+            if (p.apvtsId == "recTake")           return processor.getTakeCount() > 0 ? processor.getTakeName (iv) : juce::String ("none");
             if (p.isBool)                         return iv != 0 ? "ON" : "OFF";
             if (p.apvtsId == "s1kPan")            return iv == 0 ? "MID" : (iv < 0 ? "L" : "R") + juce::String (std::abs (iv)).paddedLeft ('0', 2);
             if (p.apvtsId == "sampReplayMode")    return iv == 0 ? "NO LOOP" : (iv == 1 ? "LOOP" : "ALT");
@@ -2009,6 +2156,7 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
             {
                 case 3: return "SLCT"; case 5: return "REV";  case 6: return "TRIM";
                 case 8: return "LOOP"; case 10: return "RATE"; case 14: return "TIME";
+                case 15: return "REC1"; case 16: return "REC2";
                 default: return "SMPL";
             }
         };
@@ -2157,6 +2305,32 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
                     marker (1 + static_cast<int> ((238LL * kg.sound->loopFrom) / n));
                     marker (1 + static_cast<int> ((238LL * kg.sound->loopTo) / n));
                 }
+            }
+            else if (activePage == 16)
+            {
+                // REC2: trigger level and monitor, the level meter with the trigger marked,
+                // and what the recorder is doing.
+                putParamList (1, 16);
+                constexpr int my = 29, mh = 7;   // below the two parameter rows (11..26)
+                px.rect (0, my, 240, mh);
+                auto dbToX = [] (float db) { return 1 + juce::jlimit (0, 237, juce::roundToInt ((db + 60.0f) / 60.0f * 237.0f)); };
+                if (inputMeter > 0.0f)
+                    for (int x = 1; x < dbToX (juce::Decibels::gainToDecibels (inputMeter)); ++x)
+                        px.vline (x, my + 2, my + mh - 3);
+                const int tx = dbToX (processor.recordSetup.triggerDb);
+                px.vline (tx, my - 2, my + mh + 1);
+                // Scale under the meter: dot rows 37..44, then the status line at 45..52,
+                // clear of the soft-key legends at 56.
+                putAt (0, 37, "-60dB");
+                putAt (37, 37, "0dB");
+                putAt (juce::jlimit (6, 34, tx / kAdv), 37, "T");
+                const auto st = processor.getRecordState();
+                juce::String line;
+                if      (st == s950::Recorder::Armed)     line = "ARMED: waiting to start  ENT=STOP";
+                else if (st == s950::Recorder::Recording) line = "RECORDING " + juce::String (juce::roundToInt (processor.getRecordProgress() * 100.0f)) + "%   ENT=STOP";
+                else if (processor.getTakeCount() > 0)    line = processor.getTakeName (processor.getTakeCount() - 1) + " recorded   ENT=ARM";
+                else                                      line = "ENT=ARM";
+                putAt (0, 45, line, st == s950::Recorder::Recording);
             }
             else
             {
@@ -2572,6 +2746,11 @@ void VirtualS950Editor::handleS1000Key (int id)
             break;
         case 22: break;                                                                           // NAME: letter entry not implemented
         case 23:                                                                                  // ENT/PLAY
+            if (activeMode == Mode::EditSample && activePage == 16)
+            {
+                toggleRecording();
+                return;
+            }
             if (activeMode == Mode::EditSample
                 && (activePage == 5 || activePage == 6 || activePage == 7 || activePage == 8 || activePage == 9 || activePage == 10 || activePage == 14))
             {
@@ -2606,23 +2785,20 @@ void VirtualS950Editor::handleS1000Softkey (int fIdx)
     }
     else if (activeMode == Mode::EditSample)
     {
+        // The S1000's EDIT SAMPLE soft keys (manual pp. 32-48): SLCT, REC1, REC2, then the
+        // editing pages. REC1 and REC2 are panel pages 15 and 16, past the S950's 14.
         if      (fIdx == 0) selectModeAndPage (Mode::EditSample, 3);  // SLCT / PARA
-        else if (fIdx == 1) selectModeAndPage (Mode::EditSample, 6);  // TRIM
-        else if (fIdx == 2) selectModeAndPage (Mode::EditSample, 8);  // LOOP
-        else if (fIdx == 3)
+        else if (fIdx == 1) selectModeAndPage (Mode::EditSample, 15); // REC1 record setup
+        else if (fIdx == 2) selectModeAndPage (Mode::EditSample, 16); // REC2 arm and meter
+        else if (fIdx == 3) selectModeAndPage (Mode::EditSample, 6);  // TRIM
+        else if (fIdx == 4) selectModeAndPage (Mode::EditSample, 8);  // LOOP
+        else if (fIdx == 5)
         {
             selectModeAndPage (Mode::EditSample, 5);                  // REV (immediate execute)
             executeActiveSampleAction();
         }
-        else if (fIdx == 4) selectModeAndPage (Mode::EditSample, 14); // TIME (CYCLIC/INTELL)
-        else if (fIdx == 5) selectModeAndPage (Mode::EditSample, 10); // RATE (Resample)
-        else if (fIdx == 6) triggerDiskLoad();
-        else if (fIdx == 7)
-        {
-            const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
-            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey();
-            processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
-        }
+        else if (fIdx == 6) selectModeAndPage (Mode::EditSample, 14); // TIME (CYCLIC/INTELL)
+        else if (fIdx == 7) selectModeAndPage (Mode::EditSample, 10); // RATE (Resample)
     }
     else if (activeMode == Mode::Disk)
     {
@@ -3068,8 +3244,10 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
             else if (kb.id == 17) stepKeygroup (+1);
             else if (kb.id == 18)
             {
+                if (activeMode == Mode::Rec && activePage == 6)
+                    toggleRecording();
                 // ENT executes EDIT SAMPLE actions (Reverse, Trim, Auto-Loop, X-Fade, Resample, Timestretch)
-                if (activeMode == Mode::EditSample
+                else if (activeMode == Mode::EditSample
                     && (activePage == 5 || activePage == 6 || activePage == 7 || activePage == 8 || activePage == 9 || activePage == 10 || activePage == 14))
                 {
                     executeActiveSampleAction();

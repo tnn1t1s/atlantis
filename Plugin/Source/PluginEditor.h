@@ -138,6 +138,10 @@ private:
     void triggerDiskClear();
     void cycleDacMode();
     void executeActiveSampleAction();
+    /// ENT on the record page: arm when idle, stop when armed or recording.
+    void toggleRecording();
+    /// A short message on the LCD for a few seconds.
+    void flashStatus (const juce::String& text);
     void showSettingsMenu();
 
     void drawTopBar (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
@@ -172,7 +176,9 @@ private:
 
     unsigned lastMidiCounter = 0;
     int      midiLedTicks    = 0;
-    float    inputMeter      = 0.0f;   // input peak, decayed on the timer; drawn on the S10000 input panel
+    float    inputMeter      = 0.0f;
+    int      lastTakeCount   = 0;      // rebuild the REC pages when a take lands
+    int      lastRecState    = 0;   // input peak, decayed on the timer; drawn on the S10000 input panel
     int      lastDiskGen     = -1;
     int      lastEditRev     = -1;
     int      previewNote     = -1;
