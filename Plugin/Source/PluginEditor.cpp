@@ -460,8 +460,8 @@ void VirtualS950Editor::rebuildPageParams()
                     break;
                 case 5: // SMP1 (Velocity zones & VXFADE)
                     addCustom ("XFD",  "s1kVxfade",                         0,   1, true);
-                    addKg     ("VEL SWITCH", s950::KeygroupParam::VelocitySwitch, 0, 128);
-                    addKg     ("CONST PTCH", s950::KeygroupParam::ConstantPitch,  0,   1, true);
+                    addKg     ("V-HI",       s950::KeygroupParam::VelocitySwitch, 0, 128);
+                    addKg     ("PITCH CONST", s950::KeygroupParam::ConstantPitch,  0,   1, true);
                     addKg     ("ONE-SHOT",   s950::KeygroupParam::OneShot,        0,   1, true);
                     break;
                 case 6: // OUT (Stereo Pan + Pan LFO2)
@@ -1950,15 +1950,15 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
         // SELECT PROG, first soft key: the page the S1000 shows at power-on.
         const bool programsPage = (activeMode == Mode::Play && s1kSubPage == 0);
 
-        // EDIT PROG pages carry their own top line (see below); other pages get an inverse
-        // row across the full width: unit, program, keygroup, voices in use.
-        const bool kgPage = activeMode == Mode::EditProgram;
+        // EDIT PROG, EDIT SAMPLE and DISK pages carry their own top line (see below); other
+        // pages get an inverse row across the full width: unit, program, keygroup, voices in use.
+        const bool ownTopLine = activeMode == Mode::EditProgram || activeMode == Mode::EditSample || activeMode == Mode::Disk;
 
-        if (! programsPage && ! kgPage)
+        if (! programsPage && ! ownTopLine)
             put (0, 0, (" S10000 " + pName.paddedRight (' ', 12) + " " + kgStr + "  "
                     + juce::String (processor.getActiveVoices()) + "/16V").paddedRight (' ', 40), true);
 
-        // Rows below the EDIT PROG rule sit 3 dots lower than the 8-dot text grid so the rule
+        // Rows below the top-line rule sit 3 dots lower than the 8-dot text grid so the rule
         // has clear space above and below; five rows end at dot 50, above the soft keys.
         constexpr int kTop = 11;
         auto putAt = [&px] (int col, int y, const juce::String& s, bool inverse = false)
@@ -1966,20 +1966,84 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
             px.text (col * kAdv, y, s.substring (0, 40 - col).toStdString(), kAdv, inverse);
         };
 
-        if (kgPage)
+        // A page parameter's value as the LCD shows it.
+        auto fieldText = [] (const FlatParam& p) -> juce::String
+        {
+            const int iv = static_cast<int> (std::llround (p.value));
+            if (p.isBool)                         return iv != 0 ? "ON" : "OFF";
+            if (p.apvtsId == "s1kPan")            return iv == 0 ? "MID" : (iv < 0 ? "L" : "R") + juce::String (std::abs (iv)).paddedLeft ('0', 2);
+            if (p.apvtsId == "sampReplayMode")    return iv == 0 ? "NO LOOP" : (iv == 1 ? "LOOP" : "ALT");
+            if (p.apvtsId == "resamplePreset")    return iv == 0 ? "1/2" : (iv == 1 ? "2/3" : "3/4");
+            if (p.apvtsId.endsWith ("Pct"))       return juce::String (iv) + "%";
+            if (p.minV < 0.0)                     return fmtSigned2 (iv);
+            if (p.maxV > 999.0)                   return juce::String (iv);
+            if (p.maxV > 99.0)                    return fmtUnsigned3 (iv);
+            return fmtUnsigned2 (iv);
+        };
+        auto fieldLabel = [] (const FlatParam& p) { return p.name.toLowerCase().trimCharactersAtEnd ("% "); };
+
+        // Parameters down the page, label left and value right, the cursor field inverse.
+        auto putParamList = [&] (int labelCol, int valueCol)
+        {
+            for (size_t i = 0; i < pageParams.size() && i < 5; ++i)
+            {
+                const int y = kTop + 8 * static_cast<int> (i);
+                putAt (labelCol, y, fieldLabel (pageParams[i]));
+                putAt (valueCol, y, fieldText (pageParams[i]).paddedLeft (' ', 3), static_cast<int> (i) == selectedParamIdx);
+            }
+        };
+
+        // EDIT SAMPLE page names by panel page; the S1000 soft keys map onto these.
+        auto samplePageTitle = [this]() -> juce::String
+        {
+            switch (activePage)
+            {
+                case 3: return "SLCT"; case 5: return "REV";  case 6: return "TRIM";
+                case 8: return "LOOP"; case 10: return "RATE"; case 14: return "TIME";
+                default: return "SMPL";
+            }
+        };
+
+        VirtualS950Processor::S1000DiskView diskView;
+        const bool haveS1000Disk = activeMode == Mode::Disk && processor.getS1000DiskView (diskView);
+
+        if (ownTopLine)
         {
             /*
-             * EDIT PROG pages. The manual (v2.0, pp. 52-53) puts the keygroup number,
-             * ONE/ALL scope and the program on the top line of each page; the layout below
-             * that is reconstructed from its descriptions, not from photos. Values under the
-             * cursor are inverse, as on the S1000's own edit fields.
+             * The manual (v2.0) puts each page's context on its top line: keygroup, ONE/ALL
+             * and program in EDIT PROG (pp. 52-53); media, partition and volume in DISK
+             * (p. 69). EDIT SAMPLE shows the sample being edited. The layout below the line
+             * is reconstructed from the manual's descriptions, not from photos.
              */
-            const int kgTotal = juce::jmax (1, processor.getActiveKeygroupCount());
-            const auto title  = juce::String (fLabels[static_cast<size_t> (s1kSubPage)]);
+            juce::String title, rest;
+            if (activeMode == Mode::EditProgram)
+            {
+                const int kgTotal = juce::jmax (1, processor.getActiveKeygroupCount());
+                title = fLabels[static_cast<size_t> (s1kSubPage)];
+                rest  = "KG" + juce::String (selectedKeygroup + 1).paddedLeft (' ', 2) + "/" + juce::String (kgTotal)
+                      + "  " + (editAllScope ? "ALL" : "ONE") + "  prog:" + pName;
+            }
+            else if (activeMode == Mode::EditSample)
+            {
+                title = samplePageTitle();
+                rest  = kg.sound != nullptr
+                          ? juce::String (kg.sound->name).toUpperCase().substring (0, 12).paddedRight (' ', 12)
+                              + " " + juce::String (kg.sound->sourceRate) + "Hz" + (kg.sound->audioR.empty() ? " MONO" : " ST")
+                          : juce::String ("no sample in memory");
+            }
+            else
+            {
+                title = "DISK";
+                if (haveS1000Disk)
+                    rest = diskView.media + (diskView.partition.isNotEmpty() ? " " + diskView.partition + ":" : juce::String())
+                         + " vol " + juce::String (diskView.volumeIndex + 1) + "/" + juce::String (diskView.volumeCount);
+                else if (processor.getProgramNames().size() > 0)
+                    rest = "FLOPPY  S900 disk, read only";
+                else
+                    rest = "! ! No DISK ! !";
+            }
             put (0, 0, title, true);
-            put (static_cast<int> (title.length()) + 1, 0,
-                 "KG" + juce::String (selectedKeygroup + 1).paddedLeft (' ', 2) + "/" + juce::String (kgTotal)
-                 + "  " + (editAllScope ? "ALL" : "ONE") + "  prog:" + pName);
+            put (static_cast<int> (title.length()) + 1, 0, rest);
             px.hline (0, 239, 9);
         }
 
@@ -2028,47 +2092,68 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
         }
         else if (activeMode == Mode::EditSample)
         {
-            juce::String sInfo;
-            if (s1kSubPage == 4)
-                sInfo = "TIME " + juce::String (stretchPct) + "% " + (stretchIntell ? "INTELL" : "CYCLIC")
-                      + " C" + juce::String (stretchCycle) + " W" + juce::String (stretchWidth) + " ENT=GO";
-            else if (s1kSubPage == 1)
-                sInfo = "TRIM START " + juce::String (sampleStartPct) + "% END " + juce::String (sampleEndPct) + "% ENT=CUT";
-            else if (s1kSubPage == 2)
-                sInfo = "LOOP AT " + juce::String (loopStartPct) + "% LEN " + juce::String (loopLenPct) + "% ENT=FIND";
-            else if (s1kSubPage == 5)
-                sInfo = "RESAMPLE " + juce::String (resamplePreset == 0 ? "1/2 BW" : (resamplePreset == 1 ? "2/3" : "3/4")) + "  ENT=GO";
-            else
-                sInfo = kg.sound != nullptr
-                          ? (juce::String (kg.sound->name).toUpperCase().substring (0, 12)
-                             + " " + juce::String (kg.sound->sourceRate) + "Hz"
-                             + (kg.sound->audioR.empty() ? " MONO" : " ST"))
-                          : "NO SAMPLE LOADED - F7 LOAD";
-            put (0, 1, sInfo);
+            // TRIM, LOOP and REV show the waveform under one line of fields; SLCT, TIME and
+            // RATE list their parameters. ENT/PLAY runs the page's operation.
+            const bool wavePage = activePage == 5 || activePage == 6 || activePage == 8;
+            if (wavePage)
+            {
+                // Short field names as the S1000 prints them on its trim and loop pages.
+                auto shortName = [] (const FlatParam& p) -> juce::String
+                {
+                    if (p.apvtsId == "sampStartPct")   return "start:";
+                    if (p.apvtsId == "sampEndPct")     return "end:";
+                    if (p.apvtsId == "loopStartPct")   return "at:";
+                    if (p.apvtsId == "loopLenPct")     return "lgth:";
+                    if (p.apvtsId == "sampReplayMode") return "";
+                    return p.name.toLowerCase() + ":";
+                };
+                int col = 0;
+                if (activePage == 5)
+                    putAt (0, kTop, "ENT/PLAY reverses the sample");
+                else
+                {
+                    for (size_t i = 0; i < pageParams.size(); ++i)
+                    {
+                        const auto label = shortName (pageParams[i]);
+                        const auto value = fieldText (pageParams[i]);
+                        putAt (col, kTop, label);
+                        col += label.length();
+                        putAt (col, kTop, value, static_cast<int> (i) == selectedParamIdx);
+                        col += value.length() + 1;
+                    }
+                    putAt (juce::jmax (col, 32), kTop, activePage == 6 ? "ENT=CUT" : "ENT=FIND");
+                }
 
-            // Waveform in text rows 2-6 (dots y 16..55), one peak per dot column.
-            constexpr int wy = 17, wh = 38;
-            px.rect (0, wy, 240, wh);
-            const int midY = wy + wh / 2;
-            px.hline (1, 238, midY);
-            std::vector<float> peaks;
-            processor.getActiveSampleWaveform (selectedKeygroup, peaks, 236);
-            for (size_t i = 0; i < peaks.size(); ++i)
-            {
-                const int hgt = static_cast<int> (std::round (juce::jlimit (0.0f, 1.0f, peaks[i]) * (wh / 2 - 2)));
-                px.vline (2 + static_cast<int> (i), midY - hgt, midY + hgt);
+                // Waveform below the fields, one peak per dot column.
+                constexpr int wy = kTop + 9, wh = 35;
+                px.rect (0, wy, 240, wh);
+                const int midY = wy + wh / 2;
+                px.hline (1, 238, midY);
+                std::vector<float> peaks;
+                processor.getActiveSampleWaveform (selectedKeygroup, peaks, 236);
+                for (size_t i = 0; i < peaks.size(); ++i)
+                {
+                    const int hgt = static_cast<int> (std::round (juce::jlimit (0.0f, 1.0f, peaks[i]) * (wh / 2 - 2)));
+                    px.vline (2 + static_cast<int> (i), midY - hgt, midY + hgt);
+                }
+                auto marker = [&px] (int x) { for (int y = wy + 1; y < wy + wh - 1; y += 2) px.set (x, y); };
+                if (activePage == 6)
+                {
+                    marker (1 + (238 * sampleStartPct) / 100);
+                    marker (1 + (238 * sampleEndPct) / 100);
+                }
+                else if (activePage == 8 && kg.sound != nullptr && kg.sound->loops && ! kg.sound->audio.empty())
+                {
+                    const int n = static_cast<int> (kg.sound->audio.size());
+                    marker (1 + static_cast<int> ((238LL * kg.sound->loopFrom) / n));
+                    marker (1 + static_cast<int> ((238LL * kg.sound->loopTo) / n));
+                }
             }
-            auto marker = [&px] (int x) { for (int y = wy + 1; y < wy + wh - 1; y += 2) px.set (x, y); };
-            if (s1kSubPage == 1)
+            else
             {
-                marker (1 + (238 * sampleStartPct) / 100);
-                marker (1 + (238 * sampleEndPct) / 100);
-            }
-            else if (s1kSubPage == 2 && kg.sound != nullptr && kg.sound->loops && ! kg.sound->audio.empty())
-            {
-                const int n = static_cast<int> (kg.sound->audio.size());
-                marker (1 + static_cast<int> ((238LL * kg.sound->loopFrom) / n));
-                marker (1 + static_cast<int> ((238LL * kg.sound->loopTo) / n));
+                putParamList (1, 16);
+                if (activePage == 10 || activePage == 14)
+                    putAt (30, kTop, "ENT=GO");
             }
         }
         else if (activeMode == Mode::EditProgram && (activePage == 9 || activePage == 10))
@@ -2094,19 +2179,10 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
             px.line (x2, ySus, x3, ySus);
             px.line (x3, ySus, x4, yBot);
 
-            for (size_t i = 0; i < pageParams.size() && i < 5; ++i)
-            {
-                const auto& p = pageParams[i];
-                const int iv  = static_cast<int> (std::llround (p.value));
-                const int y   = kTop + 8 * static_cast<int> (i);
-                putAt (26, y, p.name.toLowerCase());
-                putAt (36, y, p.minV < 0.0 ? fmtSigned2 (iv) : " " + fmtUnsigned2 (iv),
-                       static_cast<int> (i) == selectedParamIdx);
-            }
+            putParamList (26, 36);
         }
         else if (activeMode == Mode::EditProgram)
         {
-            // Parameters run down the page, label left and value right.
             const int kgTotal = juce::jmax (1, processor.getActiveKeygroupCount());
             if (s1kSubPage == 1)
             {
@@ -2140,30 +2216,90 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
                         px.invertRect (23 * kAdv - 1, y - 1, 2 * kAdv + 1, 8);
                 }
             }
+            else if (s1kSubPage == 5)
+            {
+                /*
+                 * SMP1: the keygroup's velocity zones, up to four (manual pp. 57-58). The
+                 * engine holds each zone as its own keygroup entry over the same key span,
+                 * which is how S1000 disk programs load, so the zones listed are the entries
+                 * that share the selected keygroup's span. The cursor fields (xfd, then
+                 * v-hi, pitch and one-shot) belong to the selected entry.
+                 */
+                const auto selKg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+                putAt (0, kTop, "  sample     v-lo v-hi pitch 1sh xfd:");
+                putAt (37, kTop, selKg.velocityCrossfade ? "ON " : "OFF", selectedParamIdx == 0);
+                int row = 0;
+                for (int i = 0; i < kgTotal && row < 4; ++i)
+                {
+                    const auto z = processor.getActiveKeygroupSnapshot (i);
+                    if (z.lowKey != selKg.lowKey || z.highKey != selKg.highKey) continue;
+                    const int  y   = kTop + 9 + 8 * row;
+                    const bool sel = (i == selectedKeygroup);
+                    const auto name = z.sound != nullptr ? juce::String (z.sound->name).toUpperCase().substring (0, 10) : juce::String ("--");
+                    putAt (0,  y, juce::String (row + 1) + " " + name);
+                    putAt (13, y, fmtUnsigned3 (z.velocityFrom));
+                    putAt (18, y, fmtUnsigned3 (juce::jmin (127, z.velocityTo)), sel && selectedParamIdx == 1);
+                    putAt (23, y, z.constantPitch ? "CONST" : "TRACK",          sel && selectedParamIdx == 2);
+                    putAt (29, y, z.oneShot ? "ON " : "OFF",                    sel && selectedParamIdx == 3);
+                    ++row;
+                }
+            }
             else
             {
-                for (size_t i = 0; i < pageParams.size() && i < 5; ++i)
-                {
-                    const auto& p = pageParams[i];
-                    juce::String v;
-                    const int iv = static_cast<int> (std::llround (p.value));
-                    if (p.isBool)                v = iv != 0 ? "ON" : "OFF";
-                    else if (p.apvtsId == "s1kPan") v = iv == 0 ? "MID" : (iv < 0 ? "L" : "R") + juce::String (std::abs (iv)).paddedLeft ('0', 2);
-                    else if (p.minV < 0.0)       v = fmtSigned2 (iv);
-                    else if (p.maxV > 99.0)      v = fmtUnsigned3 (iv);
-                    else                         v = fmtUnsigned2 (iv);
-                    const int y = kTop + 8 * static_cast<int> (i);
-                    putAt (1, y, p.name.toLowerCase());
-                    putAt (16, y, v.paddedLeft (' ', 3), static_cast<int> (i) == selectedParamIdx);
-                }
+                putParamList (1, 16);
             }
         }
         else if (activeMode == Mode::Disk)
         {
-            put (0, 1, "DISK / SCSI / CD-ROM VOLUMES");
-            put (0, 2, "VOL:  " + processor.getS1000VolumeLabel());
-            put (0, 3, "PROG: " + pName + " (" + juce::String (processor.getActiveKeygroupCount()) + " KGs)");
-            put (0, 5, "F1 LOAD  F2 SAVE  F3/F4 VOLUME");
+            /*
+             * DISK (manual p. 69): the volume on the left, its files on the right with a type
+             * letter (p program, S sample, D drum settings) and the share of memory each takes
+             * when loaded. S900 disks list their programs marked *, read only.
+             */
+            constexpr int kSplitCol = 19;
+            constexpr int kDividerX = kSplitCol * kAdv + 2;
+            // Observation: "1048064=100%" (manual p. 34): the standard S1000's 2 MB of memory in 16-bit words.
+            constexpr double kMemoryWords = 1048064.0;
+
+            if (haveS1000Disk)
+            {
+                int progs = 0, samps = 0;
+                for (const auto& f : diskView.files)
+                {
+                    if (f.type == 'p') ++progs;
+                    else if (f.type == 's') ++samps;
+                }
+                putAt (0, kTop,      "volume: " + diskView.volume.toUpperCase().substring (0, kSplitCol - 9));
+                putAt (0, kTop + 8,  juce::String (progs) + " programs");
+                putAt (0, kTop + 16, juce::String (samps) + " samples");
+                putAt (0, kTop + 24, juce::String (static_cast<int> (diskView.files.size())) + " files");
+                putAt (0, kTop + 32, "F3/F4 change vol");
+                px.vline (kDividerX, kTop, 54);
+
+                for (int i = 0; i < 5 && i < static_cast<int> (diskView.files.size()); ++i)
+                {
+                    const auto& f = diskView.files[static_cast<size_t> (i)];
+                    const char letter = f.type == 'p' ? 'p' : static_cast<char> (std::toupper (static_cast<unsigned char> (f.type)));
+                    const int pct = juce::jmax (1, static_cast<int> (std::ceil (100.0 * (f.bytes / 2.0) / kMemoryWords)));
+                    putAt (kSplitCol + 1, kTop + 8 * i, f.name.toUpperCase().substring (0, 12).paddedRight (' ', 12)
+                                                         + " " + juce::String::charToString (letter)
+                                                         + juce::String (pct).paddedLeft (' ', 4) + "%");
+                }
+            }
+            else if (processor.getProgramNames().size() > 0)
+            {
+                const auto names = processor.getProgramNames();
+                putAt (0, kTop, juce::String (names.size()) + " S900 programs");
+                px.vline (kDividerX, kTop, 54);
+                for (int i = 0; i < 5 && i < names.size(); ++i)
+                    putAt (kSplitCol + 1, kTop + 8 * i, names[i].toUpperCase().substring (0, 12).paddedRight (' ', 12) + " *");
+            }
+            else
+            {
+                putAt (0, kTop + 8,  "No disk image loaded.");
+                putAt (0, kTop + 24, "F1 LOAD opens an S1000 or S900 image,");
+                putAt (0, kTop + 32, "or a WAV file.");
+            }
         }
         else
         {
@@ -2795,7 +2931,7 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
                 if (i == 7) { showSettingsMenu(); return; } // S1000 OPTION -> Settings menu
                 s1kSubPage = 0;
                 const Mode m = s1kModeMap[i];
-                selectModeAndPage (m, m == Mode::EditProgram ? 6 : (m == Mode::Disk ? 2 : 1));
+                selectModeAndPage (m, m == Mode::EditProgram ? 6 : (m == Mode::Disk ? 2 : (m == Mode::EditSample ? 3 : 1)));
                 return;
             }
         }

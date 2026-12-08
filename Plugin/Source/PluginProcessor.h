@@ -273,6 +273,19 @@ public:
     juce::String getS1000VolumeLabel() const;
     void         stepS1000Volume (int delta);
 
+    /** What the S1000 DISK page shows for the current volume: media, partition, volume and its files. */
+    struct S1000DiskView
+    {
+        struct File { juce::String name; char type = 0; int bytes = 0; };
+        juce::String      media;          // FLOPPYH, FLOPPYL or HARD, as the S1000 names them
+        juce::String      partition;      // partition letter on HARD, empty on a floppy
+        juce::String      volume;
+        int               volumeIndex = 0, volumeCount = 0;
+        std::vector<File> files;
+    };
+    /** False when no S1000 disk is loaded. Call on the message thread, like the other disk accessors. */
+    bool getS1000DiskView (S1000DiskView& out) const;
+
     void triggerPreviewNote (int note, int velocity);
     void releasePreviewNote (int note);
     unsigned getMidiActivityCount() const { return midiActivityCounter.load (std::memory_order_relaxed); }

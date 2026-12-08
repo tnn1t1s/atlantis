@@ -1897,6 +1897,36 @@ juce::String VirtualS950Processor::getS1000VolumeLabel() const
     return juce::String::charToString (part.letter) + ":" + juce::String (part.volumes[static_cast<size_t> (s1000VolIdx)].name);
 }
 
+bool VirtualS950Processor::getS1000DiskView (S1000DiskView& out) const
+{
+    out = {};
+    if (s1000Disk == nullptr || s1000Disk->getPartitions().empty())
+        return false;
+
+    switch (s1000Disk->getMediaKind())
+    {
+        case s1000::Disk::MediaKind::FloppyHD:      out.media = "FLOPPYH"; break;
+        case s1000::Disk::MediaKind::FloppyDD:      out.media = "FLOPPYL"; break;
+        case s1000::Disk::MediaKind::HardDiskOrIso: out.media = "HARD";    break;
+        default:                                    out.media = "DISK";    break;
+    }
+
+    const auto& parts = s1000Disk->getPartitions();
+    const auto& part  = parts[static_cast<size_t> (juce::jlimit (0, static_cast<int> (parts.size()) - 1, s1000PartIdx))];
+    if (s1000Disk->getMediaKind() == s1000::Disk::MediaKind::HardDiskOrIso)
+        out.partition = juce::String::charToString (part.letter);
+    out.volumeCount = static_cast<int> (part.volumes.size());
+    if (part.volumes.empty())
+        return true;
+
+    out.volumeIndex  = juce::jlimit (0, out.volumeCount - 1, s1000VolIdx);
+    const auto& vol  = part.volumes[static_cast<size_t> (out.volumeIndex)];
+    out.volume       = juce::String (vol.name);
+    for (const auto& f : vol.files)
+        out.files.push_back ({ juce::String (f.name), f.type, f.length });
+    return true;
+}
+
 void VirtualS950Processor::stepS1000Volume (int delta)
 {
     if (s1000Disk == nullptr || s1000Disk->getPartitions().empty()) return;
