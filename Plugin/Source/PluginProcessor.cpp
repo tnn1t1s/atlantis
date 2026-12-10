@@ -1311,7 +1311,11 @@ bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& e
         for (const auto& w : written)
             if (w.first == &snd) { path = w.second; return true; }
 
-        juce::String stem = juce::File::createLegalFileName (juce::String (snd.name).trim()).replaceCharacter (' ', '_');
+        // A sample loaded from a file can carry that file's whole path as its name.
+        juce::String shown = juce::String (snd.name).trim();
+        if (shown.containsChar ('/') || shown.containsChar ('\\'))
+            shown = shown.replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false);
+        juce::String stem = juce::File::createLegalFileName (shown).replaceCharacter (' ', '_');
         if (stem.isEmpty()) stem = "SAMPLE";
         const juce::File dest = sampleDir.getChildFile (juce::String (static_cast<int> (written.size()) + 1).paddedLeft ('0', 2) + "_" + stem + ".wav");
         const bool stereo = snd.audioR.size() == snd.audio.size() && ! snd.audioR.empty();
