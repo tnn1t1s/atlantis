@@ -30,7 +30,7 @@ make -C /Users/davidpalaitis/Developer/akai/atlantis/Headless all test
 make -C /Users/davidpalaitis/Developer/akai/atlantis/Headless test
 ```
 
-### B. 26-Test Akai MIDI & SysEx Spec Suite (must be 26/26, 100.0%)
+### B. 28-Test Akai MIDI & SysEx Spec Suite (must be 28/28, 100.0%)
 ```bash
 c++ -std=c++17 -O3 -Wall -Wextra \
   -o /Users/davidpalaitis/Developer/akai/atlantis/Headless/s950_midi_sysex_test \
