@@ -84,6 +84,7 @@ Top-level object:
   - `low_key`, `high_key` (`0..127`), `velocity_from`, `velocity_to` (`0..127`), `root_pitch` (number, default `60.0`)
   - `start_frame`, `end_frame`, `loops` (bool), `alternates` (bool), `loop_from`, `loop_to`
   - `constant_pitch` (bool: `true` for drum chops, `false` for parallel chords/melodic playback), `one_shot` (bool), `choke_group` (`0..8`, `0` = off)
+  - `end_fade` (bool, default `false`; also accepted once at the top of the program as the default for every keygroup): the end-of-sample fade measured on a real S2800 (issue #28). A sample that is not looping falls away over its last 61 ms, 1.08 dB per ms, whatever pitch it is played at. Off by default so earlier renders do not change
   - `zone_filter` (`0..99`), `zone_transpose` (semitones), `zone_loudness` (dB), `vel_to_filter`, `key_to_filter`, `vel_to_loudness` (`0..99`)
   - `vca_attack`, `vca_decay`, `vca_sustain`, `vca_release` (`0..99`), `vcf_attack`, `vcf_decay`, `vcf_sustain`, `vcf_release` (`0..99`), `vcf_amount` (`-50..+50`)
 

@@ -603,6 +603,7 @@ namespace s950::headless
                 base.keyToFilter       = k.getInt ("key_to_filter", 0);
                 base.constantPitch     = k.getBool ("constant_pitch", false);
                 base.oneShot           = k.getBool ("one_shot", false);
+                base.endFade           = k.getBool ("end_fade", prog.getBool ("end_fade", false));
                 base.outputPort        = k.getInt ("output_port", 0);
                 base.velocityCrossfade = k.getBool ("velocity_crossfade", false);
                 base.panLfoRate        = progPanRate;
@@ -844,6 +845,7 @@ namespace s950::headless
 
                 kg.constantPitch      = k.getBool ("constant_pitch", false);
                 kg.oneShot            = k.getBool ("one_shot", false);
+                kg.endFade            = k.getBool ("end_fade", prog.getBool ("end_fade", false));
                 kg.chokeGroup         = k.getInt ("choke_group", 0);
 
                 patch->keygroups.push_back (std::move (kg));
@@ -1019,6 +1021,7 @@ namespace s950::headless
             os << "        \"key_to_filter\": " << kg.keyToFilter << ",\n";
             os << "        \"constant_pitch\": " << (kg.constantPitch ? "true" : "false") << ",\n";
             os << "        \"one_shot\": " << (kg.oneShot ? "true" : "false") << ",\n";
+            os << "        \"end_fade\": " << (kg.endFade ? "true" : "false") << ",\n";
             os << "        \"output_port\": " << kg.outputPort << ",\n";
             os << "        \"extensions\": { \"choke_group\": " << kg.chokeGroup << " }\n";
             os << "      }" << (i + 1 < patch.keygroups.size() ? "," : "") << "\n";

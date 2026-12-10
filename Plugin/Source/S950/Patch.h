@@ -140,6 +140,12 @@ namespace s950
         bool constantPitch = false;
         bool oneShot       = false;
 
+        /// The end-of-sample fade measured on a real S2800 (issue #28): the machine lets a
+        /// sample that is not looping fall away over its last 61 ms instead of playing it to
+        /// the last frame. Off unless a programme asks for it ("end_fade"), so that nothing
+        /// rendered before the measurement changes.
+        bool endFade       = false;
+
         /// Exclusive mute/choke group (0 = disabled). When a keygroup with chokeGroup > 0
         /// triggers, any currently active voice in the same choke group is cut immediately.
         int  chokeGroup    = 0;
