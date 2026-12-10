@@ -3271,17 +3271,12 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
 
         if (s1kCursorWheelRect.contains (pt) && ! pageParams.empty())
         {
-            // Inside a sample position the cursor walks down its digits before leaving the field.
-            const auto cur = static_cast<size_t> (juce::jlimit (0, static_cast<int> (pageParams.size()) - 1, selectedParamIdx));
-            if (isFrameField (pageParams[cur].apvtsId) && frameDigit > 0)
-            {
-                --frameDigit;
-                s1kTyped.clear();
-                repaint();
-                return;
-            }
+            // CURSOR moves from field to field. Which digit DATA steps by is chosen with +/<
+            // and -/>, and is kept from one sample position to the next.
+            const int digit = frameDigit;
             selectedParamIdx = (selectedParamIdx + 1) % static_cast<int> (pageParams.size());
             putCursorOnTopDigit();
+            frameDigit = juce::jmin (digit, frameDigit);
             s1kTyped.clear();
             repaint();
             return;
