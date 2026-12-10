@@ -195,6 +195,8 @@ private:
     int      frameDigit        = 0;
     double   fieldStep (size_t idx) const;
     void     putCursorOnTopDigit();
+    void     turnS1000Cursor (int dir);
+    float    cursorScroll      = 0.0f;
     int      xfadeLenSamples   = 1000;
     int      stretchPct        = 150;
     int      stretchCycle      = 1000;
