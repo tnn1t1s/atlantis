@@ -836,6 +836,55 @@ int main()
         check (e16.getActiveVoices() == 12, "S1000 16-voice engine sustains 12 simultaneous voices without stealing");
     }
 
+    // Issue #28: the S2800's end-of-sample fade, behind "end_fade"
+    {
+        // A steady tone 0.4 s long. Level is read over 4 ms windows; the first is well
+        // before the fade, the second sits 30 ms before the end, where the machine measured
+        // 34 dB down (61 ms before the end it starts, 1.08 dB per ms).
+        const auto tone = makeSine (static_cast<int> (0.4 * sr), 1000.0, sr, 0.5f);
+        const float* bufs[1]  = { tone.data() };
+        const int    lens[1]  = { static_cast<int> (tone.size()) };
+        const int    rates[1] = { sr };
+        const char*  names[1] = { "tone" };
+
+        auto render = [&] (const std::string& flag, int note)
+        {
+            const std::string json = std::string ("{\"name\":\"FADE\",\"model\":\"s1000\",\"gain\":1.0,") + flag
+                + "\"keygroups\":[{\"sample\":\"tone\",\"low_key\":36,\"high_key\":84,\"root_pitch\":60,\"one_shot\":true,\"zone_filter\":99}],"
+                + "\"midi\":[{\"type\":\"note_on\",\"note\":" + std::to_string (note) + ",\"velocity\":127,\"sample\":0}]}";
+            std::vector<float> out (sr, 0.0f);
+            char errBuf[256] {};
+            s950_render_memory (json.c_str(), nullptr, bufs, lens, rates, names, 1, out.data(), nullptr, sr, sr, errBuf, 256);
+            return out;
+        };
+        auto rmsDb = [&] (const std::vector<float>& x, double atSeconds)
+        {
+            const int from = static_cast<int> (atSeconds * sr), len = sr / 250;
+            double sum = 0.0;
+            for (int i = from; i < from + len; ++i) sum += static_cast<double> (x[i]) * x[i];
+            return 10.0 * std::log10 (sum / len + 1e-20);
+        };
+
+        const auto off  = render ("", 60);
+        const auto off2 = render ("\"end_fade\":false,", 60);
+        const auto on   = render ("\"end_fade\":true,", 60);
+        const auto low  = render ("\"end_fade\":true,", 48);   // an octave down: 0.8 s long
+
+        check (std::memcmp (off.data(), off2.data(), off.size() * sizeof (float)) == 0,
+               "end_fade is off unless a programme asks for it");
+        check (std::abs (rmsDb (off, 0.37) - rmsDb (off, 0.20)) < 0.5,
+               "Without end_fade a sample holds its level to the end");
+        check (std::abs (rmsDb (on, 0.20) - rmsDb (off, 0.20)) < 0.1,
+               "end_fade leaves the body of the sample alone");
+
+        const double drop = rmsDb (on, 0.20) - rmsDb (on, 0.37 - 0.002);
+        check (drop > 31.0 && drop < 37.0, "end_fade: 34 dB down 30 ms before the sample's end");
+
+        const double dropLow = rmsDb (low, 0.40) - rmsDb (low, 0.77 - 0.002);
+        check (std::abs (rmsDb (low, 0.70) - rmsDb (low, 0.40)) < 0.5 && dropLow > 31.0 && dropLow < 37.0,
+               "end_fade is a time, not a count of frames: the same 30 ms an octave down");
+    }
+
     if (failures > 0)
     {
         std::cerr << failures << " test(s) failed.\n";

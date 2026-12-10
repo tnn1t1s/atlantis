@@ -567,10 +567,24 @@ namespace s950
 
             double       gainNow  = gain;
             const double gainEnd  = envelopeAfter (n * dt);
-            const double gainStep = (gainEnd - gainNow) / n;
 
             const bool   loops = sound->loops && sound->loopTo > sound->loopFrom;
             const double end   = loops ? sound->loopTo : static_cast<double> (sound->audio.size());
+
+            /*
+             * The machine's own fade at the end of a sample that does not loop: see
+             * cal::endFadeGain. It rides on top of the envelope and is not part of it, so
+             * `gain` below keeps the envelope's value and the fade is worked out afresh each
+             * block from how much of the sample is left at the speed it is being read now.
+             */
+            double gainTo = gainEnd;
+            if (kg->endFade && ! loops && dir > 0 && stepNow > 0.0)
+            {
+                const double remaining = (end - pos) / stepNow * dt;
+                gainNow *= cal::endFadeGain (remaining);
+                gainTo  *= cal::endFadeGain (remaining - n * dt);
+            }
+            const double gainStep = (gainTo - gainNow) / n;
 
             if (dacMode == DacMode::ZOH)
             {
