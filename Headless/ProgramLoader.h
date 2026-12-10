@@ -87,6 +87,10 @@ namespace s950::headless
             bool        reverse    = false;
             bool        loops      = false;
             bool        alternates = false;
+            // Written by a save of the sample as it stands in memory; -1 leaves a field out.
+            int         loopFrom = -1, loopTo = -1, loopSmoothed = 0;
+            int         playFrom = 0, playTo = 0;
+            bool        writeRate = false;
         };
         std::vector<SampleMeta> samples;
     };
@@ -494,6 +498,10 @@ namespace s950::headless
                     sound->loopSmoothed = 0;
                 }
 
+                // Trim start and end points: settings of the sample, nothing is cut.
+                sound->playFrom = std::max (0, std::min (sliceLen, s.getInt ("play_from", 0)));
+                sound->playTo   = std::max (0, std::min (sliceLen, s.getInt ("play_to", 0)));
+
                 CompiledSample cs;
                 cs.sound          = sound;
                 cs.finePitchCents = s.getNumber ("fine_pitch_cents", 0.0);
@@ -799,6 +807,8 @@ namespace s950::headless
                                         ? std::max (sound->loopFrom, std::min (sliceLen, static_cast<int> (std::llround (k.getInt ("loop_to", endFrame - startFrame) * loopScale))))
                                         : sliceLen;
                 sound->loopSmoothed = std::max (0, k.getInt ("loop_smoothed", 0));
+                sound->playFrom     = std::max (0, std::min (sliceLen, k.getInt ("play_from", 0)));
+                sound->playTo       = std::max (0, std::min (sliceLen, k.getInt ("play_to", 0)));
 
                 s950::KeygroupPatch kg;
                 kg.keygroupIndex      = kgIdx++;
@@ -974,6 +984,13 @@ namespace s950::headless
             os << "      \"nominal_pitch\": " << m.nominalPitch << ",\n";
             os << "      \"replay_mode\": \"" << (m.alternates ? "alternating" : (m.loops ? "loop" : "one_shot")) << "\",\n";
             os << "      \"time_direction\": \"" << (m.reverse ? "reverse" : "normal") << "\",\n";
+            if (m.writeRate)
+                os << "      \"source_rate\": " << m.sourceRate << ",\n";
+            if (m.loopTo > m.loopFrom && m.loopFrom >= 0)
+                os << "      \"loop\": { \"from_frame\": " << m.loopFrom << ", \"to_frame\": " << m.loopTo
+                   << ", \"crossfade_frames\": " << m.loopSmoothed << " },\n";
+            if (m.playFrom > 0 || m.playTo > 0)
+                os << "      \"play_from\": " << m.playFrom << ",\n      \"play_to\": " << m.playTo << ",\n";
             os << "      \"start_frame\": " << m.startFrame << ",\n";
             os << "      \"end_frame\": " << m.endFrame << "\n";
             os << "    }" << (i + 1 < sampleMetas.size() ? "," : "") << "\n";

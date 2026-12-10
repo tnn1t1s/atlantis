@@ -1218,7 +1218,13 @@ bool VirtualS950Processor::loadJsonFile (const juce::File& file, juce::String& e
     return true;
 }
 
-bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& error) const
+/*
+ * SAVE writes the program as it stands in memory: the program file, and beside it a folder
+ * "<name>_samples" holding every sample as it now is (cut, reversed, crossfaded, stretched)
+ * with its loop and its trim points. Loading the file brings back what was heard. The saved
+ * program then becomes the session, so quitting and reopening returns to it.
+ */
+bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& error)
 {
     if (patch == nullptr)
     {
@@ -1226,7 +1232,39 @@ bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& e
         return false;
     }
 
+    const juce::File sampleDir = file.getSiblingFile (file.getFileNameWithoutExtension() + "_samples");
+    if (! sampleDir.isDirectory() && ! sampleDir.createDirectory())
+    {
+        error = "Could not create the samples folder";
+        return false;
+    }
+
+    // One file for each sound, however many keygroups share it.
+    std::vector<std::pair<const s950::Sound*, std::string>> written;
+    auto fileFor = [&] (const s950::Sound& snd, std::string& path) -> bool
+    {
+        for (const auto& w : written)
+            if (w.first == &snd) { path = w.second; return true; }
+
+        juce::String stem = juce::File::createLegalFileName (juce::String (snd.name).trim()).replaceCharacter (' ', '_');
+        if (stem.isEmpty()) stem = "SAMPLE";
+        const juce::File dest = sampleDir.getChildFile (juce::String (static_cast<int> (written.size()) + 1).paddedLeft ('0', 2) + "_" + stem + ".wav");
+        const bool stereo = snd.audioR.size() == snd.audio.size() && ! snd.audioR.empty();
+        std::string why;
+        if (! s950::headless::writeWav (dest.getFullPathName().toStdString(), snd.audio.data(),
+                                        stereo ? snd.audioR.data() : nullptr,
+                                        static_cast<int> (snd.audio.size()), snd.sourceRate, true, why))
+        {
+            error = juce::String (why);
+            return false;
+        }
+        path = dest.getFullPathName().toStdString();
+        written.emplace_back (&snd, path);
+        return true;
+    };
+
     std::vector<s950::headless::LoadedProgram::SampleMeta> metas;
+    std::vector<std::string> newPaths;
     metas.reserve (patch->keygroups.size());
     for (size_t i = 0; i < patch->keygroups.size(); ++i)
     {
@@ -1234,7 +1272,19 @@ bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& e
         s950::headless::LoadedProgram::SampleMeta m;
         m.id           = "SAMPLE_" + std::to_string (i + 1);
         m.name         = kg.sound != nullptr ? kg.sound->name : m.id;
-        m.sourceUri    = (i < activeSamplePaths.size()) ? activeSamplePaths[i] : m.name;
+        m.sourceUri    = m.name;
+        if (kg.sound != nullptr && ! kg.sound->audio.empty())
+        {
+            if (! fileFor (*kg.sound, m.sourceUri))
+                return false;
+            m.writeRate    = true;
+            m.loopFrom     = kg.sound->loopFrom;
+            m.loopTo       = kg.sound->loopTo;
+            m.loopSmoothed = kg.sound->loopSmoothed;
+            m.playFrom     = kg.sound->playFrom;
+            m.playTo       = kg.sound->playTo;
+        }
+        newPaths.push_back (m.sourceUri);
         m.nominalPitch = kg.sound != nullptr ? kg.sound->rootPitch : 60.0;
         m.sourceRate   = kg.sound != nullptr ? kg.sound->sourceRate : 44100;
         m.endFrame     = kg.sound != nullptr ? static_cast<int> (kg.sound->audio.size()) : 0;
@@ -1261,6 +1311,10 @@ bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& e
         error = "Could not write JSON file";
         return false;
     }
+
+    activeSamplePaths = std::move (newPaths);
+    jsonProgramState  = jsonOut;
+    diskPath          = file.getFullPathName();
     return true;
 }
 

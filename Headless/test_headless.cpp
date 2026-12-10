@@ -2,6 +2,8 @@
 #include "InputStage.h"
 #include "TimeStretch.h"
 #include "WavIO.h"
+#include "ProgramLoader.h"
+#include "MiniJson.h"
 #include "../Plugin/Source/S950/Disk.h"
 #include "../Plugin/Source/S1000/Disk.h"
 #include "../Plugin/Source/S950/Engine.h"
@@ -873,6 +875,51 @@ int main()
                "With no trim points the whole sample plays (silent lead-in, then to its end)");
         check (rms (part, 500, 3500) > 0.05, "A note begins at the trim start point");
         check (rms (part, 4600, 11500) < 0.001, "A note stops at the trim end point");
+    }
+
+    // 12. A saved program loads back as it was: the sample as it stands, its loop, its trim
+    //     points, its recorded pitch and its replay mode.
+    {
+        const int sr = 32000;
+        auto snd = std::make_shared<s950::Sound>();
+        snd->name = "SAVED"; snd->sourceRate = sr; snd->rootPitch = 35.0;
+        snd->audio.resize (9000);
+        for (size_t i = 0; i < snd->audio.size(); ++i) snd->audio[i] = 0.5f * std::sin (0.01 * static_cast<double> (i)) * (1.0 - i / 9000.0);
+        snd->loops = true; snd->alternates = true; snd->loopFrom = 3000; snd->loopTo = 7000; snd->loopSmoothed = 64;
+        snd->playFrom = 500; snd->playTo = 8000;
+
+        s950::KeygroupPatch kg;
+        kg.keygroupIndex = 0; kg.lowKey = 24; kg.highKey = 48; kg.sound = snd; kg.zoneFilter = 77; kg.vcaRelease = 15;
+        s950::Patch pt; pt.name = "SAVE TEST"; pt.keygroups.push_back (kg);
+
+        const std::string wav = "/tmp/s950_headless_test_saved.wav";
+        std::string err;
+        check (s950::headless::writeWav (wav, snd->audio.data(), nullptr, 9000, sr, true, err), "Saved sample written");
+
+        s950::headless::LoadedProgram::SampleMeta m;
+        m.id = "SAMPLE_1"; m.name = snd->name; m.sourceUri = wav; m.nominalPitch = snd->rootPitch;
+        m.sourceRate = sr; m.writeRate = true; m.endFrame = 9000;
+        m.loops = true; m.alternates = true; m.loopFrom = 3000; m.loopTo = 7000; m.loopSmoothed = 64;
+        m.playFrom = 500; m.playTo = 8000;
+        const std::string text = s950::headless::serializeProgramV2 (pt, { m }, 44100.0, 0.7, 0, 1, 0.0f, 0.0f, 2.0, 0.0, s950::Trims {});
+
+        s950::headless::Json root;
+        s950::headless::LoadedProgram back;
+        const bool parsed = s950::headless::parseJson (text, root, err)
+                         && s950::headless::loadProgramFromJson (root, {}, back, err);
+        check (parsed && back.patch != nullptr && back.patch->keygroups.size() == 1, "Saved program parses and loads");
+        if (parsed && back.patch != nullptr && ! back.patch->keygroups.empty() && back.patch->keygroups[0].sound != nullptr)
+        {
+            const auto& k = back.patch->keygroups[0];
+            const auto& b = *k.sound;
+            check (b.audio == snd->audio && b.sourceRate == sr, "Saved sample audio and rate come back exactly");
+            check (b.loops && b.alternates && b.loopFrom == 3000 && b.loopTo == 7000 && b.loopSmoothed == 64, "Saved loop comes back");
+            check (b.playFrom == 500 && b.playTo == 8000, "Saved trim points come back");
+            check (b.rootPitch == 35.0 && k.lowKey == 24 && k.highKey == 48 && k.zoneFilter == 77 && k.vcaRelease == 15,
+                   "Saved pitch, key span, filter and release come back");
+        }
+        else
+            check (false, err.c_str());
     }
 
     if (failures > 0)
