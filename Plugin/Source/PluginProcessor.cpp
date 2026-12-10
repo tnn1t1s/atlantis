@@ -2667,6 +2667,33 @@ void VirtualS950Processor::applyQueuedSysEx()
         const auto& slot = sysexQueue[r];
         r = (r + 1) % SysExQueueSize;
 
+        /*
+         * SAVE, asked for over MIDI. This is Atlantis's own message, not an Akai one - the
+         * S1000 has no such command - so it goes under the non-commercial manufacturer id:
+         *
+         *     F0 7D 41 54 4C 01 <path, ASCII> F7        "ATL", 01 = save the program here
+         *
+         * and is answered on Atlantis MIDI Out with
+         *
+         *     F0 7D 41 54 4C 41 01 <00 saved | 01 failed> F7
+         *
+         * The path is absolute and ends in .json; the samples go in the folder beside it.
+         */
+        if (slot.len >= 8 && slot.data[0] == 0xF0 && slot.data[1] == 0x7D
+            && slot.data[2] == 'A' && slot.data[3] == 'T' && slot.data[4] == 'L' && slot.data[5] == 0x01)
+        {
+            const juce::String path (reinterpret_cast<const char*> (slot.data + 6), static_cast<size_t> (slot.len - 7));
+            juce::String err;
+            const bool ok = juce::File::isAbsolutePath (path) && path.endsWithIgnoreCase (".json")
+                         && saveJsonFile (juce::File (path), err);
+            if (! ok)
+                juce::Logger::writeToLog ("Atlantis: save over MIDI failed: " + (err.isEmpty() ? juce::String ("bad path") : err));
+            const uint8_t ack[] = { 0xF0, 0x7D, 'A', 'T', 'L', 0x41, 0x01, static_cast<uint8_t> (ok ? 0 : 1), 0xF7 };
+            if (virtualMidiOutput != nullptr)
+                virtualMidiOutput->sendMessageNow (juce::MidiMessage (ack, sizeof (ack)));
+            continue;
+        }
+
         st.patchMutated = false;
         if (akai::sysex::handleMessage (slot.data, slot.len, st, reply))
         {
