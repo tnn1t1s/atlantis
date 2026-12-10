@@ -377,8 +377,13 @@ public:
     void  setSampleReplayMode (int keygroup, int mode); // 0=OneShot, 1=Looping, 2=Alternating
     void  setSampleNominalPitch (int keygroup, int midiNote);
     bool  reverseActiveSample (int keygroup);
-    bool  trimActiveSample (int keygroup, double startFrac, double endFrac);
-    bool  setSampleLoopRange (int keygroup, double loopStartFrac, double loopLenFrac, bool autoZeroCross);
+    /// Sets the sample's start and end points in frames (-1 leaves one as it is). Nothing is cut.
+    bool  setSamplePlayRange (int keygroup, int startFrame, int endFrame);
+    /// CUT: discards the audio outside the start and end points.
+    bool  trimActiveSample (int keygroup);
+    /// Sets the loop as the S1000 states it, in frames: `at` is the point playback loops back
+    /// from and `length` how far back it goes (-1 leaves one as it is). Turns looping on.
+    bool  setSampleLoopRange (int keygroup, int at, int length, bool autoZeroCross);
     bool  crossfadeLoopActiveSample (int keygroup, int xfadeSamples);
     bool  resampleActiveSample (int keygroup, double rateRatio);
     bool  timestretchActiveSample (int keygroup, double ratio, bool intelligent,

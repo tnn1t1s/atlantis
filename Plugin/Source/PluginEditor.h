@@ -191,10 +191,10 @@ private:
     bool     hasBookmark       = false;
 
     // Pass 2: EDIT SAMPLE live parameters (S950 pp. 01-14 & S1000 TRIM/LOOP/REV/TIME/RATE)
-    int      sampleStartPct    = 0;
-    int      sampleEndPct      = 100;
-    int      loopStartPct      = 20;
-    int      loopLenPct        = 60;
+    /// Which digit of a sample-position field the cursor is on (0 = units); DATA steps by it.
+    int      frameDigit        = 0;
+    double   fieldStep (size_t idx) const;
+    void     putCursorOnTopDigit();
     int      xfadeLenSamples   = 1000;
     int      stretchPct        = 150;
     int      stretchCycle      = 1000;
