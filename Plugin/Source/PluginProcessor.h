@@ -249,7 +249,7 @@ public:
 
     // ----------------------------------------- Atlantis IR v2 JSON & S950 Hardware UI API
     bool loadJsonFile (const juce::File& file, juce::String& error);
-    bool saveJsonFile (const juce::File& file, juce::String& error) const;
+    bool saveJsonFile (const juce::File& file, juce::String& error);
     bool importWavFile (const juce::File& file, juce::String& error);
     void clearActiveProgram();
 
