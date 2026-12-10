@@ -1689,15 +1689,16 @@ bool VirtualS950Processor::trimActiveSample (int keygroup)
     return true;
 }
 
-bool VirtualS950Processor::setSampleLoopRange (int keygroup, double loopStartFrac, double loopLenFrac, bool autoZeroCross)
+bool VirtualS950Processor::setSampleLoopRange (int keygroup, int at, int length, bool autoZeroCross)
 {
     if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
     {
         const int n = static_cast<int> (s.audio.size());
         if (n < 64) return false;
-        int lStart = juce::jlimit (0, n - 32, static_cast<int> (std::llround (loopStartFrac * n)));
-        int lLen   = std::max (32, static_cast<int> (std::llround (loopLenFrac * n)));
-        int lEnd   = std::min (n, lStart + lLen);
+        const bool has = s.loopTo > s.loopFrom && s.loopTo <= n;
+        int lEnd   = juce::jlimit (32, n, at >= 0 ? at : (has ? s.loopTo : n));
+        int lLen   = juce::jlimit (32, lEnd, length >= 0 ? length : (has ? s.loopTo - s.loopFrom : n - n / 4));
+        int lStart = lEnd - lLen;
         if (autoZeroCross)
         {
             lStart = findNearestZeroCrossing (s.audio, lStart, std::min (512, n / 8));

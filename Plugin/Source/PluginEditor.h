@@ -195,8 +195,6 @@ private:
     int      frameDigit        = 0;
     double   fieldStep (size_t idx) const;
     void     putCursorOnTopDigit();
-    int      loopStartPct      = 20;
-    int      loopLenPct        = 60;
     int      xfadeLenSamples   = 1000;
     int      stretchPct        = 150;
     int      stretchCycle      = 1000;

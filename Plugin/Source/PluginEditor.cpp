@@ -6,7 +6,7 @@
 static const char* s1000SampleActionLabel (int page);
 
 /// Fields that hold a position in the sample, counted in samples.
-static bool isFrameField (const juce::String& id) { return id == "sampStart" || id == "sampEnd"; }
+static bool isFrameField (const juce::String& id) { return id == "sampStart" || id == "sampEnd" || id == "loopAt" || id == "loopLen"; }
 
 namespace
 {
@@ -641,8 +641,13 @@ void VirtualS950Editor::rebuildPageParams()
             }
                 break;
             case 8:
-                addCustom ("LOOP START%", "loopStartPct",   0, 95);
-                addCustom ("LOOP LEN %",  "loopLenPct",     5, 100);
+            {
+                // "at:" is where playback loops back from, "lgth:" how far back (manual p. 40).
+                const auto lk = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+                const int  n  = lk.sound != nullptr ? static_cast<int> (lk.sound->audio.size()) : 64;
+                addCustom ("LOOP AT",  "loopAt",  32, juce::jmax (32, n));
+                addCustom ("LOOP LEN", "loopLen", 32, juce::jmax (32, n));
+            }
                 addCustom ("REPLAY MODE", "sampReplayMode", 0, 2);
                 break;
             case 9:
@@ -814,8 +819,13 @@ void VirtualS950Editor::syncParamsFromProcessor()
             else if (fp.apvtsId == "sampReplayMode")  fp.value = (kg.sound != nullptr && kg.sound->loops) ? (kg.sound->alternates ? 2.0 : 1.0) : 0.0;
             else if (fp.apvtsId == "sampStart")       fp.value = kg.sound != nullptr ? kg.sound->playFrom  : 0;
             else if (fp.apvtsId == "sampEnd")         fp.value = kg.sound != nullptr ? kg.sound->playEnd() : 0;
-            else if (fp.apvtsId == "loopStartPct")    fp.value = loopStartPct;
-            else if (fp.apvtsId == "loopLenPct")      fp.value = loopLenPct;
+            else if (fp.apvtsId == "loopAt" || fp.apvtsId == "loopLen")
+            {
+                const int  n   = kg.sound != nullptr ? static_cast<int> (kg.sound->audio.size()) : 0;
+                const bool has = kg.sound != nullptr && kg.sound->loopTo > kg.sound->loopFrom && kg.sound->loopTo <= n;
+                if (fp.apvtsId == "loopAt") fp.value = has ? kg.sound->loopTo : n;
+                else                        fp.value = has ? kg.sound->loopTo - kg.sound->loopFrom : n - n / 4;
+            }
             else if (fp.apvtsId == "xfadeLen")        fp.value = xfadeLenSamples;
             else if (fp.apvtsId == "stretchPct")      fp.value = stretchPct;
             else if (fp.apvtsId == "stretchCycle")    fp.value = stretchCycle;
@@ -895,8 +905,8 @@ void VirtualS950Editor::setParamValue (size_t idx, double newVal)
         else if (fp.apvtsId == "sampReplayMode")  processor.setSampleReplayMode (selectedKeygroup, iv);
         else if (fp.apvtsId == "sampStart")       { processor.setSamplePlayRange (selectedKeygroup, iv, -1); syncParamsFromProcessor(); }
         else if (fp.apvtsId == "sampEnd")         { processor.setSamplePlayRange (selectedKeygroup, -1, iv); syncParamsFromProcessor(); }
-        else if (fp.apvtsId == "loopStartPct")    { loopStartPct  = iv; processor.setSampleLoopRange (selectedKeygroup, loopStartPct / 100.0, loopLenPct / 100.0, false); }
-        else if (fp.apvtsId == "loopLenPct")      { loopLenPct    = iv; processor.setSampleLoopRange (selectedKeygroup, loopStartPct / 100.0, loopLenPct / 100.0, false); }
+        else if (fp.apvtsId == "loopAt")          { processor.setSampleLoopRange (selectedKeygroup, iv, -1, false); syncParamsFromProcessor(); }
+        else if (fp.apvtsId == "loopLen")         { processor.setSampleLoopRange (selectedKeygroup, -1, iv, false); syncParamsFromProcessor(); }
         else if (fp.apvtsId == "xfadeLen")        xfadeLenSamples = iv;
         else if (fp.apvtsId == "stretchPct")      stretchPct      = iv;
         else if (fp.apvtsId == "stretchCycle")    stretchCycle    = iv;
@@ -1091,7 +1101,7 @@ void VirtualS950Editor::updateLcdText()
             }
             else if (activePage == 8)
             {
-                lcdLine1 = ">08 LOOP  Start:" + fmtUnsigned2 (loopStartPct) + "%  Len:" + fmtUnsigned3 (loopLenPct) + "%";
+                lcdLine1 = ">08 LOOP  At:" + juce::String (kg.sound != nullptr ? kg.sound->loopTo : 0) + "  Len:" + juce::String (kg.sound != nullptr ? kg.sound->loopTo - kg.sound->loopFrom : 0);
                 lcdLine2 = "    AUTO zero-cross search (ENT)";
             }
             else if (activePage == 9)
@@ -1355,7 +1365,7 @@ void VirtualS950Editor::executeActiveSampleAction()
     }
     else if (activePage == 8)
     {
-        ok  = processor.setSampleLoopRange (selectedKeygroup, loopStartPct / 100.0, loopLenPct / 100.0, true);
+        ok  = processor.setSampleLoopRange (selectedKeygroup, -1, -1, true);
         msg = ok ? "AUTO ZERO-CROSS LOOP SET" : "OOPS! AUTO-LOOP FAILED";
     }
     else if (activePage == 9)
@@ -2306,8 +2316,8 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
                 {
                     if (p.apvtsId == "sampStart")      return "start:";
                     if (p.apvtsId == "sampEnd")        return "end:";
-                    if (p.apvtsId == "loopStartPct")   return "at:";
-                    if (p.apvtsId == "loopLenPct")     return "lgth:";
+                    if (p.apvtsId == "loopAt")         return "at:";
+                    if (p.apvtsId == "loopLen")        return "lgth:";
                     if (p.apvtsId == "sampReplayMode") return "";
                     return p.name.toLowerCase() + ":";
                 };
