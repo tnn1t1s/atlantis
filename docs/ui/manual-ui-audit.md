@@ -58,7 +58,7 @@ Guiding principles:
 - [x] **S950 p. 09:** Crossfade Loop (`X-fade length` + `ENT` execute).
 - [x] **S950 p. 10:** Resample at Half Bandwidth / Preset Ratios (`ENT` execute).
 - [x] **S950 p. 14:** **TIMESTRETCH** (`Stretch %`, `D-time`, `CYCLIC/INTELL`, `Width`, `Qual`, `Do (ENT)`) wired to `TimeStretch.h`.
-- [x] **S1000 `EDIT SAMPLE` (`F1-F8`):** Live graphic `TRIM` (`CUT`), `LOOP` (`FIND`), `REV` (instant), `TIME` (`CYCLIC`/`INTELL`, `%`, `Cycle`, `Width`, `Qual`, `ENT=GO`), `RATE` (`1/2`, `2/3`, `3/4`, `ENT=GO`).
+- [x] **S1000 `EDIT SAMPLE` (`F1-F8`):** Live graphic `TRIM` (`CUT`), `LOOP` (`FIND`), `REV` (instant), `TIME` (`CYCLIC`/`INTELL`, `%`, `Cycle`, `Width`, `Qual`, `F8=GO`), `RATE` (`1/2`, `2/3`, `3/4`, `F8=GO`). On these pages `F8` is the action key (`CUT`, `FIND`, `X-FD`, `GO`) and `ENT/PLAY` only plays the sample, at its recorded pitch, as the manual has it (v2.0, pp. 38-48).
 
 ### Pass 3: Full Akai S1000 `F1-F8` Program, Response, Disk, and Master Tune Pages — COMPLETED
 - [x] **SELECT PROG (`SLCT`, `RESP`, `DISK`, `VOL-`, `VOL+`, `PLAY`):** Live `RESP` overrides (MIDI ch, Omni, polyphony 1..16, stereo pan, program #).

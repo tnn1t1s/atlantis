@@ -3,6 +3,8 @@
 
 #include <cmath>
 
+static const char* s1000SampleActionLabel (int page);
+
 namespace
 {
     constexpr float kPi = 3.14159265358979323846f;
@@ -2064,7 +2066,11 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
     // Softkey legends per mode (F1..F8)
     std::array<const char*, 8> fLabels { "KGRP", "SPAN", "FILT", "ENV-1", "ENV2", "SMP1", "OUT", "PTCH" };
     if (activeMode == Mode::EditSample)
+    {
         fLabels = { "SLCT", "REC1", "REC2", "TRIM", "LOOP", "REV", "TIME", "RATE" };
+        if (const char* action = s1000SampleActionLabel (activePage))
+            fLabels[7] = action;
+    }
     else if (activeMode == Mode::Disk)
         fLabels = { "LOAD", "SAVE", "VOL-", "VOL+", "CLR", "HDSK", "S900", "INFO" };
     else if (activeMode == Mode::Play)
@@ -2769,22 +2775,44 @@ void VirtualS950Editor::handleS1000Key (int id)
                 toggleRecording();
                 return;
             }
-            if (activeMode == Mode::EditSample
-                && (activePage == 5 || activePage == 6 || activePage == 7 || activePage == 8 || activePage == 9 || activePage == 10 || activePage == 14))
-            {
-                executeActiveSampleAction();
-                return;
-            }
-            else
+            /*
+             * On the S1000, ENT/PLAY plays and does nothing else. "By pressing the ENT/PLAY
+             * button, you can hear the effect of setting the start and end points. However,
+             * these changes will not be stored permanently until you press the CUT button"
+             * (manual v2.0, p. 38); the same on the loop page (p. 40), and after a stretch or
+             * a resample it "will replay the original sample" (pp. 47-48). What changes a
+             * sample is a soft key: CUT, FIND, X-FD, REV, GO. See handleS1000Softkey.
+             *
+             * In EDIT SAMPLE it is the sample that is heard, at the pitch it was recorded at,
+             * so the key played is the sample's own, brought inside the keygroup that holds it.
+             */
             {
                 const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
-                previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey();
+                const bool hasSpan = kg.lowKey <= kg.highKey && kg.lowKey > 0;
+                if (activeMode == Mode::EditSample && hasSpan && kg.sound != nullptr)
+                    previewNote = juce::jlimit (kg.lowKey, kg.highKey, static_cast<int> (std::round (kg.sound->rootPitch)));
+                else
+                    previewNote = hasSpan ? kg.lowKey : processor.getMidiTestKey();
                 processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
             }
             break;
         default: break;
     }
     repaint();
+}
+
+/// The EDIT SAMPLE pages that change the sample, and the name the S1000 gives the soft key that
+/// does it (manual v2.0, pp. 38-48). Null on a page with nothing to carry out.
+static const char* s1000SampleActionLabel (int page)
+{
+    switch (page)
+    {
+        case 6: case 7: return "CUT";
+        case 8:         return "FIND";
+        case 9:         return "X-FD";
+        case 10: case 14: return "GO";
+        default:        return nullptr;
+    }
 }
 
 void VirtualS950Editor::handleS1000Softkey (int fIdx)
@@ -2805,6 +2833,13 @@ void VirtualS950Editor::handleS1000Softkey (int fIdx)
     {
         // The S1000's EDIT SAMPLE soft keys (manual pp. 32-48): SLCT, REC1, REC2, then the
         // editing pages. REC1 and REC2 are panel pages 15 and 16, past the S950's 14.
+        // On a page that changes the sample, F8 is that page's action key (CUT, FIND, X-FD,
+        // GO) and not the way to RATE, which is reached from the other pages.
+        if (fIdx == 7 && s1000SampleActionLabel (activePage) != nullptr)
+        {
+            executeActiveSampleAction();
+            return;
+        }
         if      (fIdx == 0) selectModeAndPage (Mode::EditSample, 3);  // SLCT / PARA
         else if (fIdx == 1) selectModeAndPage (Mode::EditSample, 15); // REC1 record setup
         else if (fIdx == 2) selectModeAndPage (Mode::EditSample, 16); // REC2 arm and meter
