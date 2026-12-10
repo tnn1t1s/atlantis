@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 End-to-end Spotify Pedalboard test driving Mz950 Headless.vst3 via plain UTF-8 JSON
-raw_state with a classic 168 BPM Alex Reece / Pulp Fiction two-step beat.
+program (set_program) with a classic 168 BPM Alex Reece / Pulp Fiction two-step beat.
 
 Run with:
   uv run --with pedalboard --with mido python3 Headless/test_pedalboard_twostep.py
@@ -15,6 +15,10 @@ from pathlib import Path
 from mido import Message
 from pedalboard import load_plugin
 from pedalboard.io import AudioFile
+
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from s950_pedalboard import set_program  # noqa: E402
 
 
 def main():
@@ -89,8 +93,8 @@ def main():
     s950 = load_plugin(str(vst3_path))
     assert s950.is_instrument, "Mz950 Headless.vst3 should be recognized as an instrument"
 
-    # Push plain UTF-8 JSON directly into VST3 raw_state!
-    s950.raw_state = json.dumps(program).encode("utf-8")
+    # The JSON program goes inside the VST3 host's state envelope (issue #21)
+    set_program(s950, program)
 
     # Classic 4-bar 168 BPM Alex Reece / Pulp Fiction two-step MIDI pattern:
     # Step grid = 16th notes (0..63), bar = 1.4286 s, 16th = 0.08929 s
