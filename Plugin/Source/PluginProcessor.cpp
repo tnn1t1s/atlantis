@@ -1642,14 +1642,39 @@ bool VirtualS950Processor::reverseActiveSample (int keygroup)
     return true;
 }
 
-bool VirtualS950Processor::trimActiveSample (int keygroup, double startFrac, double endFrac)
+bool VirtualS950Processor::setSamplePlayRange (int keygroup, int startFrame, int endFrame)
 {
     if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
     {
         const int n = static_cast<int> (s.audio.size());
         if (n < 64) return false;
-        const int i0 = juce::jlimit (0, n - 32, static_cast<int> (std::llround (startFrac * n)));
-        const int i1 = juce::jlimit (i0 + 32, n, static_cast<int> (std::llround (endFrac * n)));
+        int from = startFrame >= 0 ? startFrame : s.playFrom;
+        int to   = endFrame   >= 0 ? endFrame   : s.playEnd();
+        from = juce::jlimit (0, n - 32, from);
+        to   = juce::jlimit (32, n, to);
+        if (startFrame >= 0) from = std::min (from, to - 32);   // the point being moved gives way
+        else                 to   = std::max (to, from + 32);
+        s.playFrom = from;
+        s.playTo   = to >= n ? 0 : to;
+        return true;
+    })) return false;
+
+    sendPatch();
+    ++editRevision;
+    return true;
+}
+
+bool VirtualS950Processor::trimActiveSample (int keygroup)
+{
+    if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
+    {
+        const int n = static_cast<int> (s.audio.size());
+        if (n < 64) return false;
+        const int i0 = juce::jlimit (0, n - 32, s.playFrom);
+        const int i1 = juce::jlimit (i0 + 32, n, s.playEnd());
+        if (i0 == 0 && i1 == n) return false;
+        s.playFrom = 0;
+        s.playTo   = 0;
         s.audio.assign (s.audio.begin() + i0, s.audio.begin() + i1);
         if (static_cast<int> (s.audioR.size()) == n)
             s.audioR.assign (s.audioR.begin() + i0, s.audioR.begin() + i1);

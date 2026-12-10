@@ -836,6 +836,45 @@ int main()
         check (e16.getActiveVoices() == 12, "S1000 16-voice engine sustains 12 simultaneous voices without stealing");
     }
 
+    // 11. Trim start and end points: a note begins at the start point and stops at the end
+    //     point, and the audio outside them is still there when the points are taken away.
+    {
+        const int sr = 44100;
+        std::vector<float> body (12000, 0.0f);
+        for (int i = 4000; i < 8000; ++i) body[static_cast<size_t> (i)] = 0.8f * std::sin (2.0 * 3.14159265358979 * 440.0 * i / sr);
+        for (int i = 8000; i < 12000; ++i) body[static_cast<size_t> (i)] = 0.8f * std::sin (2.0 * 3.14159265358979 * 880.0 * i / sr);
+
+        auto renderWith = [&] (int from, int to)
+        {
+            auto snd = std::make_shared<s950::Sound>();
+            snd->name = "TRIM"; snd->audio = body; snd->sourceRate = sr; snd->rootPitch = 60.0;
+            snd->playFrom = from; snd->playTo = to;
+            s950::KeygroupPatch kg;
+            kg.keygroupIndex = 0; kg.lowKey = 0; kg.highKey = 127; kg.sound = snd; kg.zoneFilter = 99;
+            auto pt = std::make_shared<s950::Patch>();
+            pt->name = "TRIM"; pt->keygroups.push_back (kg);
+            s950::Engine e (sr);
+            e.setPatch (pt);
+            e.noteOn (60, 127, 0);
+            std::vector<float> l (14000), r (14000);
+            for (int at = 0; at < 14000; at += 500) e.render (l.data() + at, r.data() + at, 500);
+            return l;
+        };
+        auto rms = [] (const std::vector<float>& x, int a, int b)
+        {
+            double acc = 0.0;
+            for (int i = a; i < b; ++i) acc += static_cast<double> (x[static_cast<size_t> (i)]) * x[static_cast<size_t> (i)];
+            return std::sqrt (acc / (b - a));
+        };
+
+        const auto whole = renderWith (0, 0);
+        const auto part  = renderWith (4000, 8000);
+        check (rms (whole, 500, 3500) < 0.001 && rms (whole, 9000, 11500) > 0.05,
+               "With no trim points the whole sample plays (silent lead-in, then to its end)");
+        check (rms (part, 500, 3500) > 0.05, "A note begins at the trim start point");
+        check (rms (part, 4600, 11500) < 0.001, "A note stops at the trim end point");
+    }
+
     if (failures > 0)
     {
         std::cerr << failures << " test(s) failed.\n";

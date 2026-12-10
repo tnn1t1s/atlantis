@@ -377,7 +377,10 @@ public:
     void  setSampleReplayMode (int keygroup, int mode); // 0=OneShot, 1=Looping, 2=Alternating
     void  setSampleNominalPitch (int keygroup, int midiNote);
     bool  reverseActiveSample (int keygroup);
-    bool  trimActiveSample (int keygroup, double startFrac, double endFrac);
+    /// Sets the sample's start and end points in frames (-1 leaves one as it is). Nothing is cut.
+    bool  setSamplePlayRange (int keygroup, int startFrame, int endFrame);
+    /// CUT: discards the audio outside the start and end points.
+    bool  trimActiveSample (int keygroup);
     bool  setSampleLoopRange (int keygroup, double loopStartFrac, double loopLenFrac, bool autoZeroCross);
     bool  crossfadeLoopActiveSample (int keygroup, int xfadeSamples);
     bool  resampleActiveSample (int keygroup, double rateRatio);
