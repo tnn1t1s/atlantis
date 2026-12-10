@@ -2792,8 +2792,27 @@ void VirtualS950Editor::handleS1000Key (int id)
     s1kTyped.clear();
     switch (id)
     {
-        case 10: if (haveField) setParamValue (field, pageParams[field].value + fieldStep (field)); break;   // +/<
-        case 11: if (haveField) setParamValue (field, pageParams[field].value - fieldStep (field)); break;   // -/>
+        /*
+         * +/< and -/> do not change the value. In a number they move the cursor across its
+         * digits, which sets how much one click of DATA is worth: "Use the +/< button to
+         * position the cursor at the left of a numeric field, and the -/> button to highlight
+         * digits to the right, one at a time" (manual v2.0, p. 18). In a signed field they
+         * give the sign.
+         */
+        case 10:                                                                                  // +/<
+        case 11:                                                                                  // -/>
+            if (! haveField) break;
+            if (isFrameField (pageParams[field].apvtsId))
+            {
+                const int top = juce::jmax (0, juce::String (static_cast<int> (pageParams[field].maxV)).length() - 1);
+                frameDigit = juce::jlimit (0, top, frameDigit + (id == 10 ? 1 : -1));
+            }
+            else if (pageParams[field].minV < 0.0)
+            {
+                const double mag = std::abs (pageParams[field].value);
+                setParamValue (field, id == 10 ? mag : -mag);
+            }
+            break;
         case 20:                                                                                  // MARK
             s1kHasMark  = true;
             s1kMarkMode = activeMode;
