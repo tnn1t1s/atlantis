@@ -45,6 +45,8 @@ All payload bytes after the 5-byte header (`F0 47 cc ff 48`) are transmitted as 
 | `X06` | `07h` | `PDATA` | Host -> S1000 | Write Program Header (full 150B or partial `[progLo, progHi, offLo, offHi, nibbles...]`: polyphony, loudness, pan, LFO1/LFO2, bend range, pos xfade) |
 | `X07` | `08h` | `RKDATA` | Host -> S1000 | Request Keygroup Header (`progLo, progHi, kgIdx`); replies with `KDATA (09h)` (150B nibble-encoded) |
 | `X08` | `09h` | `KDATA` | Host -> S1000 | Write Keygroup Header (full 150B or partial `[progLo, progHi, kgIdx, offLo, offHi, nibbles...]`: low/high key, 18dB filter cutoff, ENV1/ENV2 ADSR, ENV2->pitch, VXFADE, zone loudness/filter/pan/tune) |
+| `X08b` | `09h` | `KDATA` | Host -> S1000 | Keygroup tune offset (`KGTUNO`): offset 5 is the fraction in 256ths of a semitone, offset 6 the whole semitones, signed (-50..+50). Written to the keygroup's transpose and reported by `RKDATA` |
+| `X08c` | `09h` | `KDATA` | Host -> S1000 | A write changes the keygroup named by `kgIdx` and no other |
 | `X09` | `0Ah` | `RSDATA` | Host -> S1000 | Request Sample Header (`sampLo, sampHi`); replies with `SDATA (0Bh)` (150B nibble-encoded) |
 | `X10` | `0Bh` | `SDATA` | Host -> S1000 | Write Sample Header (nominal pitch, fine tune, playback mode, loop points) |
 | `X11` | `0Eh` | `RMDATA` | Host -> S1000 | Request Miscellaneous/Master Data; replies with `MDATA (0Fh)` |
@@ -53,6 +55,12 @@ All payload bytes after the 5-byte header (`F0 47 cc ff 48`) are transmitted as 
 | `X14` | `11h` | `DELK` | Host -> S1000 | Delete Keygroup (`progLo, progHi, kgIdx`), replies `REPLY (16h)` |
 | `X15` | `12h` | `DELS` | Host -> S1000 | Delete Sample (`sampLo, sampHi`), replies `REPLY (16h)` |
 | `X16` | `13h` | `SETEX` | Host -> S1000 | Set S1000 Exclusive Channel (`newCh`), replies `REPLY (16h)` |
+
+### Where a message is applied
+
+Played live (the Standalone, or a plugin in a host whose message thread is running), every SysEx message goes from the audio thread to the message thread, where the full handler applies it to the patch: a `KDATA` write changes the keygroup it names, and is heard on the next notes, within a timer tick (33 ms). The Standalone takes messages on the CoreMIDI port `Atlantis MIDI In` and sends replies on `Atlantis MIDI Out`. A message may be up to 1024 bytes; a longer one, or one that finds the queue full, is counted and logged.
+
+A host with no running message thread (Pedalboard), or one that says it is rendering offline, gets the audio-thread fast path instead: a cutoff, loudness or pan is applied at once, to the whole sampler.
 
 ---
 
@@ -82,9 +90,9 @@ Run `Headless/verify_pedalboard_sysex.py` against the compiled `Atlantis.compone
 | Test Suite | Passed / Total | Coverage % | Notes |
 |---|---|---|---|
 | Channel Voice & Mode MIDI (`M01–M14`, S950 p. 75 & S1000 p. 82) | `10 / 10` | **100.0%** | Note On/Off, Vel, Aftertouch, Pitch Bend, Mod Wheel, CC 7, CC 64 Sustain, CC 67 Soft, CC 123 All Notes Off |
-| Akai S1000 SysEx (`X01–X16`, `F0 47 cc ff 48 ... F7`) | `12 / 12` | **100.0%** | `RSTAT/STAT`, `RPLIST/PLIST`, `RSLIST/SLIST`, `RPDATA/PDATA`, `RKDATA/KDATA`, `RSDATA/SDATA`, `RMDATA/MDATA`, `DELP/DELK/DELS`, `SETEX`, `REPLY`, plus zero-alloc audio-thread fast-path |
+| Akai S1000 SysEx (`X01–X16`, `F0 47 cc ff 48 ... F7`) | `14 / 14` | **100.0%** | `RSTAT/STAT`, `RPLIST/PLIST`, `RSLIST/SLIST`, `RPDATA/PDATA`, `RKDATA/KDATA`, `RSDATA/SDATA`, `RMDATA/MDATA`, `DELP/DELK/DELS`, `SETEX`, `REPLY`, plus zero-alloc audio-thread fast-path |
 | Akai S900/S950 SysEx & SDS (`S01–S04`, `03h` / `7Eh`) | `4 / 4` | **100.0%** | S950 `PDATA`, `KDATA` (70B record), `SDATA`, and MIDI SDS (`F0 7E ... F7`) ACK |
-| **C++ Akai MIDI & SysEx Spec Suite Total** | **`26 / 26`** | **100.0%** | `Headless/test_midi_sysex.cpp` |
+| **C++ Akai MIDI & SysEx Spec Suite Total** | **`28 / 28`** | **100.0%** | `Headless/test_midi_sysex.cpp` |
 | **Spotify Pedalboard End-to-End — AU (`Atlantis.component`)** | **`6 / 6`** | **100.0%** | Raw `F0 47 ... F7` S1000 & S950 SysEx + CC 64 + CC 67 verified in rendered audio |
 | **Spotify Pedalboard End-to-End — VST3 (`Atlantis.vst3`)** | **`3 / 6`** | **50.0%** | Channel Voice MIDI 3/3 (100%); Pedalboard's VST3 host layer strips inbound SysEx (use AU for SysEx in Pedalboard) |
 

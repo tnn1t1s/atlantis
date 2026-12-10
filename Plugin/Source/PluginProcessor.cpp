@@ -539,12 +539,16 @@ VirtualS950Processor::~VirtualS950Processor()
 
 void VirtualS950Processor::timerCallback()
 {
+    timerTicks.fetch_add (1, std::memory_order_relaxed);
+
     if (engine != nullptr)
         engine->collectRetiredPatch();
 
     const int pc = pendingProgChange.exchange (-1, std::memory_order_relaxed);
     if (pc >= 0 && pc < programNames.size())
         selectProgram (pc);
+
+    applyQueuedSysEx();
 
     if (patchOwed)
         sendPatch();
@@ -609,11 +613,16 @@ void VirtualS950Processor::prepareToPlay (double sampleRate, int samplesPerBlock
         virtualMidiInput = juce::MidiInput::createNewDevice ("Atlantis MIDI In", &virtualMidiReceiver);
         if (virtualMidiInput != nullptr)
             virtualMidiInput->start();
+        if (virtualMidiOutput == nullptr)
+            virtualMidiOutput = juce::MidiOutput::createNewDevice ("Atlantis MIDI Out");
     }
    #endif
 
     // A new engine starts with glide off, whatever the parameter says; this makes the next
     // block tell it.
+    firstBlock        = true;
+    samplesSinceTimer = static_cast<juce::int64> (1) << 40;
+
     glidePosted  = -1;
     voicesPosted = -1;
     widePosted   = -1;
@@ -721,6 +730,20 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
 
     // Demo mode only (see Demo.h): the script's notes, at their samples, among the host's.
     demoTap.addDueMidi (midi, count);
+
+    /*
+     * Is there a message thread running the timer? Counted in audio rather than by the clock:
+     * a tick seen between two blocks sets the count to zero, and every block adds its length.
+     * The first block after prepareToPlay proves nothing - the ticks before it happened while
+     * the host was loading - so it only notes where the counter stands.
+     */
+    {
+        const auto ticks = timerTicks.load (std::memory_order_relaxed);
+        if (ticks != timerTicksSeen && ! firstBlock)
+            samplesSinceTimer = 0;
+        timerTicksSeen = ticks;
+        firstBlock     = false;
+    }
 
     // Drain Standalone CoreMIDI virtual input ("Atlantis MIDI In") into this block's MIDI buffer
     {
@@ -832,20 +855,39 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
         {
             const auto edit = akai::sysex::inspectFastRealtimeEdit (
                 m.getSysExData(), static_cast<size_t> (m.getSysExDataSize()), -1);
+
+            /*
+             * Played live, the message goes to the message thread and the full handler, which
+             * writes the keygroup it names and nothing else. Only what is not part of the
+             * patch is done here as well: the voice count and the MIDI channel.
+             *
+             * That needs the timer, and not every host runs one: Pedalboard renders with no
+             * message loop and does not say it is offline. So "live" has to be seen - see
+             * samplesSinceTimer. Until it is, the message is applied here and now as far as
+             * that can be done without allocating: a cutoff or a loudness, for the whole
+             * sampler. It is queued all the same, marked, so that a timer that does turn up
+             * writes the keygroup and takes the whole-sampler stand-in away again.
+             */
+            const bool live = ! isNonRealtime()
+                           && samplesSinceTimer < static_cast<juce::int64> (getSampleRate() * 0.5);
+
             if (edit.valid)
             {
-                if (edit.hasCutoff)
-                    sysexCutoffOverride.store (static_cast<float> (edit.cutoffValue - 99), std::memory_order_relaxed);
-                if (edit.hasLoudness)
+                if (! live)
                 {
-                    const float dbScale = std::pow (10.0f, static_cast<float> (edit.loudnessDb) / 40.0f);
-                    sysexGainScale.store (juce::jlimit (0.05f, 2.0f, dbScale), std::memory_order_relaxed);
-                    engine->gain.store ((gainParameter != nullptr ? gainParameter->load() : 0.7f)
-                                        * sysexGainScale.load (std::memory_order_relaxed),
-                                        std::memory_order_relaxed);
+                    if (edit.hasCutoff)
+                        sysexCutoffOverride.store (static_cast<float> (edit.cutoffValue - 99), std::memory_order_relaxed);
+                    if (edit.hasLoudness)
+                    {
+                        const float dbScale = std::pow (10.0f, static_cast<float> (edit.loudnessDb) / 40.0f);
+                        sysexGainScale.store (juce::jlimit (0.05f, 2.0f, dbScale), std::memory_order_relaxed);
+                        engine->gain.store ((gainParameter != nullptr ? gainParameter->load() : 0.7f)
+                                            * sysexGainScale.load (std::memory_order_relaxed),
+                                            std::memory_order_relaxed);
+                    }
+                    if (edit.hasPan)
+                        engine->stereoPanBias.store (static_cast<float> (edit.panMinus50_50) / 50.0f, std::memory_order_relaxed);
                 }
-                if (edit.hasPan)
-                    engine->stereoPanBias.store (static_cast<float> (edit.panMinus50_50) / 50.0f, std::memory_order_relaxed);
                 if (edit.hasPolyphony)
                 {
                     engine->setVoiceLimit (edit.polyphony, at);
@@ -856,6 +898,27 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
                 if (edit.hasOmni)
                     midiOmni.store (edit.omni, std::memory_order_relaxed);
                 midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
+            }
+
+            if (! isNonRealtime())
+            {
+                const int sz   = m.getRawDataSize();
+                const int w    = sysexWrite.load (std::memory_order_relaxed);
+                const int next = (w + 1) % SysExQueueSize;
+                if (sz <= 0 || sz > RawMidiBytes || next == sysexRead.load (std::memory_order_acquire))
+                {
+                    // With no timer to empty it the queue fills, and that is not a loss:
+                    // the message was applied above.
+                    if (live)
+                        midiDropped.fetch_add (1, std::memory_order_relaxed);
+                }
+                else
+                {
+                    std::memcpy (sysexQueue[w].data, m.getRawData(), static_cast<size_t> (sz));
+                    sysexQueue[w].len        = static_cast<uint16_t> (sz);
+                    sysexQueue[w].standInSet = ! live && edit.valid;
+                    sysexWrite.store (next, std::memory_order_release);
+                }
             }
             continue;
         }
@@ -1022,6 +1085,8 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
     for (const auto& t : trimControls)
         if (t.value != nullptr)
             (engine->trims.*(t.target)).store (t.value->load(), std::memory_order_relaxed);
+
+    samplesSinceTimer = juce::jmin (samplesSinceTimer + count, static_cast<juce::int64> (1) << 40);
 
     // Apply real-time Akai SysEx cutoff override if active (from S950/S1000 KDATA SysEx)
     const float sxCut = sysexCutoffOverride.load (std::memory_order_relaxed);
@@ -2565,6 +2630,75 @@ void VirtualS950Processor::selectProgram (int index)
 }
 
 // ---------------------------------------------------------- editing the programme
+
+void VirtualS950Processor::applyQueuedSysEx()
+{
+    // A message that would not fit, or found a queue full, was counted where it was dropped.
+    // Said here, once per burst, so that it is not lost without a word.
+    const int dropped = midiDropped.load (std::memory_order_relaxed);
+    if (dropped != midiDroppedReported)
+    {
+        juce::Logger::writeToLog ("Atlantis: " + juce::String (dropped - midiDroppedReported)
+                                  + " MIDI message(s) dropped: over " + juce::String (RawMidiBytes)
+                                  + " bytes, or the queue was full");
+        midiDroppedReported = dropped;
+    }
+
+    int r = sysexRead.load (std::memory_order_relaxed);
+    const int w = sysexWrite.load (std::memory_order_acquire);
+    if (r == w)
+        return;
+
+    akai::sysex::SamplerState st;
+    st.patch            = &patch;
+    st.exclusiveChannel = sysexExChannel.load (std::memory_order_relaxed);
+    st.midiBaseChannel  = midiBaseChannel.load (std::memory_order_relaxed);
+    st.midiOmni         = midiOmni.load (std::memory_order_relaxed);
+    st.masterTranspose  = masterTransposeSt.load (std::memory_order_relaxed);
+    for (const auto& name : programNames)
+        st.programNames.push_back (name.toStdString());
+
+    const int transposeBefore = st.masterTranspose;
+    bool mutated = false;
+    std::vector<uint8_t> reply;
+
+    while (r != w)
+    {
+        const auto& slot = sysexQueue[r];
+        r = (r + 1) % SysExQueueSize;
+
+        st.patchMutated = false;
+        if (akai::sysex::handleMessage (slot.data, slot.len, st, reply))
+        {
+            if (slot.standInSet)
+            {
+                // The audio thread applied this one to the whole sampler because it had not
+                // yet seen a timer. The keygroup has it now, so the stand-in goes.
+                const auto edit = akai::sysex::inspectFastRealtimeEdit (slot.data, slot.len, -1);
+                if (edit.hasCutoff)   sysexCutoffOverride.store (-1000.0f, std::memory_order_relaxed);
+                if (edit.hasLoudness) sysexGainScale.store (1.0f, std::memory_order_relaxed);
+                if (edit.hasPan && engine != nullptr)
+                    engine->stereoPanBias.store (0.0f, std::memory_order_relaxed);
+            }
+            mutated = mutated || st.patchMutated;
+            if (! reply.empty() && virtualMidiOutput != nullptr)
+                virtualMidiOutput->sendMessageNow (juce::MidiMessage (reply.data(), static_cast<int> (reply.size())));
+        }
+    }
+    sysexRead.store (r, std::memory_order_release);
+
+    sysexExChannel.store (st.exclusiveChannel, std::memory_order_relaxed);
+    midiBaseChannel.store (st.midiBaseChannel, std::memory_order_relaxed);
+    midiOmni.store (st.midiOmni, std::memory_order_relaxed);
+    if (st.masterTranspose != transposeBefore)
+        setMasterTranspose (st.masterTranspose);
+
+    if (mutated)
+    {
+        sendPatch();
+        ++editRevision;
+    }
+}
 
 void VirtualS950Processor::sendPatch()
 {

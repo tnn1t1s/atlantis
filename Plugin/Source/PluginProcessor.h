@@ -647,12 +647,23 @@ private:
     std::atomic<int>     previewWrite { 0 };
     std::atomic<int>     previewRead  { 0 };
 
-    // Standalone CoreMIDI virtual input port ("Atlantis MIDI In") + lock-free SPSC raw MIDI/SysEx queue
-    struct RawMidiSlot { uint8_t data[256] {}; uint16_t len = 0; };
+    /*
+     * The Standalone's own MIDI ports: "Atlantis MIDI In" for notes and SysEx, "Atlantis MIDI Out"
+     * for the replies to SysEx. The CoreMIDI thread writes each message into a lock-free queue
+     * that the audio thread drains at the top of processBlock.
+     *
+     * A slot holds 1024 bytes: a whole S1000 programme, keygroup or sample header (150 bytes,
+     * 300 as nibbles, plus its frame) and any Sample Dump Standard packet (127). A longer message,
+     * or one arriving when the queue is full, is counted in midiDropped rather than vanishing.
+     */
+    static constexpr int RawMidiBytes = 1024;
+    struct RawMidiSlot { uint8_t data[RawMidiBytes] {}; uint16_t len = 0; bool standInSet = false; };
     static constexpr int ExtMidiQueueSize = 128;
     RawMidiSlot          extMidiQueue[ExtMidiQueueSize] {};
     std::atomic<int>     extMidiWrite { 0 };
     std::atomic<int>     extMidiRead  { 0 };
+    std::atomic<int>     midiDropped  { 0 };
+    int                  midiDroppedReported = 0;
 
     struct VirtualMidiReceiver final : public juce::MidiInputCallback
     {
@@ -661,17 +672,43 @@ private:
         void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& msg) override
         {
             const int sz = msg.getRawDataSize();
-            if (sz <= 0 || sz > 256) return;
+            if (sz <= 0) return;
             const int w = owner.extMidiWrite.load (std::memory_order_relaxed);
             const int next = (w + 1) % ExtMidiQueueSize;
-            if (next == owner.extMidiRead.load (std::memory_order_acquire)) return;
+            if (sz > RawMidiBytes || next == owner.extMidiRead.load (std::memory_order_acquire))
+            {
+                owner.midiDropped.fetch_add (1, std::memory_order_relaxed);
+                return;
+            }
             std::memcpy (owner.extMidiQueue[w].data, msg.getRawData(), static_cast<size_t> (sz));
             owner.extMidiQueue[w].len = static_cast<uint16_t> (sz);
             owner.extMidiWrite.store (next, std::memory_order_release);
         }
     };
-    VirtualMidiReceiver              virtualMidiReceiver { *this };
-    std::unique_ptr<juce::MidiInput> virtualMidiInput;
+    VirtualMidiReceiver               virtualMidiReceiver { *this };
+    std::unique_ptr<juce::MidiInput>  virtualMidiInput;
+    std::unique_ptr<juce::MidiOutput> virtualMidiOutput;
+
+    /*
+     * SysEx on its way from the audio thread to the message thread.
+     *
+     * The full Akai handler (akai::sysex::handleMessage) copies the patch and builds a reply, so
+     * it allocates and cannot run where the audio does. processBlock puts each SysEx message
+     * here and the timer applies them, in order, to `patch` - the same road an edit from the
+     * front panel takes - so a keygroup's envelope written over MIDI is heard on the next notes.
+     */
+    static constexpr int SysExQueueSize = 64;
+    RawMidiSlot          sysexQueue[SysExQueueSize] {};
+    std::atomic<int>     sysexWrite { 0 };
+    std::atomic<int>     sysexRead  { 0 };
+    void applyQueuedSysEx();
+
+    // How the audio thread learns whether a message thread is there to hand SysEx to: the
+    // timer counts its ticks, and processBlock counts the audio since it last saw one.
+    std::atomic<juce::uint32> timerTicks { 0 };
+    juce::uint32              timerTicksSeen    = 0;                              // audio thread
+    juce::int64               samplesSinceTimer = static_cast<juce::int64> (1) << 40;
+    bool                      firstBlock        = true;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VirtualS950Processor)
 };
