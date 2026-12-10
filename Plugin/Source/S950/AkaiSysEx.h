@@ -455,6 +455,12 @@ namespace akai::sysex
                         const auto& kg = (*st.patch)->keygroups[static_cast<size_t> (clamped)];
                         hdr[3]  = static_cast<uint8_t> (kg.lowKey);
                         hdr[4]  = static_cast<uint8_t> (kg.highKey);
+                        {
+                            // KGTUNO: the fraction of a semitone in 256ths, then whole semitones, signed
+                            const double whole = std::floor (kg.zoneTranspose);
+                            hdr[5] = static_cast<uint8_t> (std::min (255L, std::lround ((kg.zoneTranspose - whole) * 256.0)));
+                            hdr[6] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50.0, std::min (50.0, whole))));
+                        }
                         hdr[7]  = static_cast<uint8_t> (kg.zoneFilter);
                         hdr[8]  = static_cast<uint8_t> (static_cast<int8_t> (kg.keyToFilter));
                         hdr[9]  = static_cast<uint8_t> (static_cast<int8_t> (kg.velToFilter));
@@ -492,6 +498,9 @@ namespace akai::sysex
                             const uint8_t b = decoded[i];
                             if      (f == 3)  kg.lowKey            = std::min (127, static_cast<int> (b));
                             else if (f == 4)  kg.highKey           = std::min (127, static_cast<int> (b));
+                            else if (f == 5)  kg.zoneTranspose     = std::floor (kg.zoneTranspose) + static_cast<double> (b) / 256.0;
+                            else if (f == 6)  kg.zoneTranspose     = static_cast<double> (std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b)))))
+                                                                   + (kg.zoneTranspose - std::floor (kg.zoneTranspose));
                             else if (f == 7)  kg.zoneFilter        = std::min (99, static_cast<int> (b));
                             else if (f == 8)  kg.keyToFilter       = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
                             else if (f == 9)  kg.velToFilter       = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
