@@ -1,4 +1,8 @@
 #include "PluginEditor.h"
+#if JucePlugin_Build_Standalone
+ #include <juce_audio_utils/juce_audio_utils.h>
+ #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+#endif
 #include "Lcd/PixelLcd.h"
 
 #include <cmath>
@@ -212,6 +216,17 @@ VirtualS950Editor::Palette VirtualS950Editor::activePalette() const
 VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
+   #if JucePlugin_Build_Standalone
+    /*
+     * JUCE's standalone wrapper mutes the input and shows "Audio input is muted to avoid
+     * feedback loop" across the top of the window. Atlantis never passes its input to its
+     * output: the input feeds the record meter and the recorder only, and the recorder takes
+     * it only while armed. So there is no loop to guard against, and the wrapper's mute is
+     * switched off, which also removes the bar. Null when hosted as a plugin.
+     */
+    if (auto* holder = juce::StandalonePluginHolder::getInstance())
+        holder->getMuteInputValue().setValue (false);
+   #endif
     modeKeys = {{
         { Mode::Play,        "PLAY",   "",       true,  false, {} },
         { Mode::Rec,         "REC",    "",       true,  false, {} },
@@ -864,6 +879,43 @@ double VirtualS950Editor::fieldStep (size_t idx) const
     if (idx >= pageParams.size()) return 1.0;
     if (isFrameField (pageParams[idx].apvtsId)) return std::pow (10.0, frameDigit);
     return pageParams[idx].maxV <= 2.5 ? 0.05 : 1.0;
+}
+
+/**
+ * One click of the S1000's CURSOR knob. In a number the digits are highlighted one at a time
+ * from the left, and after the last digit the cursor goes to the next field; DATA changes the
+ * highlighted digit (manual v2.0, pp. 19-20). Turning back retraces the same path.
+ */
+void VirtualS950Editor::turnS1000Cursor (int dir)
+{
+    if (pageParams.empty() || dir == 0) return;
+    const int count = static_cast<int> (pageParams.size());
+    auto topDigit = [this] (int idx)
+    {
+        const auto& p = pageParams[static_cast<size_t> (idx)];
+        return isFrameField (p.apvtsId) ? juce::jmax (0, juce::String (static_cast<int> (p.maxV)).length() - 1) : 0;
+    };
+    selectedParamIdx = juce::jlimit (0, count - 1, selectedParamIdx);
+    if (dir > 0)
+    {
+        if (frameDigit > 0) --frameDigit;
+        else
+        {
+            selectedParamIdx = (selectedParamIdx + 1) % count;
+            frameDigit = topDigit (selectedParamIdx);
+        }
+    }
+    else
+    {
+        if (frameDigit < topDigit (selectedParamIdx)) ++frameDigit;
+        else
+        {
+            selectedParamIdx = (selectedParamIdx - 1 + count) % count;
+            frameDigit = 0;
+        }
+    }
+    s1kTyped.clear();
+    repaint();
 }
 
 void VirtualS950Editor::putCursorOnTopDigit()
@@ -2805,7 +2857,19 @@ void VirtualS950Editor::handleS1000Key (int id)
 
         // Digits type a value into the field under the cursor, up to three of them; the value
         // takes effect as typed and is clamped to the field's range.
-        if (s1kTyped.length() >= (isFrameField (pageParams[field].apvtsId) ? 7 : 3)) s1kTyped.clear();
+        if (isFrameField (pageParams[field].apvtsId))
+        {
+            // "The digit is entered at the rightmost highlighted position, and the cursor
+            // moves one position to the right" (manual v2.0, p. 19).
+            const auto place = static_cast<long long> (std::llround (std::pow (10.0, frameDigit)));
+            const auto value = static_cast<long long> (std::llround (pageParams[field].value));
+            const auto old   = (value / place) % 10;
+            setParamValue (field, static_cast<double> (value + (id - old) * place));
+            frameDigit = juce::jmax (0, frameDigit - 1);
+            repaint();
+            return;
+        }
+        if (s1kTyped.length() >= 3) s1kTyped.clear();
         s1kTyped << id;
         const double sign = pageParams[field].value < 0.0 ? -1.0 : 1.0;
         setParamValue (field, sign * s1kTyped.getDoubleValue());
@@ -2820,16 +2884,17 @@ void VirtualS950Editor::handleS1000Key (int id)
          * +/< and -/> do not change the value. In a number they move the cursor across its
          * digits, which sets how much one click of DATA is worth: "Use the +/< button to
          * position the cursor at the left of a numeric field, and the -/> button to highlight
-         * digits to the right, one at a time" (manual v2.0, p. 18). In a signed field they
-         * give the sign.
+         * digits to the right, one at a time" (manual v2.0, p. 19). So +/< goes to the
+         * leftmost digit in one press and -/> steps right. In a signed field they give the
+         * sign.
          */
         case 10:                                                                                  // +/<
         case 11:                                                                                  // -/>
             if (! haveField) break;
             if (isFrameField (pageParams[field].apvtsId))
             {
-                const int top = juce::jmax (0, juce::String (static_cast<int> (pageParams[field].maxV)).length() - 1);
-                frameDigit = juce::jlimit (0, top, frameDigit + (id == 10 ? 1 : -1));
+                if (id == 10) putCursorOnTopDigit();
+                else          frameDigit = juce::jmax (0, frameDigit - 1);
             }
             else if (pageParams[field].minV < 0.0)
             {
@@ -3295,14 +3360,7 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
 
         if (s1kCursorWheelRect.contains (pt) && ! pageParams.empty())
         {
-            // CURSOR moves from field to field. Which digit DATA steps by is chosen with +/<
-            // and -/>, and is kept from one sample position to the next.
-            const int digit = frameDigit;
-            selectedParamIdx = (selectedParamIdx + 1) % static_cast<int> (pageParams.size());
-            putCursorOnTopDigit();
-            frameDigit = juce::jmin (digit, frameDigit);
-            s1kTyped.clear();
-            repaint();
+            turnS1000Cursor (+1);
             return;
         }
 
@@ -3569,6 +3627,17 @@ void VirtualS950Editor::mouseUp (const juce::MouseEvent&)
 
 void VirtualS950Editor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
+    // The scroll wheel over the S1000's CURSOR knob turns it, either way.
+    if (isS1000Model() && s1kCursorWheelRect.contains (e.getPosition()))
+    {
+        cursorScroll += wheel.deltaY;
+        if (std::abs (cursorScroll) >= 0.05f)
+        {
+            turnS1000Cursor (cursorScroll < 0.0f ? +1 : -1);
+            cursorScroll = 0.0f;
+        }
+        return;
+    }
     const bool onWheel = isS1000Model() ? s1kDataWheelRect.contains (e.getPosition())
                                         : jogRect.contains (e.getPosition());
     if (onWheel && ! pageParams.empty())

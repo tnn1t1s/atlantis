@@ -948,17 +948,21 @@ namespace s950::headless
                                            float outputDrive,
                                            double bendRange,
                                            double masterTuneCents,
-                                           const s950::Trims& trims)
+                                           const s950::Trims& trims,
+                                           const std::string& model = "s950")
     {
+        // The model decides the panel and the filter the program is played through, so a
+        // program saved from the S1000 has to say so or it comes back as an S950.
+        const bool s1000 = (model == "s1000");
         std::ostringstream os;
         os << std::fixed << std::setprecision (3);
         os << "{\n";
         os << "  \"schema_version\": \"2.0.0\",\n";
-        os << "  \"model\": \"s950\",\n";
+        os << "  \"model\": \"" << (s1000 ? "s1000" : "s950") << "\",\n";
         os << "  \"hardware\": {\n";
         os << "    \"sample_rate_hz\": " << static_cast<int> (std::llround (sampleRate)) << ",\n";
         os << "    \"output_gain\": " << outputGain << ",\n";
-        os << "    \"filter_topology\": \"mf6_analog_36db_lowpass\",\n";
+        os << "    \"filter_topology\": \"" << (s1000 ? "digital_18db_lowpass" : "mf6_analog_36db_lowpass") << "\",\n";
         os << "    \"dac_mode\": \"" << (dacMode == 1 ? "zoh" : "linear") << "\",\n";
         os << "    \"dac_oversample\": " << dacOversample << ",\n";
         os << "    \"filter_saturation\": " << filterSat << ",\n";

@@ -1373,7 +1373,7 @@ bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& e
         jsonDacOversample.load (std::memory_order_relaxed),
         jsonFilterSaturation.load (std::memory_order_relaxed),
         jsonOutputDrive.load (std::memory_order_relaxed),
-        bend, 0.0, currentTrims);
+        bend, 0.0, currentTrims, activeModelName.toStdString());
 
     if (! file.replaceWithText (jsonOut))
     {
@@ -1448,7 +1448,7 @@ bool VirtualS950Processor::importWavFile (const juce::File& file, juce::String& 
         jsonDacMode.load(), jsonDacOversample.load(),
         jsonFilterSaturation.load(), jsonOutputDrive.load(),
         bendRangeParameter != nullptr ? static_cast<double> (bendRangeParameter->load()) : 2.0,
-        0.0, currentTrims);
+        0.0, currentTrims, activeModelName.toStdString());
 
     ++editRevision;
     diskGeneration.fetch_add (1, std::memory_order_relaxed);
