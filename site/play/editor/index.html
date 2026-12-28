@@ -161,7 +161,7 @@ const STEPS=[["Start with a loop that's too short",'The loop catches only a fift
 ['Find the one that lines up','The Reese is two tones slightly out of tune with each other, and at 21,088 samples one goes round 27 times and the other 28, so they come back together right as it loops.',{to:30592},'hold'],
 ["Try it closer to Ray's","Ray Keith's loop on Terrorist is off from that. His restarts about seven tenths of the way through, but he still gets the swell, and the wobble is probably a bit heavier for it.",{to:24705},'hold'],
 ["Go back to the full cycle and play the line",'The full cycle locks in, and it leaves room for more on top in a modern d&b mix.',{to:30592},'line'],
-['Layer the drums','One bar of drums, repitched to fit the tempo and turned down 3 dB. We played these with public domain recordings of a real kit.',{amen:true},'line']];
+['Layer the drums','One bar of drums, repitched to fit the tempo and turned down 3 dB. It is a plain two-step, made with public domain recordings of a real kit.',{amen:true},'line']];
 function plan(){const p=$('plan');clearTimeout(timer);if(mode==='off'){p.innerHTML='<h2>The guide is off</h2><p style="margin:.5em 0 0">The sampler is all yours. Switch to Steps to build the Terrorist bass one move at a time, or Run to watch it happen.</p>';return}
  if(own){p.innerHTML='<h2>Your own sample</h2><p style="margin:.5em 0 0">The steps are set up for the note this page opens with. Reload the page to follow them.</p>';return}
  if(step>=STEPS.length){p.innerHTML="<h2>That's the whole bass</h2><p style=\"margin:.5em 0\">Change anything you like, or open a sample of your own.</p><button id=\"again\">Start over</button>";$('again').onclick=()=>{step=0;plan()};return}

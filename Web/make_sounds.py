@@ -83,17 +83,15 @@ def drums(library):
         return 1.7 * y * np.where(t < .035, 1, np.exp(-(t - .035) / .042))
 
     snare = lambda v: hit("snare", f"snare_center_vl{v}", (("lofi", .9), ("snaremic", .55), ("mid", .7)))
-    ride = lambda v, r: hit("ride", f"ride_ride_vl{v}_rr{r}", (("lofi", .85), ("mid", 1.35)))
-    hat = lambda v, r: hit("hh", f"hh_half_vl{v}_rr{r}", (("lofi", .5), ("mid", .8)))
-    pedal = lambda v, r: hit("hh", f"hh_closed_vl{v}_rr{r}", (("lofi", .7), ("mid", .7)))
+    hat = lambda v, r: hit("hh", f"hh_closed_vl{v}_rr{r}", (("lofi", 1.6), ("mid", 2.6)))
 
-    # (sixteenth, how late in milliseconds, level, sound). The backbeat sits back, the ghost notes lean in.
+    # A two-step: kick on 1 and the "and" of 3, snare on 2 and 4, hats on every "and".
+    # (sixteenth, how late in milliseconds, level, sound)
     def bar(k):
         r = lambda i: (i + k) % 4 + 1
-        return [(0, 0, 1, kick(4, r(0))), (3, 5, .62, kick(3, r(1))), (6, -3, .8, kick(3, r(2))), (10, 3, .95, kick(4, r(3))),
-                (4, 9, 1, snare(33 + k)), (7, -4, 1.5, snare(8 + k)), (9, 2, 1.6, snare(10 + k)), (12, 11, 1, snare(35 - k)), (14, -5, 1.3, snare(6 + k)), (15, 3, 1.4, snare(13 + k)),
-                *[(s, d, g, ride(v, r(s // 2))) for s, d, g, v in ((0, 0, .8, 3), (2, 4, .6, 2), (4, 2, .75, 3), (6, -2, .6, 2), (8, 1, .8, 3), (10, 5, .6, 2), (12, 3, .75, 3))],
-                (14, 2, .75, hat(3, r(1))), (8, 0, .5, pedal(2, r(2)))]
+        return [(0, 0, 1, kick(4, r(0))), (10, 2, .92, kick(4, r(1))),
+                (4, 4, 1, snare(34 + k % 2)), (12, 5, 1, snare(35 + k % 2)),
+                *[(s, d, g, hat(3, r(s // 4))) for s, d, g in ((2, 1, .9), (6, 3, 1), (10, 0, .85), (14, 3, 1))]]
 
     x = np.zeros(BAR * 4 + SR * 6)
     for k in range(3):
@@ -102,7 +100,7 @@ def drums(library):
     # Worked the way a break on an old record has been: squeezed, driven a little, no deep lows or air.
     desk = Pedalboard([HighpassFilter(70), HighpassFilter(55), PeakFilter(125, 4, .9), PeakFilter(420, -2, .8), Compressor(-17, 2.5, 8, 60), Distortion(5),
                        PeakFilter(3400, 2, .8), HighShelfFilter(7000, 5), LowpassFilter(15000)])
-    y = desk(peak(x).astype("f4"), SR)[BAR * 2:BAR * 3]          # the third bar, with the second one's cymbals still ringing
+    y = desk(peak(x).astype("f4"), SR)[BAR * 2:BAR * 3]          # the third bar, with the second one still ringing
     f = 90; y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f)
     return y
 
