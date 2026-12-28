@@ -84,12 +84,21 @@ Until Apple Developer ID signing and notarization are enabled, macOS Gatekeeper 
    git tag vX.Y.Z
    git push origin main --tags
    ```
-3. `.github/workflows/release.yml` runs on `macos-15` (arm64):
-   - Checks out Atlantis + JUCE `8.0.15`
-   - Runs `make -C Headless all test`
-   - Builds Release `VirtualS950_Standalone`, `VirtualS950_AU`, and `VirtualS950_VST3`
-   - Builds `dist/Atlantis-macOS-arm64.pkg` and `dist/Atlantis-macOS-arm64.zip`
-   - Publishes the GitHub Release with `.pkg`, `.zip`, and `SHA256SUMS.txt` attached.
+3. `.github/workflows/release.yml` builds everything, then publishes one GitHub Release with these files:
+
+   | File | Contents |
+   | :--- | :--- |
+   | `Atlantis-macOS-arm64.pkg` | Installer: standalone app, Atlantis Editor, Audio Unit, VST3 |
+   | `Atlantis-macOS-arm64.zip` | The same bundles without an installer |
+   | `Atlantis-cli-macOS-arm64.tar.gz` | Command-line renderer and disk inspectors |
+   | `Atlantis-linux-x86_64.tar.gz`, `Atlantis-linux-aarch64.tar.gz` | Standalone app, VST3, LV2 and the command-line tools |
+   | `SHA256SUMS.txt` | Checksums for all of the above |
+
+If any build fails, nothing is published. A tag with a hyphen, such as `v1.0.0-beta.1`, is published as a
+pre-release. The `latest` download URLs above skip pre-releases, so the website's button needs a tag without one.
+
+To try the builds without releasing, run the workflow by hand from the Actions tab: it builds the same files and
+attaches them to the run.
 
 To build the installer locally on macOS (without `sudo`):
 

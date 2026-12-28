@@ -1,4 +1,4 @@
-name: Release macOS (arm64)
+name: Release
 
 on:
   push:
@@ -49,10 +49,10 @@ jobs:
             -DATLANTIS_INSTALL_AFTER_BUILD=OFF \
             -DJUCE_PATH="${{ github.workspace }}/JUCE"
 
-      - name: Build Standalone, AU, and VST3
+      - name: Build Standalone, AU, VST3 and Atlantis Editor
         run: |
           cmake --build atlantis/Plugin/build --config Release \
-            --target VirtualS950_Standalone VirtualS950_AU VirtualS950_VST3 \
+            --target VirtualS950_Standalone VirtualS950_AU VirtualS950_VST3 AtlantisMESA \
             -j "$(sysctl -n hw.ncpu)"
 
       - name: Build .pkg installer and .zip fallback
@@ -71,23 +71,102 @@ jobs:
           test -d /tmp/atlantis_pkg_verify/Atlantis-Standalone.pkg
           test -d /tmp/atlantis_pkg_verify/Atlantis-AU.pkg
           test -d /tmp/atlantis_pkg_verify/Atlantis-VST3.pkg
+          test -d /tmp/atlantis_pkg_verify/Atlantis-MESA.pkg
           rm -rf /tmp/atlantis_pkg_verify
+
+      - name: Collect the command-line renderer
+        run: |
+          mkdir -p cli/Atlantis-cli-macOS-arm64
+          cp atlantis/Headless/{s950_render,s950_disk_inspect,s1000_disk_inspect} cli/Atlantis-cli-macOS-arm64/
+          cp atlantis/LICENSE atlantis/THIRD_PARTY_NOTICES.md cli/Atlantis-cli-macOS-arm64/
+          tar -C cli -czf atlantis/dist/Atlantis-cli-macOS-arm64.tar.gz Atlantis-cli-macOS-arm64
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Atlantis-macOS-arm64
+          if-no-files-found: error
           path: |
             atlantis/dist/Atlantis-macOS-arm64.pkg
             atlantis/dist/Atlantis-macOS-arm64.zip
-            atlantis/dist/SHA256SUMS.txt
+            atlantis/dist/Atlantis-cli-macOS-arm64.tar.gz
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  # Built on the oldest Ubuntu runner so that the binaries also start on newer systems.
+  build-linux:
+    name: Build & Package Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64,  runner: ubuntu-22.04 }
+          - { arch: aarch64, runner: ubuntu-22.04-arm }
+
+    steps:
+      - name: Check out Atlantis
+        uses: actions/checkout@v4
+        with:
+          path: atlantis
+
+      - name: Check out JUCE (${{ env.JUCE_REF }})
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: ${{ env.JUCE_REF }}
+          path: JUCE
+          fetch-depth: 1
+
+      - name: Install build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libfreetype6-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev
+
+      - name: Run Headless C++ tests
+        run: make -C atlantis/Headless CXX=g++ LDLIBS="-static-libstdc++ -static-libgcc" all test
+
+      - name: Build Standalone, VST3 and LV2
+        run: |
+          cmake -S atlantis/Plugin -B atlantis/Plugin/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DATLANTIS_INSTALL_AFTER_BUILD=OFF \
+            -DJUCE_PATH="${{ github.workspace }}/JUCE"
+          cmake --build atlantis/Plugin/build \
+            --target VirtualS950_Standalone VirtualS950_VST3 VirtualS950_LV2
+
+      - name: Package
+        run: atlantis/scripts/build_linux_tar.sh
+
+      - name: Load the packaged plugin and render with it
+        run: |
+          pip install pedalboard mido numpy
+          mkdir unpacked && tar -C unpacked -xzf atlantis/dist/Atlantis-linux-*.tar.gz
+          python3 atlantis/scripts/check_plugin_matches_engine.py unpacked/Atlantis-linux-*
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Atlantis-linux-${{ matrix.arch }}
+          if-no-files-found: error
+          path: atlantis/dist/Atlantis-linux-*.tar.gz
+
+  publish:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos-arm64, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      # A tag with a hyphen (v1.0.0-beta.1) is a pre-release. GitHub's "latest" download links,
+      # which the website uses, skip pre-releases.
+      - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: |
-            atlantis/dist/Atlantis-macOS-arm64.pkg
-            atlantis/dist/Atlantis-macOS-arm64.zip
-            atlantis/dist/SHA256SUMS.txt
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: dist/*
