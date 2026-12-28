@@ -83,7 +83,7 @@ if [[ "${DO_BUILD}" -eq 1 ]]; then
         -DATLANTIS_INSTALL_AFTER_BUILD=OFF \
         -DJUCE_PATH="${JUCE_PATH_ARG}"
     cmake --build "${CMAKE_BUILD_DIR}" --config Release \
-        --target VirtualS950_Standalone VirtualS950_AU VirtualS950_VST3 \
+        --target VirtualS950_Standalone VirtualS950_AU VirtualS950_VST3 AtlantisMESA \
         -j "$(sysctl -n hw.ncpu)"
     ARTIFACTS_DIR="${CMAKE_BUILD_DIR}/VirtualS950_artefacts/Release"
 fi
@@ -91,6 +91,7 @@ fi
 APP_SRC="${ARTIFACTS_DIR}/Standalone/Atlantis.app"
 AU_SRC="${ARTIFACTS_DIR}/AU/Atlantis.component"
 VST3_SRC="${ARTIFACTS_DIR}/VST3/Atlantis.vst3"
+MESA_SRC="${ARTIFACTS_DIR}/../../AtlantisMESA_artefacts/Release/Atlantis Editor.app"
 
 for bundle in "${APP_SRC}" "${AU_SRC}" "${VST3_SRC}"; do
     if [[ ! -d "${bundle}" ]]; then
@@ -161,6 +162,12 @@ build_component_pkg "au" "${AU_SRC}" "/Library/Audio/Plug-Ins/Components" \
     "com.tnn1t1s.atlantis.au.pkg" "${PKG_WORK}/Atlantis-AU.pkg"
 build_component_pkg "vst3" "${VST3_SRC}" "/Library/Audio/Plug-Ins/VST3" \
     "com.tnn1t1s.atlantis.vst3.pkg" "${PKG_WORK}/Atlantis-VST3.pkg"
+HAS_MESA=0
+if [[ -d "${MESA_SRC}" ]]; then
+    HAS_MESA=1
+    build_component_pkg "mesa" "${MESA_SRC}" "/Applications" \
+        "com.tnn1t1s.atlantis.mesa.pkg" "${PKG_WORK}/Atlantis-MESA.pkg"
+fi
 
 cp "${REPO_ROOT}/LICENSE" "${RES_DIR}/LICENSE.txt"
 
@@ -212,6 +219,15 @@ cat > "${RES_DIR}/conclusion.html" <<EOF
 </html>
 EOF
 
+MESA_LINE=""
+MESA_CHOICE=""
+MESA_REF=""
+if [[ "${HAS_MESA}" -eq 1 ]]; then
+    MESA_LINE='        <line choice="choice.mesa"/>'
+    MESA_CHOICE='    <choice id="choice.mesa" title="Atlantis Editor" description="Installs Atlantis Editor.app companion editor into /Applications." selected="true"><pkg-ref id="com.tnn1t1s.atlantis.mesa.pkg"/></choice>'
+    MESA_REF="    <pkg-ref id=\"com.tnn1t1s.atlantis.mesa.pkg\" version=\"${VERSION}\" onConclusion=\"none\">Atlantis-MESA.pkg</pkg-ref>"
+fi
+
 cat > "${WORK_DIR}/distribution.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
@@ -225,6 +241,7 @@ cat > "${WORK_DIR}/distribution.xml" <<EOF
         <line choice="choice.standalone"/>
         <line choice="choice.au"/>
         <line choice="choice.vst3"/>
+${MESA_LINE}
     </choices-outline>
     <choice id="choice.standalone" title="Atlantis Standalone App" description="Installs Atlantis.app into /Applications." selected="true">
         <pkg-ref id="com.tnn1t1s.atlantis.standalone.pkg"/>
@@ -235,9 +252,11 @@ cat > "${WORK_DIR}/distribution.xml" <<EOF
     <choice id="choice.vst3" title="Atlantis VST3 Plugin" description="Installs Atlantis.vst3 into /Library/Audio/Plug-Ins/VST3 (Ableton Live, Reaper, Bitwig)." selected="true">
         <pkg-ref id="com.tnn1t1s.atlantis.vst3.pkg"/>
     </choice>
+${MESA_CHOICE}
     <pkg-ref id="com.tnn1t1s.atlantis.standalone.pkg" version="${VERSION}" onConclusion="none">Atlantis-Standalone.pkg</pkg-ref>
     <pkg-ref id="com.tnn1t1s.atlantis.au.pkg" version="${VERSION}" onConclusion="none">Atlantis-AU.pkg</pkg-ref>
     <pkg-ref id="com.tnn1t1s.atlantis.vst3.pkg" version="${VERSION}" onConclusion="none">Atlantis-VST3.pkg</pkg-ref>
+${MESA_REF}
 </installer-gui-script>
 EOF
 
@@ -259,6 +278,9 @@ mkdir -p "${ZIP_STAGE}"
 ditto "${WORK_DIR}/root_standalone/Atlantis.app" "${ZIP_STAGE}/Atlantis.app"
 ditto "${WORK_DIR}/root_au/Atlantis.component" "${ZIP_STAGE}/Atlantis.component"
 ditto "${WORK_DIR}/root_vst3/Atlantis.vst3" "${ZIP_STAGE}/Atlantis.vst3"
+if [[ "${HAS_MESA}" -eq 1 ]]; then
+    ditto "${WORK_DIR}/root_mesa/Atlantis Editor.app" "${ZIP_STAGE}/Atlantis Editor.app"
+fi
 cp "${REPO_ROOT}/LICENSE" "${ZIP_STAGE}/LICENSE.txt"
 
 cat > "${ZIP_STAGE}/README-INSTALL.txt" <<EOF

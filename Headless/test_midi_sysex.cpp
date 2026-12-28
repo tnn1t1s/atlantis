@@ -283,12 +283,18 @@ int main()
         check (s1kCat, "X09-X10", "RSDATA (0Ah) & SDATA (0Bh) read/write sample nominal pitch",
                ok && okW && std::abs (pat->keygroups[0].sound->rootPitch - 48.0) < 0.01);
 
+        // The numbers themselves, from Akai's S1000 exclusive table: a real machine reads these,
+        // so the emulator agreeing with the editor proves nothing.
+        static_assert (akai::sysex::RMDATA == 0x10 && akai::sysex::MDATA == 0x11, "misc data codes");
+        static_assert (akai::sysex::DELP == 0x12 && akai::sysex::DELK == 0x13 && akai::sysex::DELS == 0x14, "delete codes");
+        static_assert (akai::sysex::SETEX == 0x15 && akai::sysex::REPLY == 0x16, "exclusive channel and reply codes");
+
         // X11 & X12: RMDATA / MDATA
         f = akai::sysex::buildS1000MdataOffsetWrite (0, 0, { 4, 0, static_cast<uint8_t> (static_cast<int8_t> (-15)) });
         ok = akai::sysex::handleMessage (f.data(), f.size(), st, reply);
         auto fRm = akai::sysex::buildFrame (0, akai::sysex::RMDATA, akai::sysex::ModelS1000);
         bool okR = akai::sysex::handleMessage (fRm.data(), fRm.size(), st, reply);
-        check (s1kCat, "X11-X12", "RMDATA (0Eh) & MDATA (0Fh) update Basic Ch=5, Omni=OFF, Tune=-15c",
+        check (s1kCat, "X11-X12", "RMDATA (10h) & MDATA (11h) update Basic Ch=5, Omni=OFF, Tune=-15c",
                ok && okR && st.midiBaseChannel == 5 && ! st.midiOmni && st.masterTuneCents == -15);
 
         // X13, X14, X15: DELP, DELK, DELS
@@ -298,19 +304,61 @@ int main()
         ok = akai::sysex::handleMessage (fDp.data(), fDp.size(), st, reply)
           && akai::sysex::handleMessage (fDk.data(), fDk.size(), st, reply)
           && akai::sysex::handleMessage (fDs.data(), fDs.size(), st, reply);
-        check (s1kCat, "X13-X15", "DELP (10h), DELK (11h), DELS (12h) return REPLY (16h)",
+        check (s1kCat, "X13-X15", "DELP (12h), DELK (13h), DELS (14h) return REPLY (16h)",
                ok && st.programDeleted && reply.size() >= 6 && reply[3] == akai::sysex::REPLY);
 
         // X16: SETEX
         f = akai::sysex::buildFrame (0, akai::sysex::SETEX, akai::sysex::ModelS1000, { 7 });
         ok = akai::sysex::handleMessage (f.data(), f.size(), st, reply);
-        check (s1kCat, "X16", "SETEX (13h) changes exclusive channel to 7", ok && st.exclusiveChannel == 7);
+        check (s1kCat, "X16", "SETEX (15h) changes exclusive channel to 7", ok && st.exclusiveChannel == 7);
 
         // Zero-allocation audio-thread fast-path inspector
         auto fFast = akai::sysex::buildS1000KdataOffsetWrite (0, 0, 0, 7, { 22 });
         auto fast  = akai::sysex::inspectFastRealtimeEdit (fFast.data(), fFast.size(), -1);
         check (s1kCat, "FAST", "Audio-thread zero-alloc SysEx fast-path decodes KDATA cutoff=22",
                fast.valid && fast.hasCutoff && fast.cutoffValue == 22);
+
+        // X17-X20: MESA II extended S1000 round-trips (Mute Groups, KG Append, SNAME1 bind, RSMP/ASMP PCM)
+        {
+            auto sndA = pat->keygroups[0].sound;
+            auto sndB = std::make_shared<s950::Sound> (*sndA);
+            sndB->name = "AMENBRK";
+            std::vector<s950::PatchPtr> bank { pat };
+            std::vector<s950::SoundPtr> pool { sndA, sndB };
+
+            akai::sysex::SamplerState mSt;
+            mSt.patch            = &bank[0];
+            mSt.programs         = &bank;
+            mSt.activeProgramIdx = 0;
+            mSt.samples          = &pool;
+
+            // Append KG 1 via KDATA at kgIdx == 1, set Mute Group 3 (wire 2) & bind sample "AMENBRK"
+            auto fAppend = akai::sysex::buildS1000KdataOffsetWrite (0, 0, 1, 3, { 60, 72 });
+            bool okApp = akai::sysex::handleMessage (fAppend.data(), fAppend.size(), mSt, reply);
+            uint8_t akName[12];
+            s1000::Disk::encodeAkaii ("AMENBRK", akName, 12);
+            auto fBind = akai::sysex::buildS1000KdataOffsetWrite (0, 0, 1, 34, std::vector<uint8_t> (akName, akName + 12));
+            bool okBind = akai::sysex::handleMessage (fBind.data(), fBind.size(), mSt, reply);
+            auto fMute = akai::sysex::buildS1000KdataOffsetWrite (0, 0, 1, 146, { 2 });
+            bool okMute = akai::sysex::handleMessage (fMute.data(), fMute.size(), mSt, reply);
+            check (s1kCat, "MESA-KG", "MESA KDATA appends keygroup, binds resident sample SNAME1, and sets KGMUTE choke group",
+                   okApp && okBind && okMute && bank[0]->keygroups.size() == 2
+                   && bank[0]->keygroups[1].sound == sndB && bank[0]->keygroups[1].chokeGroup == 3);
+
+            // RSMP (0Ch) / ASMP (0Dh) 16-bit PCM sample transfer round-trip
+            std::vector<uint8_t> pcmWrite = { 1, 0, 0, 0, 0, 0 }; // sampIdx=1, offset=0
+            const uint8_t twoWords[4] = { 0x00, 0x40, 0x00, 0xC0 }; // +0.5, -0.5 in int16 LE
+            akai::sysex::encodeNibbles (twoWords, 4, pcmWrite);
+            auto fAsmp = akai::sysex::buildFrame (0, akai::sysex::ASMP, akai::sysex::ModelS1000, pcmWrite);
+            bool okAsmp = akai::sysex::handleMessage (fAsmp.data(), fAsmp.size(), mSt, reply);
+            auto fRsmp = akai::sysex::buildFrame (0, akai::sysex::RSMP, akai::sysex::ModelS1000, { 1, 0, 0, 0, 0, 0, 2, 0, 0, 0 });
+            bool okRsmp = akai::sysex::handleMessage (fRsmp.data(), fRsmp.size(), mSt, reply);
+            std::vector<uint8_t> decodedPcm;
+            const bool okDec = okRsmp && reply.size() == 6 + 6 + 8
+                            && akai::sysex::decodeNibbles (reply.data() + 11, 8, decodedPcm);
+            check (s1kCat, "MESA-PCM", "MESA ASMP (0Dh) & RSMP (0Ch) 16-bit PCM waveform write/readback",
+                   okAsmp && okDec && decodedPcm.size() == 4 && decodedPcm[1] == 0x40 && decodedPcm[3] == 0xC0);
+        }
     }
 
     // ==================== 3. AKAI S950 SYSEX (MODEL 03h) & SDS (7Eh) ====================

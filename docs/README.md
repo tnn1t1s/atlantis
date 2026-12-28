@@ -45,7 +45,9 @@ Click the **Floppy / SCSI / CD-ROM** slot on the front panel (or **DISK -> 02 LO
 - **SELECT PROG (`F3 RESP`):** Live Polyphony (1–16), MIDI Channel, Omni, and Stereo Pan.
 
 ### 4. Live MIDI & Akai SysEx
-- When running **Atlantis.app** (Standalone on macOS), Atlantis automatically creates a CoreMIDI input port named **Atlantis MIDI In**. Any DAW, hardware controller, or script (see `Headless/live_midi_player.py`) can send notes, CCs (Mod Wheel CC 1, Volume CC 7, Pan CC 10, Sustain CC 64, Soft Pedal CC 67, Program Change), and raw Akai SysEx (`F0 47 ... F7`) directly into it with zero setup.
+- **Live MIDI, Akai SysEx & MESA II Editor (`MESA.app`):**
+  - When running **Atlantis.app** (Standalone on macOS), Atlantis automatically creates CoreMIDI ports named **Atlantis MIDI In** and **Atlantis MIDI Out**. Any DAW, hardware controller, or script (see `Headless/live_midi_player.py`) can send notes, CCs (Mod Wheel CC 1, Volume CC 7, Pan CC 10, Sustain CC 64, Soft Pedal CC 67, Program Change), and raw Akai SysEx (`F0 47 ... F7`) directly into it with zero setup.
+  - **MESA II Companion App (`MESA.app`):** Right-click anywhere on Atlantis and choose **Open MESA II Editor...** (or launch `MESA.app` directly) to edit S10000 programs, keygroups, key spans, mute groups, disks/ISOs, and sample waveforms on a full-screen Classic Mac MESA II desktop workspace over Virtual SCSI (works with both Standalone and DAW AU/VST3 instances) or CoreMIDI Akai `48h` SysEx.
 
 ---
 
@@ -61,5 +63,6 @@ Click the **Floppy / SCSI / CD-ROM** slot on the front panel (or **DISK -> 02 LO
 | `docs/manual/s1000-manual-spec.md` | Both | Complete Akai S1000 v2.0 Operator's Manual control & softkey spec |
 | `docs/ui/manual-ui-audit.md` | Both | Bidirectional manual-to-UI parity checklist (Passes 1–3) |
 | `docs/midi/akai-midi-sysex-spec-and-test-plan.md` | Both | Akai S950/S1000 MIDI & SysEx wire spec, test matrix, and coverage % |
+| `docs/mesa/mesa-ii-spec.md` | Both | Native MESA II macOS editor window suite, 150-byte header map, and Virtual SCSI / SysEx transport spec |
 | `docs/ir/akai-s-series-ir-spec.md` | Developers | Akai S-Series IR v2 / v2.1 JSON schema specification |
 | `test_disks/README.md` | Both | Pinned 86-disk S900/S950 validation corpus & S1000 ISO inventory |

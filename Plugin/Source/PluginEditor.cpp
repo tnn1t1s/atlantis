@@ -226,6 +226,27 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
      */
     if (auto* holder = juce::StandalonePluginHolder::getInstance())
         holder->getMuteInputValue().setValue (false);
+
+   #if JUCE_MAC
+    if (juce::StandalonePluginHolder::getInstance() != nullptr)
+    {
+        struct FileMenu : public juce::MenuBarModel
+        {
+            explicit FileMenu (VirtualS950Processor& p) : owner (p) {}
+            juce::StringArray getMenuBarNames() override { return { "File" }; }
+            juce::PopupMenu getMenuForIndex (int, const juce::String&) override
+            {
+                juce::PopupMenu m;
+                m.addItem (1, "Open Atlantis Editor");
+                return m;
+            }
+            void menuItemSelected (int id, int) override { if (id == 1) owner.launchMesaCompanion(); }
+            VirtualS950Processor& owner;
+        };
+        fileMenu = std::make_unique<FileMenu> (processor);
+        juce::MenuBarModel::setMacMainMenu (fileMenu.get());
+    }
+   #endif
    #endif
     modeKeys = {{
         { Mode::Play,        "PLAY",   "",       true,  false, {} },
@@ -296,6 +317,10 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
 
 VirtualS950Editor::~VirtualS950Editor()
 {
+   #if JUCE_MAC && JucePlugin_Build_Standalone
+    if (fileMenu != nullptr)
+        juce::MenuBarModel::setMacMainMenu (nullptr);
+   #endif
     stopTimer();
     if (previewNote >= 0)
         processor.releasePreviewNote (previewNote);
@@ -1496,12 +1521,27 @@ void VirtualS950Editor::showSettingsMenu()
     menu.addItem (2, "S10000 (16-bit · 18 dB/oct LPF · 16 voices)", true,   isS1000Model());
     menu.addSeparator();
     menu.addItem (3, showingBack ? "Flip to Front Faceplate" : "Flip to Rear Parameter Panel");
+    menu.addItem (4, "Open Atlantis Editor...");
+   #if JucePlugin_Build_Standalone
+    if (juce::StandalonePluginHolder::getInstance() != nullptr)
+    {
+        menu.addSeparator();
+        menu.addItem (5, "Allow audio input for sampling (reopen Atlantis to apply)",
+                      true, VirtualS950Processor::audioInputFlag().existsAsFile());
+    }
+   #endif
 
     menu.showMenuAsync (juce::PopupMenu::Options {}.withTargetComponent (this),
         [safe = juce::Component::SafePointer<VirtualS950Editor> (this)] (int result)
         {
             if (safe == nullptr || result == 0) return;
-            if (result == 1)
+            if (result == 5)
+            {
+                const auto flag = VirtualS950Processor::audioInputFlag();
+                if (flag.existsAsFile()) flag.deleteFile();
+                else                     flag.create();
+            }
+            else if (result == 1)
             {
                 safe->processor.setActiveModelName ("s950");
                 safe->rebuildPageParams();
@@ -1521,6 +1561,10 @@ void VirtualS950Editor::showSettingsMenu()
             {
                 safe->showingBack = ! safe->showingBack;
                 safe->repaint();
+            }
+            else if (result == 4)
+            {
+                safe->processor.launchMesaCompanion();
             }
         });
 }

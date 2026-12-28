@@ -53,3 +53,4 @@ Read this file first before modifying code, running tests, or debugging. It is d
 ## 3. Next Steps for Fast Agents
 - See `docs/agents/BUILD_AND_TEST.md` for copy-paste build, test, and live playback commands.
 - See `docs/agents/KNOWN_GOTCHAS.md` before touching `Voice.cpp`, `S1000/Disk.cpp`, `PluginEditor.cpp`, or Pedalboard scripts.
+- See `docs/agents/MESA_HANDOFF.md` and `docs/mesa/mesa-ii-spec.md` when working on or testing the native **MESA II** companion editor (`MESA.app`) and its Virtual SCSI / Akai `48h` SysEx bridge with Ableton Live, Logic Pro, or `Atlantis.app`.

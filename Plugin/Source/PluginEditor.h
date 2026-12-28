@@ -160,6 +160,7 @@ private:
 
     VirtualS950Processor& processor;
 
+    std::unique_ptr<juce::MenuBarModel> fileMenu;   // macOS menu bar, standalone app only
     Theme theme            = Theme::V1FlatHardware;
     bool  showingBack      = false;
     Mode  activeMode       = Mode::EditProgram;

@@ -49,12 +49,12 @@ All payload bytes after the 5-byte header (`F0 47 cc ff 48`) are transmitted as 
 | `X08c` | `09h` | `KDATA` | Host -> S1000 | A write changes the keygroup named by `kgIdx` and no other |
 | `X09` | `0Ah` | `RSDATA` | Host -> S1000 | Request Sample Header (`sampLo, sampHi`); replies with `SDATA (0Bh)` (150B nibble-encoded) |
 | `X10` | `0Bh` | `SDATA` | Host -> S1000 | Write Sample Header (nominal pitch, fine tune, playback mode, loop points) |
-| `X11` | `0Eh` | `RMDATA` | Host -> S1000 | Request Miscellaneous/Master Data; replies with `MDATA (0Fh)` |
-| `X12` | `0Fh` | `MDATA` | Host -> S1000 | Write Miscellaneous/Master Data (Master Tune cents, Master Transpose, Basic MIDI Ch, Omni, Soft Pedal depth) |
-| `X13` | `10h` | `DELP` | Host -> S1000 | Delete Program (`progLo, progHi`), replies `REPLY (16h)` |
-| `X14` | `11h` | `DELK` | Host -> S1000 | Delete Keygroup (`progLo, progHi, kgIdx`), replies `REPLY (16h)` |
-| `X15` | `12h` | `DELS` | Host -> S1000 | Delete Sample (`sampLo, sampHi`), replies `REPLY (16h)` |
-| `X16` | `13h` | `SETEX` | Host -> S1000 | Set S1000 Exclusive Channel (`newCh`), replies `REPLY (16h)` |
+| `X11` | `10h` | `RMDATA` | Host -> S1000 | Request Miscellaneous/Master Data; replies with `MDATA (11h)` |
+| `X12` | `11h` | `MDATA` | Host -> S1000 | Write Miscellaneous/Master Data (Master Tune cents, Master Transpose, Basic MIDI Ch, Omni, Soft Pedal depth) |
+| `X13` | `12h` | `DELP` | Host -> S1000 | Delete Program (`progLo, progHi`), replies `REPLY (16h)` |
+| `X14` | `13h` | `DELK` | Host -> S1000 | Delete Keygroup (`progLo, progHi, kgIdx`), replies `REPLY (16h)` |
+| `X15` | `14h` | `DELS` | Host -> S1000 | Delete Sample (`sampLo, sampHi`), replies `REPLY (16h)` |
+| `X16` | `15h` | `SETEX` | Host -> S1000 | Set S1000 Exclusive Channel (`newCh`), replies `REPLY (16h)` |
 
 ### Where a message is applied
 
@@ -81,7 +81,7 @@ Run `Headless/verify_pedalboard_sysex.py` against the compiled `Atlantis.compone
 1. **Pedalboard Channel Voice Suite:** Verify Note On/Off, Velocity scaling, Sustain Pedal (CC 64 extends note past Note Off), Soft Pedal (CC 67 attenuates in S1000 mode), Mod Wheel (CC 1 vibrato), Pitch Bend, Channel Aftertouch, and All Notes Off (CC 123).
 2. **Pedalboard Inbound Akai S1000 SysEx (`F0 47 00 09 48 ... F7` `KDATA`):** Send real nibble-encoded S1000 `KDATA` SysEx to drop keygroup filter cutoff from `99` to `25` mid-render and verify high-frequency spectral rolloff in rendered audio!
 3. **Pedalboard Inbound Akai S950 SysEx (`F0 47 00 09 03 ... F7`):** Send real S950 keygroup SysEx to drop filter cutoff and change loudness, and verify rendered audio energy/spectrum changes deterministically!
-4. **Pedalboard `MDATA (0Fh)` Master Tune & `PDATA (07h)` Pan SysEx:** Send real S1000 `PDATA` stereo pan (`L50` vs `R50`) and verify rendered L/R channel energy shifts cleanly!
+4. **Pedalboard `MDATA (11h)` Master Tune & `PDATA (07h)` Pan SysEx:** Send real S1000 `PDATA` stereo pan (`L50` vs `R50`) and verify rendered L/R channel energy shifts cleanly!
 
 ---
 
