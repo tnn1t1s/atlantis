@@ -541,6 +541,23 @@ VirtualS950Processor::~VirtualS950Processor()
 
 void VirtualS950Processor::timerCallback()
 {
+    {
+        const juce::ScopedLock lock (stateLock);
+        timerWork();
+    }
+
+    /*
+     * The host chose one of the empty slots. Saying what is current instead puts its chooser
+     * back on the programme that is actually sounding. See setCurrentProgram for why this
+     * waits for the timer rather than answering on the spot. Said without the lock, because
+     * the host may answer by asking for the state.
+     */
+    if (hostProgramOutOfStep.exchange (false, std::memory_order_relaxed))
+        updateHostDisplay (juce::AudioProcessorListener::ChangeDetails {}.withProgramChanged (true));
+}
+
+void VirtualS950Processor::timerWork()
+{
     timerTicks.fetch_add (1, std::memory_order_relaxed);
 
     if (engine != nullptr)
@@ -576,18 +593,12 @@ void VirtualS950Processor::timerCallback()
     {
         startRender();
     }
-
-    /*
-     * The host chose one of the empty slots. Saying what is current instead puts its chooser
-     * back on the programme that is actually sounding. See setCurrentProgram for why this
-     * waits for the timer rather than answering on the spot.
-     */
-    if (hostProgramOutOfStep.exchange (false, std::memory_order_relaxed))
-        updateHostDisplay (juce::AudioProcessorListener::ChangeDetails {}.withProgramChanged (true));
 }
 
 void VirtualS950Processor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    const juce::ScopedLock lock (stateLock);
+
     /*
      * Rebuilt rather than retuned: a voice works out its pitch, its filter ceiling and its
      * LFO step from the rate it was started at, so there is no honest way to change the rate
@@ -2260,6 +2271,8 @@ void VirtualS950Processor::stepS1000Volume (int delta)
 
 void VirtualS950Processor::getStateInformation (juce::MemoryBlock& destination)
 {
+    const juce::ScopedLock lock (stateLock);
+
     // Without a message loop (a script driving the plugin) the timer never runs, so a
     // finished take is collected here too, before the state that should contain it.
     if (recorder.getState() == s950::Recorder::Finished)
@@ -2323,6 +2336,8 @@ void VirtualS950Processor::getStateInformation (juce::MemoryBlock& destination)
 
 void VirtualS950Processor::setStateInformation (const void* data, int size)
 {
+    const juce::ScopedLock lock (stateLock);
+
     // Plain UTF-8 JSON state path (for Spotify Pedalboard plugin.raw_state = json_bytes).
     if (data != nullptr && size > 0)
     {

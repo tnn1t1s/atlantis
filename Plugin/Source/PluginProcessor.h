@@ -453,6 +453,15 @@ private:
     void finishRender();
 
     void timerCallback() override;
+    void timerWork();
+
+    /*
+     * Held by the timer, by reading and writing the state, and by prepareToPlay. A host may ask
+     * for the state on a thread of its own: on Linux the plugin's timer has its own thread, and
+     * without this both could finish the same take at once and crash. It is never taken on the
+     * audio thread.
+     */
+    juce::CriticalSection stateLock;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout describeParameters();
 
