@@ -855,6 +855,17 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
     const int  baseCh  = midiBaseChannel.load (std::memory_order_relaxed);
     const bool cc7On   = midiCc7Loudness.load (std::memory_order_relaxed);
 
+    /*
+     * SysEx goes to the full Akai handler, which writes the keygroup it names and nothing
+     * else. Played live, the timer runs it on the message thread. Offline there may be no
+     * timer (Pedalboard runs none, and does not say it is offline, so "live" has to be seen:
+     * see samplesSinceTimer). Then it runs here, before this block is rendered: nothing is
+     * waiting for the block, so the handler may allocate.
+     */
+    const bool live = ! isNonRealtime()
+                   && samplesSinceTimer < static_cast<juce::int64> (getSampleRate() * 0.5);
+    bool applyNow = false;
+
     for (const auto meta : midi)
     {
         const auto m  = meta.getMessage();
@@ -865,38 +876,8 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
             const auto edit = akai::sysex::inspectFastRealtimeEdit (
                 m.getSysExData(), static_cast<size_t> (m.getSysExDataSize()), -1);
 
-            /*
-             * Played live, the message goes to the message thread and the full handler, which
-             * writes the keygroup it names and nothing else. Only what is not part of the
-             * patch is done here as well: the voice count and the MIDI channel.
-             *
-             * That needs the timer, and not every host runs one: Pedalboard renders with no
-             * message loop and does not say it is offline. So "live" has to be seen - see
-             * samplesSinceTimer. Until it is, the message is applied here and now as far as
-             * that can be done without allocating: a cutoff or a loudness, for the whole
-             * sampler. It is queued all the same, marked, so that a timer that does turn up
-             * writes the keygroup and takes the whole-sampler stand-in away again.
-             */
-            const bool live = ! isNonRealtime()
-                           && samplesSinceTimer < static_cast<juce::int64> (getSampleRate() * 0.5);
-
             if (edit.valid)
             {
-                if (! live)
-                {
-                    if (edit.hasCutoff)
-                        sysexCutoffOverride.store (static_cast<float> (edit.cutoffValue - 99), std::memory_order_relaxed);
-                    if (edit.hasLoudness)
-                    {
-                        const float dbScale = std::pow (10.0f, static_cast<float> (edit.loudnessDb) / 40.0f);
-                        sysexGainScale.store (juce::jlimit (0.05f, 2.0f, dbScale), std::memory_order_relaxed);
-                        engine->gain.store ((gainParameter != nullptr ? gainParameter->load() : 0.7f)
-                                            * sysexGainScale.load (std::memory_order_relaxed),
-                                            std::memory_order_relaxed);
-                    }
-                    if (edit.hasPan)
-                        engine->stereoPanBias.store (static_cast<float> (edit.panMinus50_50) / 50.0f, std::memory_order_relaxed);
-                }
                 if (edit.hasPolyphony)
                 {
                     engine->setVoiceLimit (edit.polyphony, at);
@@ -909,25 +890,23 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
                 midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
             }
 
-            if (! isNonRealtime())
+            const int sz = m.getRawDataSize();
+            if (sz <= 0 || sz > RawMidiBytes)
             {
-                const int sz   = m.getRawDataSize();
-                const int w    = sysexWrite.load (std::memory_order_relaxed);
-                const int next = (w + 1) % SysExQueueSize;
-                if (sz <= 0 || sz > RawMidiBytes || next == sysexRead.load (std::memory_order_acquire))
-                {
-                    // With no timer to empty it the queue fills, and that is not a loss:
-                    // the message was applied above.
-                    if (live)
-                        midiDropped.fetch_add (1, std::memory_order_relaxed);
-                }
-                else
-                {
-                    std::memcpy (sysexQueue[w].data, m.getRawData(), static_cast<size_t> (sz));
-                    sysexQueue[w].len        = static_cast<uint16_t> (sz);
-                    sysexQueue[w].standInSet = ! live && edit.valid;
-                    sysexWrite.store (next, std::memory_order_release);
-                }
+                midiDropped.fetch_add (1, std::memory_order_relaxed);
+                continue;
+            }
+            int w = sysexWrite.load (std::memory_order_relaxed);
+            if ((w + 1) % SysExQueueSize == sysexRead.load (std::memory_order_acquire) && ! live)
+                applyQueuedSysEx();   // offline: make room
+            if ((w + 1) % SysExQueueSize == sysexRead.load (std::memory_order_acquire))
+                midiDropped.fetch_add (1, std::memory_order_relaxed);
+            else
+            {
+                std::memcpy (sysexQueue[w].data, m.getRawData(), static_cast<size_t> (sz));
+                sysexQueue[w].len = static_cast<uint16_t> (sz);
+                sysexWrite.store ((w + 1) % SysExQueueSize, std::memory_order_release);
+                applyNow = applyNow || ! live;
             }
             continue;
         }
@@ -1094,6 +1073,11 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
     for (const auto& t : trimControls)
         if (t.value != nullptr)
             (engine->trims.*(t.target)).store (t.value->load(), std::memory_order_relaxed);
+
+    if (applyNow)
+        applyQueuedSysEx();
+    else if (! live && patchOwed)
+        sendPatch();
 
     samplesSinceTimer = juce::jmin (samplesSinceTimer + count, static_cast<juce::int64> (1) << 40);
 
@@ -2138,6 +2122,11 @@ bool VirtualS950Processor::loadS1000Disk (const juce::File& file, juce::String& 
         return false;
     }
 
+    return adoptS1000Disk (std::move (opened), file.getFullPathName(), error);
+}
+
+bool VirtualS950Processor::adoptS1000Disk (std::unique_ptr<s1000::Disk> opened, const juce::String& path, juce::String& error)
+{
     // Find first partition & volume containing a program
     int foundP = -1, foundV = -1;
     const s1000::Disk::FileEntry* foundProg = nullptr;
@@ -2181,7 +2170,7 @@ bool VirtualS950Processor::loadS1000Disk (const juce::File& file, juce::String& 
     s1000Disk           = std::move (opened);
     s1000PartIdx        = foundP;
     s1000VolIdx         = foundV;
-    diskPath            = file.getFullPathName();
+    diskPath            = path;
     activeModelName     = "s1000";
     activeSchemaVersion = "2.1.0";
     jsonDacMode.store (0, std::memory_order_relaxed); // S1000 16-bit VLSI linear DAC
@@ -2190,6 +2179,71 @@ bool VirtualS950Processor::loadS1000Disk (const juce::File& file, juce::String& 
     ++editRevision;
     diskGeneration.fetch_add (1, std::memory_order_relaxed);
     return true;
+}
+
+void VirtualS950Processor::restoreS1000Disk (const juce::XmlElement& saved)
+{
+    const auto path = saved.getStringAttribute ("path");
+    const auto encoded = saved.getAllSubText().trim();
+    juce::String error;
+    bool loaded = false;
+
+    // The copy in the project first, so that a floppy reopens on any machine.
+    juce::MemoryOutputStream packed;
+    if (encoded.isNotEmpty() && juce::Base64::convertFromBase64 (packed, encoded))
+    {
+        juce::MemoryInputStream source (packed.getData(), packed.getDataSize(), false);
+        juce::GZIPDecompressorInputStream unzip (source);
+        juce::MemoryOutputStream sectors;
+        sectors.writeFromInputStream (unzip, -1);
+        const auto* first = static_cast<const unsigned char*> (sectors.getData());
+
+        auto image = std::make_unique<s1000::Disk>();
+        std::string why;
+        if (sectors.getDataSize() > 0
+            && image->loadBytes (juce::File (path).getFileName().toStdString(),
+                                 std::vector<unsigned char> (first, first + sectors.getDataSize()), why))
+            loaded = adoptS1000Disk (std::move (image), path, error);
+    }
+
+    if (! loaded && juce::File::isAbsolutePath (path) && juce::File (path).existsAsFile())
+        loaded = loadS1000Disk (juce::File (path), error);
+
+    if (! loaded)
+    {
+        juce::Logger::writeToLog ("Atlantis: could not reopen the S1000 disk " + path);
+        return;
+    }
+
+    // Back to the volume and program that were playing.
+    const auto& parts = s1000Disk->getPartitions();
+    const int p = saved.getIntAttribute ("partition", 0);
+    const int v = saved.getIntAttribute ("volume", 0);
+    if (p < 0 || p >= static_cast<int> (parts.size())
+        || v < 0 || v >= static_cast<int> (parts[static_cast<size_t> (p)].volumes.size()))
+        return;
+
+    s1000PartIdx = p;
+    s1000VolIdx  = v;
+    const auto wanted = akai::sysex::trimUpper (saved.getStringAttribute ("program").toStdString());
+    s950::PatchPtr chosen;
+    for (const auto& f : parts[static_cast<size_t> (p)].volumes[static_cast<size_t> (v)].files)
+    {
+        if (f.type != 'p') continue;
+        if (auto built = s1000Disk->buildPatch (p, v, f))
+        {
+            const bool match = akai::sysex::trimUpper (built->name) == wanted;
+            if (chosen == nullptr || match) chosen = built;
+            if (match) break;
+        }
+    }
+    if (chosen != nullptr)
+    {
+        patch = chosen;
+        sendPatch();
+        ++editRevision;
+        diskGeneration.fetch_add (1, std::memory_order_relaxed);
+    }
 }
 
 juce::String VirtualS950Processor::getS1000VolumeLabel() const
@@ -2304,6 +2358,29 @@ void VirtualS950Processor::getStateInformation (juce::MemoryBlock& destination)
         node->addTextElement (juce::Base64::toBase64 (packed.getData(), packed.getDataSize()));
     }
 
+    if (s1000Disk != nullptr)
+    {
+        auto* node = xml->createNewChildElement ("S1000DISK");
+        node->setAttribute ("path",      diskPath);
+        node->setAttribute ("partition", s1000PartIdx);
+        node->setAttribute ("volume",    s1000VolIdx);
+        if (patch != nullptr)
+            node->setAttribute ("program", juce::String (patch->name));
+
+        // A floppy rides in the project, as an S900/S950 disk does. A hard disk or CD-ROM
+        // image is too large for that, so only its path is kept.
+        if (s1000Disk->getMediaKind() != s1000::Disk::MediaKind::HardDiskOrIso)
+        {
+            const auto& image = s1000Disk->getImage();
+            juce::MemoryOutputStream packed;
+            {
+                juce::GZIPCompressorOutputStream zip (packed, 9);
+                zip.write (image.data(), image.size());
+            }
+            node->addTextElement (juce::Base64::toBase64 (packed.getData(), packed.getDataSize()));
+        }
+    }
+
     // The Synth tab's recipe, so its knobs come back as they were. The disk it rendered
     // rides above like any other disk, so the SOUND comes back even before it is re-rendered.
     auto* synth = xml->createNewChildElement ("SYNTH");
@@ -2368,6 +2445,13 @@ void VirtualS950Processor::setStateInformation (const void* data, int size)
         xml->removeChildElement (found, true);
     }
 
+    std::unique_ptr<juce::XmlElement> s1000Saved;
+    if (auto* found = xml->getChildByName ("S1000DISK"))
+    {
+        s1000Saved = std::make_unique<juce::XmlElement> (*found);
+        xml->removeChildElement (found, true);
+    }
+
     bool synthWasActive = false;
     if (auto* synth = xml->getChildByName ("SYNTH"))
     {
@@ -2412,6 +2496,12 @@ void VirtualS950Processor::setStateInformation (const void* data, int size)
             if (monitor >= 0)       self.monitorTake (monitor);
         }
     } afterwards { *this, savedModel, savedJson, savedMonitor };
+
+    if (s1000Saved != nullptr)
+    {
+        restoreS1000Disk (*s1000Saved);
+        return;
+    }
 
     if (! haveDisk || encoded.isEmpty())
         return;
@@ -2706,6 +2796,11 @@ void VirtualS950Processor::selectProgram (int index)
 
 void VirtualS950Processor::applyQueuedSysEx()
 {
+    // Called by the timer, and by processBlock offline. Whoever holds it does the work.
+    const juce::ScopedTryLock only (sysexApplyLock);
+    if (! only.isLocked())
+        return;
+
     // A message that would not fit, or found a queue full, was counted where it was dropped.
     // Said here, once per burst, so that it is not lost without a word.
     const int dropped = midiDropped.load (std::memory_order_relaxed);
@@ -2780,16 +2875,6 @@ void VirtualS950Processor::applyQueuedSysEx()
         st.programDeleted = false;
         if (akai::sysex::handleMessage (slot.data, slot.len, st, reply))
         {
-            if (slot.standInSet)
-            {
-                // The audio thread applied this one to the whole sampler because it had not
-                // yet seen a timer. The keygroup has it now, so the stand-in goes.
-                const auto edit = akai::sysex::inspectFastRealtimeEdit (slot.data, slot.len, -1);
-                if (edit.hasCutoff)   sysexCutoffOverride.store (-1000.0f, std::memory_order_relaxed);
-                if (edit.hasLoudness) sysexGainScale.store (1.0f, std::memory_order_relaxed);
-                if (edit.hasPan && engine != nullptr)
-                    engine->stereoPanBias.store (0.0f, std::memory_order_relaxed);
-            }
             if (st.programDeleted && residentPrograms.size() > 1
                 && st.deletedProgramIdx >= 0 && st.deletedProgramIdx < static_cast<int> (residentPrograms.size()))
             {

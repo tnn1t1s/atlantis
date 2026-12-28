@@ -275,6 +275,33 @@ int main()
                       && twoPtr->keygroups[0].vcaDecay == pat->keygroups[0].vcaDecay);
         }
 
+        // Read an S950 keygroup, write the whole record back: nothing may change.
+        {
+            auto made = std::make_shared<s950::Patch> (*pat);
+            auto& k = made->keygroups[0];
+            k.vcaAttack = 11; k.vcaDecay = 22; k.vcaSustain = 33; k.vcaRelease = 44;
+            k.lfoDelay = 5; k.lfoRate = 6; k.lfoDepth = 7; k.zoneLoudness = -12; k.zoneFilter = 57;
+            s950::PatchPtr ptr = made;
+            akai::sysex::SamplerState rt;
+            rt.patch = &ptr;
+            auto ask = akai::sysex::buildFrame (0, akai::sysex::S950_RKDATA, akai::sysex::ModelS950, { 0, 0 });
+            bool good = akai::sysex::handleMessage (ask.data(), ask.size(), rt, reply) && reply.size() > 148;
+            if (good)
+            {
+                // reply: F0 47 ch fn model | 0 kg off | 140 nibbles | F7
+                std::vector<uint8_t> body = { 0, 0, 0 };
+                body.insert (body.end(), reply.begin() + 8, reply.begin() + 148);
+                auto put = akai::sysex::buildFrame (0, akai::sysex::S950_KDATA, akai::sysex::ModelS950, body);
+                good = akai::sysex::handleMessage (put.data(), put.size(), rt, reply);
+                const auto& a = ptr->keygroups[0];
+                good = good && a.vcaAttack == 11 && a.vcaDecay == 22 && a.vcaSustain == 33 && a.vcaRelease == 44
+                    && a.lfoDelay == 5 && a.lfoRate == 6 && a.lfoDepth == 7 && a.zoneLoudness == -12
+                    && a.zoneFilter == 57 && a.lowKey == made->keygroups[0].lowKey
+                    && a.highKey == made->keygroups[0].highKey && a.velocityTo == made->keygroups[0].velocityTo;
+            }
+            check (s950Cat, "RT", "S950 keygroup read then written back keeps every field", good);
+        }
+
         // X09 & X10: RSDATA / SDATA
         f = akai::sysex::buildFrame (0, akai::sysex::RSDATA, akai::sysex::ModelS1000, { 0, 0 });
         ok = akai::sysex::handleMessage (f.data(), f.size(), st, reply);

@@ -1169,6 +1169,15 @@ namespace akai::sysex
                     rec[0]  = static_cast<uint8_t> (kg.highKey);
                     rec[1]  = static_cast<uint8_t> (kg.lowKey);
                     rec[2]  = static_cast<uint8_t> (kg.velocityTo);
+                    // Every field the write below takes, so that reading a keygroup and writing it
+                    // back changes nothing.
+                    rec[3]  = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcaAttack)));
+                    rec[4]  = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcaDecay)));
+                    rec[5]  = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcaSustain)));
+                    rec[6]  = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcaRelease)));
+                    rec[15] = static_cast<uint8_t> (std::max (0, std::min (99, kg.lfoDelay)));
+                    rec[16] = static_cast<uint8_t> (std::max (0, std::min (99, kg.lfoRate)));
+                    rec[17] = static_cast<uint8_t> (std::max (0, std::min (99, kg.lfoDepth)));
                     rec[30] = static_cast<uint8_t> (static_cast<int8_t> (kg.zoneLoudness));
                     rec[31] = static_cast<uint8_t> (kg.zoneFilter);
                 }

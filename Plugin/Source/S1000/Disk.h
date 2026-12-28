@@ -204,6 +204,7 @@ namespace s1000
         /// Load an S1000 floppy (.img/.akai/.hfe) or SCSI HD / CD-ROM ISO (.iso/.hda/.img/.bin).
         bool loadFile (const std::string& path, std::string& error);
         bool loadBytes (std::string name, std::vector<unsigned char> bytes, std::string& error);
+        const std::vector<unsigned char>& getImage() const { return image; }
 
         const std::string&            getName() const       { return source; }
         MediaKind                     getMediaKind() const  { return mediaKind; }
