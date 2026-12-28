@@ -66,6 +66,17 @@ tr.pick{cursor:pointer}tr.pick:hover{background:#f4f5f1}tr.sel{background:var(--
 .step .b{flex:1}.step code{font:11px var(--mono);color:var(--mid);display:block}
 pre{font:11px/1.55 var(--mono);background:#14181a;color:#dfe6e3;border-radius:8px;padding:10px 12px;overflow:hidden;white-space:pre-wrap}
 select{font:12px inherit;background:#14181a;color:#fff;border:1px solid #3a4245;border-radius:6px;padding:5px 8px;max-width:220px}
+.faders{justify-content:space-around;gap:4px}
+.f{flex:1;width:auto;min-width:46px;cursor:ns-resize;touch-action:none;border-radius:8px;padding:2px 0}
+.f:hover,.f.drag{background:#f1f2ee}
+.f .t{height:112px;width:10px;border-radius:5px;margin:14px auto 14px}
+.f .cap{left:-15px;width:40px;height:22px;margin-bottom:-11px;border:2px solid var(--ink);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.25);background:linear-gradient(#fff 0 8px,var(--ink) 8px 10px,#fff 10px)}
+.f:hover .cap,.f.drag .cap{border-color:var(--loop)}
+.f .cap,.f .fill{pointer-events:none}
+canvas{cursor:default;touch-action:none}
+.btn{padding:8px 13px}
+.seg button{padding:7px 14px}
+#kb .w:active,#kb .b:active{background:var(--loop)}
 </style></head><body>
 <div id="app">
 <header>
@@ -101,11 +112,11 @@ select{font:12px inherit;background:#14181a;color:#fff;border:1px solid #3a4245;
  <div class="card">
   <h3>Whole sample <span>drag the orange edges. The grey line is loudness</span><div class="sp"></div>
    <div class="seg" id="lmode"><button data-v="0">Off</button><button data-v="1">Forward</button><button data-v="2">Alternating</button></div></h3>
-  <canvas id="c-over" height="150"></canvas>
+  <canvas id="c-over" height="132"></canvas>
  </div>
  <div class="card">
   <h3>The join <span>end of the loop, then what plays next</span><div class="sp"></div><div class="seg" id="zoom"><button data-v="150">Sample</button><button data-v="900" class="on">Cycle</button><button data-v="5000">Swell</button></div></h3>
-  <canvas id="c-join" height="208"></canvas>
+  <canvas id="c-join" height="182"></canvas>
   <div class="row mono" style="justify-content:space-between;font-size:11px;margin-top:4px"><span class="mid">before the jump</span><span id="jstat"></span><span class="mid">after</span></div>
  </div>
  <div class="row" style="flex:1;min-height:0">
@@ -145,15 +156,17 @@ const send=(t,o={})=>juce&&juce.emitEvent('ui',Object.assign({t},o));
 const FD={cutoff:['Cutoff',0,99,7],velf:['Velocity',-50,50,9],keyf:['Keys',-50,50,8],a:['Attack',0,99,12],d:['Decay',0,99,13],s:['Sustain',0,99,14],r:['Release',0,99,15],
  fa:['Attack',0,99,20],fd:['Decay',0,99,21],fs:['Sustain',0,99,22],fr:['Release',0,99,23],famt:['Amount',-50,50,28],loud:['Level',-50,50,51],semi:['Tune',-50,50,6]};
 let ST={connected:false,samples:[],p:{},sample:0,root:60,model:'s950',program:''};
-let A=new Float32Array(0), SR=44100, L={s:0,e:0,mode:0}, loaded=null, ENV=[], SPEC=[], CANDS=[], ZC=[], zoom=900, snap=null, LOG=[], drag=null;
+let A=new Float32Array(0), SR=44100, L={s:0,e:0,mode:0}, loaded=null, ENV=[], SPEC=[], CANDS=[], ZC=[], zoom=900, snap=null, LOG=[], drag=null, dragParam=null;
+const recent={};
 
 /* ---------- edits: one path, logged and undoable ---------- */
 function log(key,label,undo){const last=LOG[0];if(last&&!last.undone&&last.key===key&&Date.now()-last.t<900){last.label=label;last.t=Date.now()}else LOG.unshift({key,label,undo,t:Date.now()})}
 const timers={};
 function throttle(key,fn){const t=timers[key]||(timers[key]={});t.fn=fn;if(t.id)return;fn();t.fn=null;t.id=setTimeout(()=>{t.id=0;if(t.fn)throttle(key,t.fn)},40)}
-function writeParam(k,v){const f=FD[k];ST.p[k]=v;throttle(k,()=>send('param',{offset:f[3],value:v}))}
+function writeParam(k,v){const f=FD[k];ST.p[k]=v;recent[k]={v,t:Date.now()};throttle(k,()=>send('param',{offset:f[3],value:v}))}
 function setParam(k,v){v=clamp(Math.round(v),FD[k][1],FD[k][2]);const old=ST.p[k];if(v===old)return;writeParam(k,v);log(k,FD[k][0]+' to '+v,()=>writeParam(k,old));render()}
-function writeLoop(n){L=n;throttle('loop',()=>send('loop',{from:L.s,to:L.e,mode:L.mode}))}
+let loopSent=0;
+function writeLoop(n){L=n;loopSent=Date.now();throttle('loop',()=>send('loop',{from:L.s,to:L.e,mode:L.mode}))}
 function setLoop(n){if(!A.length)return;n=Object.assign({},L,n);if(n.mode&&n.e<=n.s){n.s=0;n.e=A.length}
  n.s=clamp(Math.round(n.s),0,Math.max(0,A.length-32));n.e=clamp(Math.round(n.e),n.s+32,A.length);
  const old=L;if(n.s===old.s&&n.e===old.e&&n.mode===old.mode)return;writeLoop(n);
@@ -190,7 +203,10 @@ function overview(id){const c=cv(id);if(!c||!A.length)return;const[g,w,h]=c,N=A.
  wave(g,w,h,0,N,'#2b3235');
  g.strokeStyle='#8f9896';g.lineWidth=2;g.beginPath();ENV.forEach(([i,v],n)=>{const y=h/2-v*1.35*(h/2-6)/PEAK;n?g.lineTo(x(i),y):g.moveTo(x(i),y)});g.stroke();
  if(!L.mode)return;g.font='11px ui-monospace,Menlo';
- for(const[p,t,side] of [[L.s,'start',1],[L.e,'end',-1]]){g.fillStyle='#d9480f';g.fillRect(x(p)-1,0,2,h);g.fillRect(side>0?x(p):x(p)-38,0,38,15);g.fillStyle='#fff';g.fillText(t,side>0?x(p)+5:x(p)-31,11)}}
+ const hot=$(id).dataset.hot;
+ for(const[p,t,side,k] of [[L.s,'start',1,'s'],[L.e,'end',-1,'e']]){const X=x(p),on=hot===k;g.fillStyle=on?'#a8350a':'#d9480f';g.fillRect(X-(on?2.5:1.5),0,on?5:3,h);
+  for(const top of[0,h-30]){const left=side>0?X-1:X-43;g.beginPath();g.roundRect(left,top,44,30,6);g.fill();
+   g.fillStyle='#fff';if(top===0)g.fillText(t,left+(side>0?8:10),19);else for(const d of[-7,0,7])g.fillRect(left+21+d,top+8,2,14);g.fillStyle=on?'#a8350a':'#d9480f'}}}
 function join(){const c=cv('#c-join');if(!c)return;const[g,w,h]=c,half=w/2,z=zoom;
  g.strokeStyle='#dfe2dd';g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();if(!A.length||!L.mode)return;
  g.fillStyle='#fdeee6';g.fillRect(half,0,half,h);wave(g,half,h,L.e-z,L.e,'#14181a',0);
@@ -205,7 +221,9 @@ function spec(){const c=cv('#c-spec');if(!c||!SPEC.length)return;const[g,w,h]=c,
 
 /* ---------- render ---------- */
 const NOTE=n=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][n%12]+(Math.floor(n/12)-2);
-function render(){
+let queued=false;
+function render(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
+function draw(){
  $('#pname').textContent=ST.program||'-';
  $('#model').textContent=ST.connected?ST.model.toUpperCase():'';
  $('#conn').textContent=ST.connected?ST.model.toUpperCase()+' connected':'Not connected: open Atlantis';
@@ -230,7 +248,12 @@ function render(){
 /* ---------- input ---------- */
 function build(){
  $$('.faders').forEach(box=>{for(const k of box.dataset.g.split(',')){const d=document.createElement('div');d.className='f';d.id='f-'+k;d.innerHTML='<div class="v"></div><div class="t"><div class="fill"></div><div class="cap"></div></div><div class="n">'+FD[k][0]+'</div>';box.appendChild(d);
-  d.onpointerdown=ev=>{const y=ev.clientY,v=ST.p[k]??0,r=FD[k][2]-FD[k][1];const mv=e=>setParam(k,v+(y-e.clientY)*r/150),up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up)}}});
+  const track=d.querySelector('.t'),cap=d.querySelector('.cap');let off=0;
+  const at=y=>{const r=track.getBoundingClientRect();setParam(k,FD[k][1]+(r.bottom-(y+off))/r.height*(FD[k][2]-FD[k][1]))};
+  d.onpointerdown=e=>{e.preventDefault();d.setPointerCapture(e.pointerId);dragParam=k;d.classList.add('drag');
+   const c=cap.getBoundingClientRect();off=(e.clientY>=c.top&&e.clientY<=c.bottom)?(c.top+c.bottom)/2-e.clientY:0;if(!off)at(e.clientY)};
+  d.onpointermove=e=>{if(dragParam===k)at(e.clientY)};
+  d.onpointerup=d.onpointercancel=()=>{dragParam=null;d.classList.remove('drag')}}});
  const kb=$('#kb');let w=0;for(let n=41;n<=101&&w<36;n++){const black=[1,3,6,8,10].includes(n%12),d=document.createElement('div');d.className=black?'b':'w';d.dataset.n=n;d.style.left=(black?w*18-6:w*18)+'px';if(!black)w++;kb.appendChild(d);
   d.onpointerdown=()=>noteOn(n);d.onpointerenter=e=>{if(e.buttons)noteOn(n)}}
  addEventListener('pointerup',()=>{if(!spaceHeld&&!latched)noteOff()});
@@ -245,9 +268,18 @@ function build(){
  $$('[data-z]').forEach(b=>b.onclick=()=>{const[w,d]=b.dataset.z.split(',');nudge(w,+d,true)});
  $('#back').onclick=()=>loaded&&setLoop(loaded);
  $('#ctab').onclick=e=>{const r=e.target.closest('tr.pick');if(r){const c=CANDS[+r.dataset.i];setLoop({s:c.s,e:c.e,mode:1})}};
- for(const id of['#c-main','#c-over']){const c=$(id);c.onpointerdown=e=>{if(!A.length||!L.mode)return;const at=()=>e.offsetX/c.clientWidth*A.length;drag=Math.abs(at()-L.s)<Math.abs(at()-L.e)?'s':'e';c.setPointerCapture(e.pointerId);move(e)};
-  const move=e=>{if(!drag)return;let f=clamp(Math.round(e.offsetX/c.clientWidth*A.length),0,A.length);let best=f,bd=1e9;for(const z of ZC){const d=Math.abs(z-f);if(d<bd){bd=d;best=z}}setLoop({[drag]:best})};
-  c.onpointermove=move;c.onpointerup=()=>drag=null}
+ for(const id of['#c-main','#c-over']){const c=$(id);let grab=0;
+  const frameX=f=>f/A.length*c.clientWidth;
+  /* the edge under the pointer, if any: its line, or its grips, which reach inwards */
+  const hit=e=>{if(!A.length||!L.mode)return '';const X=e.offsetX,grip=e.offsetY<34||e.offsetY>c.clientHeight-34;
+   const near=(k,side)=>{const d=(X-frameX(L[k]))*side;return d>=-16&&d<=(grip?46:16)?Math.abs(X-frameX(L[k])):1e9};
+   const s=near('s',1),n=near('e',-1);return Math.min(s,n)===1e9?'':(s<=n?'s':'e')};
+  const paint=k=>{c.style.cursor=k?'ew-resize':'default';if(c.dataset.hot!==k){c.dataset.hot=k;overview(id)}};
+  c.onpointerdown=e=>{const k=hit(e);if(!k)return;drag=k;grab=frameX(L[k])-e.offsetX;c.setPointerCapture(e.pointerId);paint(k)};
+  c.onpointermove=e=>{if(!drag){paint(hit(e));return}const f=clamp(Math.round((e.offsetX+grab)/c.clientWidth*A.length),0,A.length);
+   let best=f,bd=1e9;for(const z of ZC){const d=Math.abs(z-f);if(d<bd){bd=d;best=z}}setLoop({[drag]:best})};
+  c.onpointerup=c.onpointercancel=()=>{drag=null};
+  c.onpointerleave=()=>{if(!drag)paint('')}}
  $('#snapA').onclick=()=>{snap={p:Object.assign({},ST.p),l:Object.assign({},L)};$('#diff').textContent='A kept. Change something, then switch.'};
  $('#swapA').onclick=()=>{if(!snap)return;const now={p:Object.assign({},ST.p),l:Object.assign({},L)};for(const k in FD)if(snap.p[k]!==undefined&&snap.p[k]!==ST.p[k])setParam(k,snap.p[k]);setLoop(snap.l);snap=now;$('#diff').textContent='Switched. A now holds what you just had.'}}
 function nudge(which,dir,cross){if(!L.mode)return;let p=L[which];if(cross){const z=dir>0?ZC.find(x=>x>p):[...ZC].reverse().find(x=>x<p);if(z===undefined)return;p=z}else p+=dir;setLoop({[which]:p})}
@@ -261,12 +293,14 @@ function fit(){const s=Math.min(innerWidth/1440,innerHeight/900),a=$('#app');a.s
 addEventListener('resize',fit);
 
 /* ---------- from the sampler ---------- */
-function onState(st){ST=st;const sel=$('#samples');sel.innerHTML='';st.samples.forEach(n=>sel.add(new Option(n)));sel.selectedIndex=st.sample;render()}
-function onAudio(m){const raw=atob(m.pcm),n=raw.length/2;A=new Float32Array(n);PEAK=0;for(let i=0;i<n;i++){let v=raw.charCodeAt(2*i)|(raw.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;A[i]=v/32768;PEAK=Math.max(PEAK,Math.abs(A[i]))}
+function onState(st){for(const k in recent){if(dragParam===k||Date.now()-recent[k].t<500)st.p[k]=recent[k].v;else delete recent[k]}ST=st;const sel=$('#samples');sel.innerHTML='';st.samples.forEach(n=>sel.add(new Option(n)));sel.selectedIndex=st.sample;render()}
+function onAudio(m){const mine=drag||Date.now()-loopSent<500;
+ if(m.pcm===undefined){if(!mine)L={s:m.from,e:m.to,mode:m.loops?(m.alternates?2:1):0};render();return}
+ const raw=atob(m.pcm),n=raw.length/2;A=new Float32Array(n);PEAK=0;for(let i=0;i<n;i++){let v=raw.charCodeAt(2*i)|(raw.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;A[i]=v/32768;PEAK=Math.max(PEAK,Math.abs(A[i]))}
  PEAK=PEAK||1;SR=m.rate||44100;const next={s:m.from,e:m.to,mode:m.loops?(m.alternates?2:1):0};
  /* our own loop edit comes back with the same audio: keep the analysis */
  const same=m.key===onAudio.key&&n===onAudio.n;onAudio.key=m.key;onAudio.n=n;
- if(!drag)L=next;if(!same){loaded=next.mode?next:null;analyse()}render()}
+ if(!mine||!same)L=next;if(!same){loaded=next.mode?next:null;analyse()}render()}
 build();fit();
 if(juce){juce.addEventListener('state',onState);juce.addEventListener('audio',onAudio);juce.addEventListener('tab',go);send('ready')}
 </script></body></html>

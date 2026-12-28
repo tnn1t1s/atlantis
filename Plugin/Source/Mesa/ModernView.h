@@ -60,6 +60,7 @@ namespace mesa::modern
             {
                 ready = true;
                 lastState.clear();
+                lastPcm.clear();
                 revision = -2;
                 mesaStateChanged();
             }
@@ -153,7 +154,12 @@ namespace mesa::modern
                 pcm.writeShort (static_cast<short> (juce::jlimit (-32768, 32767, juce::roundToInt (x * 32768.0f))));
             auto* a = new juce::DynamicObject();
             a->setProperty ("key", sampleIndex);
-            a->setProperty ("pcm", juce::Base64::toBase64 (pcm.getData(), pcm.getDataSize()));
+            // A loop edit leaves the audio as it was: send it only when it changed.
+            if (const auto encoded = juce::Base64::toBase64 (pcm.getData(), pcm.getDataSize()); encoded != lastPcm)
+            {
+                lastPcm = encoded;
+                a->setProperty ("pcm", encoded);
+            }
             a->setProperty ("rate", buffer.rate);
             a->setProperty ("from", buffer.loopFrom);
             a->setProperty ("to", buffer.loopTo);
@@ -164,7 +170,7 @@ namespace mesa::modern
 
         MesaClient& client;
         std::unique_ptr<juce::WebBrowserComponent> browser;
-        juce::String lastState;
+        juce::String lastState, lastPcm;
         int sampleIndex = 0, revision = -2, held = -1;
         bool ready = false;
     };
