@@ -665,7 +665,7 @@ private:
      * or one arriving when the queue is full, is counted in midiDropped rather than vanishing.
      */
     static constexpr int RawMidiBytes = 1024;
-    struct RawMidiSlot { uint8_t data[RawMidiBytes] {}; uint16_t len = 0; bool standInSet = false; };
+    struct RawMidiSlot { uint8_t data[RawMidiBytes] {}; uint16_t len = 0; };
     static constexpr int ExtMidiQueueSize = 128;
     RawMidiSlot          extMidiQueue[ExtMidiQueueSize] {};
     std::atomic<int>     extMidiWrite { 0 };
@@ -710,6 +710,10 @@ private:
     std::atomic<int>     sysexWrite { 0 };
     std::atomic<int>     sysexRead  { 0 };
     void applyQueuedSysEx();
+    juce::CriticalSection sysexApplyLock;
+
+    bool adoptS1000Disk (std::unique_ptr<s1000::Disk> opened, const juce::String& path, juce::String& error);
+    void restoreS1000Disk (const juce::XmlElement& saved);
 
     // MESA II Virtual SCSI server & in-memory resident program/sample bank (message thread only).
     std::vector<s950::PatchPtr> residentPrograms;
