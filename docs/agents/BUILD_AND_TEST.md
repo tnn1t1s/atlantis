@@ -1,6 +1,6 @@
 # Atlantis — Build, Verification, and Live Testing Runbook
 
-All commands assume the repo root is `.` (and JUCE 8 is at `../JUCE`).
+Run all commands from the repo root, with JUCE 8 in `../JUCE`.
 
 ---
 
