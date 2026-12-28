@@ -920,6 +920,17 @@ int main()
         }
         else
             check (false, err.c_str());
+
+        // The same program naming its sample relative to the program's own folder.
+        m.sourceUri = "s950_headless_test_saved.wav";
+        const std::string relText = s950::headless::serializeProgramV2 (pt, { m }, 44100.0, 0.7, 0, 1, 0.0f, 0.0f, 2.0, 0.0, s950::Trims {});
+        s950::headless::Json relRoot;
+        s950::headless::LoadedProgram relBack;
+        check (s950::headless::parseJson (relText, relRoot, err)
+                   && s950::headless::loadProgramFromJson (relRoot, {}, relBack, err, "/tmp"),
+               "Relative sample path loads against the program folder");
+        check (! s950::headless::loadProgramFromJson (relRoot, {}, relBack, err),
+               "Relative sample path without a program folder is not found");
     }
 
     if (failures > 0)
