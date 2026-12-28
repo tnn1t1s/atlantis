@@ -1,0 +1,24 @@
+{
+ "name": "REESE",
+ "model": "s950",
+ "sample_rate": 44100,
+ "keygroups": [
+  {
+   "sample": "samples/reese.wav",
+   "low_key": 0,
+   "high_key": 127,
+   "root_pitch": 60,
+   "start_frame": 0,
+   "end_frame": 31700,
+   "loops": true,
+   "loop_from": 9504,
+   "loop_to": 30592,
+   "zone_loudness": -3,
+   "input_stage": {
+    "sample_rate": 44100,
+    "bit_depth": 12,
+    "anti_alias": false
+   }
+  }
+ ]
+}
