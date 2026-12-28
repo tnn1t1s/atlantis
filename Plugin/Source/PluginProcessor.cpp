@@ -4182,6 +4182,9 @@ void VirtualS950Processor::launchMesaCompanion()
         bundleDir.getParentDirectory().getSiblingFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("MESA.app"),
         bundleDir.getParentDirectory().getSiblingFile ("AtlantisMESA_artefacts").getChildFile ("Debug").getChildFile ("MESA.app"),
         bundleDir.getParentDirectory().getParentDirectory().getChildFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("MESA.app"),
+        // The build tree: build/VirtualS950_artefacts/<config>/Standalone/Atlantis.app
+        bundleDir.getParentDirectory().getParentDirectory().getParentDirectory().getParentDirectory()
+                 .getChildFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("MESA.app"),
         juce::File ("/Applications/MESA.app")
     };
 

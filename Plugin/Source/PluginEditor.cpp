@@ -1496,7 +1496,7 @@ void VirtualS950Editor::showSettingsMenu()
     menu.addItem (2, "S10000 (16-bit · 18 dB/oct LPF · 16 voices)", true,   isS1000Model());
     menu.addSeparator();
     menu.addItem (3, showingBack ? "Flip to Front Faceplate" : "Flip to Rear Parameter Panel");
-    menu.addItem (4, "Open MESA II Editor...");
+    menu.addItem (4, "Open Atlantis Editor...");
 
     menu.showMenuAsync (juce::PopupMenu::Options {}.withTargetComponent (this),
         [safe = juce::Component::SafePointer<VirtualS950Editor> (this)] (int result)
