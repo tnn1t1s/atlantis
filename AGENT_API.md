@@ -111,3 +111,9 @@ All fields are optional. A field that is left out keeps its current value.
 When the take is full, it becomes the newest take (`TAKE 01`, `TAKE 02`, ...) and plays across the keyboard as the `MONITOR` program. Earlier takes are kept.
 
 Reading `raw_state` afterwards returns the plugin's XML state. Each take is a `<TAKE>` element inside `<TAKES>`, with these attributes: `name`, `rate`, `root`, `frames`, `channels`, `loops`, `loopFrom` and `loopTo`. Its text is the audio as base64 of zlib-compressed little-endian 16-bit samples, interleaved when stereo. Setting that state on another instance restores the takes. `Headless/test_pedalboard_recording.py` does all of this end to end.
+
+## Sample paths in a program file
+
+A sample path in a program may be relative to the folder the program file is in, and SAVE writes it that way.
+A program passed as text (Pedalboard `raw_state`, the C API) has no file, so its relative paths are read from
+the working directory.

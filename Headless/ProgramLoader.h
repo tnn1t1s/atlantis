@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -204,6 +205,20 @@ namespace s950::headless
     }
 
     /**
+     * A sample path as the program wrote it, resolved against the folder the program file is in.
+     * An absolute path, an empty baseDir (a program passed as text) and a path with nothing at
+     * baseDir are returned unchanged, so those open from the working directory as before.
+     */
+    inline std::string resolveSamplePath (const std::string& ref, const std::string& baseDir)
+    {
+        const bool absolute = ! ref.empty() && (ref[0] == '/' || ref[0] == '\\' || (ref.size() > 1 && ref[1] == ':'));
+        if (absolute || ref.empty() || baseDir.empty())
+            return ref;
+        const std::string joined = baseDir + "/" + ref;
+        return std::ifstream (joined).good() ? joined : ref;
+    }
+
+    /**
      * Unified Akai S-Series IR v1 + IR v2 loader.
      * Shared by both Headless/S950Headless.cpp and Plugin/Source/PluginProcessor.cpp
      * so offline rendering and AU/VST3 playback are guaranteed 100% identical.
@@ -211,7 +226,8 @@ namespace s950::headless
     inline bool loadProgramFromJson (const Json& prog,
                                      const std::unordered_map<std::string, MemorySampleView>& memorySamples,
                                      LoadedProgram& out,
-                                     std::string& error)
+                                     std::string& error,
+                                     const std::string& baseDir = {})
     {
         if (! prog.isObject())
         {
@@ -239,7 +255,7 @@ namespace s950::headless
             if (wit == wavCache.end())
             {
                 WavData wd;
-                if (! readWav (ref, wd, true, error))
+                if (! readWav (resolveSamplePath (ref, baseDir), wd, true, error))
                     return false;
                 wit = wavCache.emplace (ref, std::move (wd)).first;
             }
