@@ -56,4 +56,5 @@ Always include `"schema_version": 2`.
 - [Program specification](https://raw.githubusercontent.com/tnn1t1s/atlantis/main/docs/ir/akai-s-series-ir-spec.md)
 - [MIDI and SysEx](https://raw.githubusercontent.com/tnn1t1s/atlantis/main/docs/midi/akai-midi-sysex-spec-and-test-plan.md)
 - [Engineering guide](https://raw.githubusercontent.com/tnn1t1s/atlantis/main/docs/agents/README.md): read first if you are changing Atlantis itself
-- [Tutorials](https://tnn1t1s.github.io/atlantis/tutorials.html)
+- [Playable demos](https://tnn1t1s.github.io/atlantis/tutorials.html): for people, in a browser
+- [Resampling scripts](https://github.com/tnn1t1s/atlantis/tree/main/Headless): `demo_pads.py` and `demo_resampling_use_cases.py`, through Pedalboard on a Mac

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 
@@ -32,66 +32,29 @@
     <section class="sheet-header">
       <div class="container">
         <h1 class="sheet-title">Tutorials</h1>
-        <p class="sheet-subtitle">Sampler techniques to try by hand or with an agent.</p>
+        <p class="sheet-subtitle">Play the sampler here, in your browser.</p>
       </div>
     </section>
 
-    <!--
-      PLAYABLE TUTORIALS (Claude artifacts)
-      Uncomment this section when the first artifact is shared with "Anyone with the link".
-      Open the link in a private window first. Every sound in it must be cleared.
-
-    <section id="playable" class="section">
+    <section id="play" class="section">
       <div class="container">
-        <div class="section-head"><h2 class="section-title">Play in your browser</h2></div>
-        <div class="tutorial-list">
-          <article class="tutorial">
-            <h3 class="step-title">TITLE</h3>
-            <p class="step-desc">What you will make, in one sentence.</p>
-            <p class="tutorial-need">Nothing to install</p>
-            <p class="tutorial-links"><a class="text-link" href="ARTIFACT_LINK">Open the tutorial</a></p>
+        <div class="play-grid">
+          <article class="play-card">
+            <a href="play/reese/" class="play-shot" tabindex="-1" aria-hidden="true"><img src="assets/play-reese.png" alt="" width="1000" height="600"></a>
+            <h2 class="card-name">The Terrorist Reese</h2>
+            <p class="step-desc">Bring your own copy of Reese&rsquo;s &ldquo;Just Want Another Chance&rdquo;. The page finds the bass note, and you loop it, play it and layer it the way Ray Keith&rsquo;s classic was built.</p>
+            <p class="tutorial-need">Plays a stand-in until you add the record</p>
+            <a href="play/reese/" class="btn-primary">Play the tutorial</a>
+          </article>
+          <article class="play-card">
+            <a href="play/editor/" class="play-shot" tabindex="-1" aria-hidden="true"><img src="assets/play-editor.png" alt="" width="1000" height="600"></a>
+            <h2 class="card-name">The sample editor</h2>
+            <p class="step-desc">Move the loop, filter and envelopes while the note is sounding, and swap between the S950 and S1000. Follow the guided steps, or open a sample of your own.</p>
+            <p class="tutorial-need">Works best on a computer</p>
+            <a href="play/editor/" class="btn-primary">Open the editor</a>
           </article>
         </div>
-      </div>
-    </section>
-    -->
-
-    <section id="run" class="section">
-      <div class="container">
-        <div class="section-head"><h2 class="section-title">Run on your computer</h2></div>
-        <div class="tutorial-list">
-          <article class="tutorial">
-            <h3 class="step-title">Loop a detuned bass</h3>
-            <p class="step-desc">Make two saws, sample them, find a loop where both finish whole cycles, and close the filter.</p>
-            <p class="tutorial-need">macOS or Linux · makes its own sound</p>
-            <p class="tutorial-links"><a class="text-link" href="agents.html#first-render">Start here</a></p>
-          </article>
-          <article class="tutorial">
-            <h3 class="step-title">Pads from one chord</h3>
-            <p class="step-desc">Record a synth chord, loop it, and play it as parallel chords from single keys.</p>
-            <p class="tutorial-need">macOS · bring a held chord</p>
-            <p class="tutorial-links"><a class="text-link" href="https://github.com/tnn1t1s/atlantis/blob/main/Headless/demo_pads.py">Script</a><a class="text-link" href="https://github.com/tnn1t1s/atlantis/issues/9">Background</a></p>
-          </article>
-          <article class="tutorial">
-            <h3 class="step-title">Pitch up, record, pitch back down</h3>
-            <p class="step-desc">Sample a break fast and play it back slow, the way people saved memory, and keep the grit it leaves.</p>
-            <p class="tutorial-need">macOS · bring your own breaks</p>
-            <p class="tutorial-links"><a class="text-link" href="https://github.com/tnn1t1s/atlantis/blob/main/Headless/demo_resampling_use_cases.py">Script</a><a class="text-link" href="https://github.com/tnn1t1s/atlantis/issues/8">Background</a></p>
-          </article>
-          <article class="tutorial">
-            <h3 class="step-title">Freeze a filter sweep into slices</h3>
-            <p class="step-desc">Record a break while the filter moves, then chop the take so that each hit keeps its own moment of the sweep.</p>
-            <p class="tutorial-need">macOS · bring your own breaks</p>
-            <p class="tutorial-links"><a class="text-link" href="https://github.com/tnn1t1s/atlantis/blob/main/Headless/demo_resampling_use_cases.py">Script</a><a class="text-link" href="https://github.com/tnn1t1s/atlantis/issues/12">Background</a></p>
-          </article>
-          <article class="tutorial">
-            <h3 class="step-title">Layer three breaks into one</h3>
-            <p class="step-desc">EQ three breaks, overdrive the sum, record it as one break and chop it, after Dom &amp; Roland&rsquo;s Tramen.</p>
-            <p class="tutorial-need">macOS · bring your own breaks</p>
-            <p class="tutorial-links"><a class="text-link" href="https://github.com/tnn1t1s/atlantis/blob/main/Headless/demo_resampling_use_cases.py">Script</a><a class="text-link" href="https://github.com/tnn1t1s/atlantis/issues/4">Background</a></p>
-          </article>
-        </div>
-        <p class="guide-note">One script runs the last three techniques. The macOS scripts use the installed plugin through Pedalboard; each one lists its command at the top.</p>
+        <p class="guide-note">Both run the real Atlantis engine inside the page. There is nothing to install, and your files stay in your browser. To script Atlantis instead, see <a class="text-link" href="agents.html">Agents</a>.</p>
       </div>
     </section>
   </main>
