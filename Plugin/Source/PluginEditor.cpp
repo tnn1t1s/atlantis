@@ -5,6 +5,15 @@
 
 static const char* s1000SampleActionLabel (int page);
 
+/// A sample's name as the display shows it. One loaded from a file can carry the whole path.
+static juce::String shownSampleName (const std::string& raw)
+{
+    juce::String n = juce::String (raw).trim();
+    if (n.containsChar ('/'))
+        n = n.fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false);
+    return n.toUpperCase().substring (0, 12);
+}
+
 /// Fields that hold a position in the sample, counted in samples.
 static bool isFrameField (const juce::String& id) { return id == "sampStart" || id == "sampEnd" || id == "loopAt" || id == "loopLen"; }
 
@@ -618,8 +627,12 @@ void VirtualS950Editor::rebuildPageParams()
         {
             case 3:
                 // SLCT picks the sample (manual p. 32); here, which take MONITOR plays.
+                // The sample every EDIT SAMPLE page works on, chosen by name with DATA. A
+                // sample is reached through the keygroup that holds it.
+                if (processor.getActiveKeygroupCount() > 1)
+                    addCustom ("SAMPLE", "sampSelect", 1, processor.getActiveKeygroupCount());
                 if (isS1000Model() && processor.getTakeCount() > 0)
-                    addCustom ("SAMPLE", "recTake", 0, processor.getTakeCount() - 1);
+                    addCustom ("TAKE", "recTake", 0, processor.getTakeCount() - 1);
                 addKg     ("LOUDNESS",  s950::KeygroupParam::Zone1Loudness, -50, 50);
                 addCustom ("NOM PITCH", "sampNomPitch",                       0, 127);
                 addKg     ("FINE TUNE", s950::KeygroupParam::Zone1Fine,     -50, 50);
@@ -797,7 +810,7 @@ void VirtualS950Editor::syncParamsFromProcessor()
         {
             if      (fp.apvtsId == "programIndex")   fp.value = juce::jmax (0, processor.getSelectedProgram());
             else if (fp.apvtsId == "posXfade")       fp.value = processor.getPositionalCrossfade() ? 1.0 : 0.0;
-            else if (fp.apvtsId == "kgSelect")       fp.value = selectedKeygroup + 1;
+            else if (fp.apvtsId == "kgSelect" || fp.apvtsId == "sampSelect") fp.value = selectedKeygroup + 1;
             else if (fp.apvtsId == "editAllScope")   fp.value = editAllScope ? 1.0 : 0.0;
             else if (fp.apvtsId == "masterTune")     fp.value = processor.getMasterTuneCents();
             else if (fp.apvtsId == "midiBaseCh")     fp.value = processor.getMidiBaseChannel();
@@ -883,6 +896,12 @@ void VirtualS950Editor::setParamValue (size_t idx, double newVal)
     {
         if      (fp.apvtsId == "programIndex")    processor.selectProgram (iv);
         else if (fp.apvtsId == "posXfade")        processor.setPositionalCrossfade (iv != 0);
+        else if (fp.apvtsId == "sampSelect")
+        {
+            selectedKeygroup = juce::jlimit (0, juce::jmax (0, processor.getActiveKeygroupCount() - 1), iv - 1);
+            editAllScope = false;
+            syncParamsFromProcessor();
+        }
         else if (fp.apvtsId == "kgSelect")        { selectedKeygroup = juce::jlimit (0, juce::jmax (0, processor.getActiveKeygroupCount() - 1), iv - 1); editAllScope = false; }
         else if (fp.apvtsId == "editAllScope")    editAllScope = (iv != 0);
         else if (fp.apvtsId == "masterTune")      processor.setMasterTuneCents (iv);
@@ -1073,7 +1092,7 @@ void VirtualS950Editor::updateLcdText()
 
         case Mode::EditSample:
         {
-            const juce::String sName = kg.sound != nullptr ? juce::String (kg.sound->name).toUpperCase().substring (0, 10) : "NONE";
+            const juce::String sName = kg.sound != nullptr ? shownSampleName (kg.sound->name).substring (0, 10) : "NONE";
             const int sLen = kg.sound != nullptr ? static_cast<int> (kg.sound->audio.size()) : 0;
             const int sSr  = kg.sound != nullptr ? kg.sound->sourceRate : 44100;
             if (activePage == 3)
@@ -2182,6 +2201,11 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
             if (p.apvtsId == "recRoot")           return juce::MidiMessage::getMidiNoteName (iv, true, true, 3);
             if (p.apvtsId == "recTime")           return juce::String (iv / 10.0, 1) + "s";
             if (p.apvtsId == "recTrig")           return juce::String (iv) + "dB";
+            if (p.apvtsId == "sampSelect")
+            {
+                const auto sk = processor.getActiveKeygroupSnapshot (iv - 1);
+                return fmtUnsigned2 (iv) + " " + (sk.sound != nullptr ? shownSampleName (sk.sound->name) : juce::String ("-"));
+            }
             if (p.apvtsId == "recTake")           return processor.getTakeCount() > 0 ? processor.getTakeName (iv) : juce::String ("none");
             if (p.isBool)                         return iv != 0 ? "ON" : "OFF";
             if (p.apvtsId == "s1kPan")            return iv == 0 ? "MID" : (iv < 0 ? "L" : "R") + juce::String (std::abs (iv)).paddedLeft ('0', 2);
@@ -2241,7 +2265,7 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
             {
                 title = samplePageTitle();
                 rest  = kg.sound != nullptr
-                          ? juce::String (kg.sound->name).toUpperCase().substring (0, 12).paddedRight (' ', 12)
+                          ? shownSampleName (kg.sound->name).paddedRight (' ', 12)
                               + " " + juce::String (kg.sound->sourceRate) + "Hz" + (kg.sound->audioR.empty() ? " MONO" : " ST")
                           : juce::String ("no sample in memory");
             }
