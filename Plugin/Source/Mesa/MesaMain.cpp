@@ -79,6 +79,7 @@ namespace mesa::app
             // 4. The default window
             modernView = new mesa::modern::ModernView (client);
             modernView->onClassic = [this] { menuItemSelected (301, 0); };
+            modernView->onChangesShown = [this] { menuItemsChanged(); };
             modernWin = std::make_unique<ModernWindow>();
             modernWin->setContentOwned (modernView, true);
             if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
@@ -128,14 +129,26 @@ namespace mesa::app
             if (activeContext == EditorContext::AudioEditor)
                 return { "File", "Edit", "Editors", "View", "DSP" };
             if (activeContext == EditorContext::MidiKeyboard)
-                return { "File", "Editors" };
-            return { "File", "Edit", "Editors", "Sampler", "Windows" };
+                return { "File", "Editors", "View" };
+            return { "File", "Edit", "Editors", "View", "Sampler", "Windows" };
         }
 
         juce::PopupMenu getMenuForIndex (int menuIndex, const juce::String& menuName) override
         {
             juce::ignoreUnused (menuIndex);
             juce::PopupMenu m;
+
+            auto changesItem = [this] (juce::PopupMenu& menu)
+            {
+                menu.addItem (700, modernView != nullptr && modernView->changesShown() ? "Hide Changes" : "Show Changes",
+                              modernView != nullptr);
+            };
+
+            if (menuName == "View" && activeContext != EditorContext::AudioEditor)
+            {
+                changesItem (m);
+                return m;
+            }
 
             if (menuName == "Editors")
             {
@@ -240,6 +253,8 @@ namespace mesa::app
                 m.addItem (805, "mS",            true, audioEditorView->getRulerUnit() == RulerUnit::Milliseconds);
                 m.addSeparator();
                 m.addItem (806, "Fit");
+                m.addSeparator();
+                changesItem (m);
                 return m;
             }
 
@@ -271,6 +286,7 @@ namespace mesa::app
                 case 199: juce::JUCEApplication::getInstance()->systemRequestedQuit(); break;
 
                 // Editors switcher
+                case 700: modernView->setChangesShown (! modernView->changesShown()); break;
                 case 300: modernWin->setVisible (true); modernWin->toFront (true); break;
                 case 301:
                     setContext (EditorContext::SamplerEditor);

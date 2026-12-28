@@ -16,7 +16,15 @@ namespace mesa::modern
                        private juce::Timer
     {
     public:
-        std::function<void()> onClassic;
+        std::function<void()> onClassic, onChangesShown;
+
+        bool changesShown() const { return showChanges; }
+        void setChangesShown (bool shown)
+        {
+            showChanges = shown;
+            browser->emitEventIfBrowserIsVisible ("changes", shown);
+            if (onChangesShown) onChangesShown();
+        }
 
         explicit ModernView (MesaClient& c) : client (c)
         {
@@ -111,9 +119,15 @@ namespace mesa::modern
                 ready = true;
                 lastState.clear();
                 lastPcm.clear();
+                browser->emitEventIfBrowserIsVisible ("changes", showChanges);
                 revision = -2;
                 mesaStateChanged();
                 takeKeys();
+            }
+            else if (type == "changes")
+            {
+                showChanges = m["shown"];
+                if (onChangesShown) onChangesShown();
             }
             else if (type == "note")
             {
@@ -217,7 +231,7 @@ namespace mesa::modern
         juce::String lastState, lastPcm;
         std::set<int> held;
         int sampleIndex = 0, revision = -2;
-        bool ready = false, loopInFlight = false;
+        bool ready = false, loopInFlight = false, showChanges = true;
         int lostFor = -1;   // half seconds since the sampler went; -1 until there has been one
     };
 }

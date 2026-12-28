@@ -118,6 +118,13 @@ footer{background:var(--paper);border-top:2px solid var(--ink)}
 .chip{background:var(--cap);border:1px solid var(--ink);color:var(--ink)}.chip.ok{background:var(--field);color:var(--lcd)}.chip.warn{background:var(--cap);color:var(--loop)}
 .num{color:var(--ink)}
 th{color:var(--mid)}tr.pick:hover{background:var(--cap)}tr.sel{background:var(--loopbg)}
+#app.nolog{grid-template-columns:1fr 34px}
+aside .top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+#fold{border:1.5px solid var(--ink);background:var(--cap);color:var(--ink);font:700 12px inherit;width:24px;height:24px;flex:none;cursor:pointer}
+.nolog aside .top{padding:8px 4px;justify-content:center;background:var(--paper)}
+.nolog aside .top>div,.nolog #log,.nolog aside .bot{display:none}
+#unfold{display:none;writing-mode:vertical-rl;margin:6px auto;font:700 11px inherit;color:var(--ink);cursor:pointer;background:none;border:0}
+.nolog #unfold{display:block}
 </style></head><body>
 <div id="app">
 <header>
@@ -178,7 +185,8 @@ th{color:var(--mid)}tr.pick:hover{background:var(--cap)}tr.sel{background:var(--
 </section>
 </main>
 <aside>
- <div class="top"><b>Changes</b><div class="mid" style="font-size:11px;margin-top:4px">Every edit made in this view, newest first.</div></div>
+ <div class="top"><div><b>Changes</b><div class="mid" style="font-size:11px;margin-top:4px">Every edit made in this view, newest first.</div></div><button id="fold" title="Hide changes">&rsaquo;</button></div>
+ <button id="unfold" title="Show changes">Changes</button>
  <div id="log"></div>
  <div class="bot"><span class="mid" style="font-size:11px">&#9679; you</span><button class="btn" id="undo">Undo &#8984;Z</button></div>
 </aside>
@@ -339,6 +347,7 @@ addEventListener('keydown',e=>{if(e.metaKey&&e.code==='KeyZ'){e.preventDefault()
  else if(e.code==='KeyZ'||e.code==='KeyX'){octave=clamp(octave+(e.code==='KeyX'?1:-1),-2,2);keyNames()}
  else noteOn(e.code,ST.root-7+12*octave+KEYS[e.code])});
 addEventListener('keyup',e=>{if(e.code==='Space'){e.preventDefault();noteOff('hold')}noteOff(e.code)});
+function showChanges(on,tell){$('#app').classList.toggle('nolog',!on);const f=$('#fold');f.innerHTML=on?'&rsaquo;':'&lsaquo;';f.title=on?'Hide changes':'Show changes';if(tell)send('changes',{shown:on});render()}
 function fit(){const s=Math.min(innerWidth/1440,innerHeight/900),a=$('#app');a.style.transform='scale('+s+')';a.style.left=Math.max(0,(innerWidth-1440*s)/2)+'px';a.style.top=Math.max(0,(innerHeight-900*s)/2)+'px'}
 addEventListener('resize',fit);
 
@@ -352,5 +361,6 @@ function onAudio(m){const mine=drag||Date.now()-loopSent<500;
  const same=m.key===onAudio.key&&n===onAudio.n;onAudio.key=m.key;onAudio.n=n;
  if(!mine||!same)L=next;if(!same){loaded=next.mode?next:null;analyse()}render()}
 build();fit();
-if(juce){juce.addEventListener('state',onState);juce.addEventListener('audio',onAudio);juce.addEventListener('tab',go);juce.addEventListener('done',done);send('ready')}
+$('#fold').onclick=()=>showChanges($('#app').classList.contains('nolog'),true);$('#unfold').onclick=()=>showChanges(true,true);
+if(juce){juce.addEventListener('state',onState);juce.addEventListener('audio',onAudio);juce.addEventListener('tab',go);juce.addEventListener('done',done);juce.addEventListener('changes',on=>showChanges(on,false));send('ready')}
 </script></body></html>
