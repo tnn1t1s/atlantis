@@ -6,6 +6,7 @@
 #include "S950/Engine.h"
 #include "S950/Disk.h"
 #include "S950/SynthPatch.h"
+#include "S950/Recorder.h"
 #include "S1000/Disk.h"
 #include "Demo.h"
 
@@ -248,7 +249,7 @@ public:
 
     // ----------------------------------------- Atlantis IR v2 JSON & S950 Hardware UI API
     bool loadJsonFile (const juce::File& file, juce::String& error);
-    bool saveJsonFile (const juce::File& file, juce::String& error) const;
+    bool saveJsonFile (const juce::File& file, juce::String& error);
     bool importWavFile (const juce::File& file, juce::String& error);
     void clearActiveProgram();
 
@@ -272,6 +273,19 @@ public:
     bool         hasS1000Disk() const { return s1000Disk != nullptr; }
     juce::String getS1000VolumeLabel() const;
     void         stepS1000Volume (int delta);
+
+    /** What the S1000 DISK page shows for the current volume: media, partition, volume and its files. */
+    struct S1000DiskView
+    {
+        struct File { juce::String name; char type = 0; int bytes = 0; };
+        juce::String      media;          // FLOPPYH, FLOPPYL or HARD, as the S1000 names them
+        juce::String      partition;      // partition letter on HARD, empty on a floppy
+        juce::String      volume;
+        int               volumeIndex = 0, volumeCount = 0;
+        std::vector<File> files;
+    };
+    /** False when no S1000 disk is loaded. Call on the message thread, like the other disk accessors. */
+    bool getS1000DiskView (S1000DiskView& out) const;
 
     void triggerPreviewNote (int note, int velocity);
     void releasePreviewNote (int note);
@@ -305,14 +319,71 @@ public:
     float getRecInputLevel() const            { return recInputLevel.load (std::memory_order_relaxed); }
     void  setRecInputLevel (float v)          { recInputLevel.store (juce::jlimit (0.0f, 1.0f, v), std::memory_order_relaxed); }
     float getMonitorLevel() const             { return monitorLevel.load (std::memory_order_relaxed); }
+
+    /// The loudest input sample since the last call, 0..1+, for the input meter. Resets on read.
+    float takeInputPeak()                     { return inputPeak.exchange (0.0f, std::memory_order_relaxed); }
+    /// Channels the host or standalone has given the recording input; 0 when it is off.
+    int   getInputChannelCount() const        { return getTotalNumInputChannels(); }
     void  setMonitorLevel (float v)           { monitorLevel.store (juce::jlimit (0.0f, 1.0f, v), std::memory_order_relaxed); }
+
+    // ---------------------------------------------------------------- recording
+
+    /*
+     * What the next recording will be. The editor's REC pages edit this directly; message
+     * thread only. Defaults, and why:
+     *   bandwidthHz  S950: 16000 Hz, which makes the sampling rate 40 kHz (the S950 samples
+     *                at 2.5 x the bandwidth, manual p. 17), the rate most of its library uses.
+     *                S1000: 20000 Hz, the 44.1 kHz setting on REC1.
+     *   triggerDb    -20 dB, the S1000's REC2 default.
+     *   seconds      4.0 s: two bars at 120 BPM, a typical break. Limit kMaxRecordSeconds.
+     *   rootNote     60 (C3), both machines' default "original pitch".
+     * The machines' memory limits are not applied; a take is limited only by seconds.
+     */
+    struct RecordSetup
+    {
+        int    bandwidthHz = 16000;
+        bool   stereo      = false;   // S1000 only; the S950 records mono
+        int    start       = s950::Recorder::OnLevel;
+        float  triggerDb   = -20.0f;
+        double seconds     = 4.0;
+        int    rootNote    = 60;
+        bool   fromOutput  = false;   // resample: record the sampler's own output, not the input
+    };
+    RecordSetup recordSetup;
+
+    /// Longest take, seconds. A parameter: 60 s of stereo at 96 kHz is 46 MB of floats,
+    /// allocated at arm time, which is the cost this bounds.
+    static constexpr double kMaxRecordSeconds = 60.0;
+
+    /// Arm with recordSetup. Returns an empty string, or why it could not arm.
+    juce::String armRecording();
+    /// Keep what has been captured and finish the take.
+    void stopRecording()   { recorder.requestStop(); }
+    /// Drop the take.
+    void cancelRecording() { recorder.cancel(); }
+    s950::Recorder::State getRecordState() const { return recorder.getState(); }
+    /// 0..1 of the take's length captured so far.
+    float getRecordProgress() const;
+
+    /// Every take recorded since the plugin was opened or the project restored, oldest first.
+    int          getTakeCount() const           { return static_cast<int> (takes.size()); }
+    juce::String getTakeName (int index) const;
+    /// The take the MONITOR programme is playing, or -1 when a disk or file programme is.
+    int          getMonitoredTake() const       { return monitoredTake; }
+    /// Play a take across the whole keyboard as the MONITOR programme.
+    void         monitorTake (int index);
 
     // Pass 2: Real EDIT SAMPLE DSP operations (S950 pp. 01-14 & S1000 TRIM/LOOP/REV/TIME/RATE)
     void  setSampleReplayMode (int keygroup, int mode); // 0=OneShot, 1=Looping, 2=Alternating
     void  setSampleNominalPitch (int keygroup, int midiNote);
     bool  reverseActiveSample (int keygroup);
-    bool  trimActiveSample (int keygroup, double startFrac, double endFrac);
-    bool  setSampleLoopRange (int keygroup, double loopStartFrac, double loopLenFrac, bool autoZeroCross);
+    /// Sets the sample's start and end points in frames (-1 leaves one as it is). Nothing is cut.
+    bool  setSamplePlayRange (int keygroup, int startFrame, int endFrame);
+    /// CUT: discards the audio outside the start and end points.
+    bool  trimActiveSample (int keygroup);
+    /// Sets the loop as the S1000 states it, in frames: `at` is the point playback loops back
+    /// from and `length` how far back it goes (-1 leaves one as it is). Turns looping on.
+    bool  setSampleLoopRange (int keygroup, int at, int length, bool autoZeroCross);
     bool  crossfadeLoopActiveSample (int keygroup, int xfadeSamples);
     bool  resampleActiveSample (int keygroup, double rateRatio);
     bool  timestretchActiveSample (int keygroup, double ratio, bool intelligent,
@@ -533,6 +604,35 @@ private:
     std::atomic<int>     lastMidiRxVel        { 0 };
     std::atomic<float>   recInputLevel        { 0.5f };
     std::atomic<float>   monitorLevel         { 0.5f };
+    std::atomic<float>   inputPeak            { 0.0f };   // audio thread raises, editor takes
+
+    // Recording. See RecordSetup and Recorder.h.
+    s950::Recorder recorder;
+    double         recordHostRate = 0.0;    // the rate the armed take is captured at
+    std::atomic<bool> recordFromOutput { false };   // set at arm time; read by the audio thread
+    bool              recordArmPending = false;     // a record command came before audio started
+    juce::String      recordError;                  // why the last arm failed, for scripts
+
+    /// A JSON state of the form {"record": {...}}: set up and arm. See AGENT_API.md.
+    bool handleRecordCommand (const std::string& jsonText);
+    bool           recordModelS1000 = false;
+    RecordSetup    recordArmedWith;         // the setup at arm time, used when it finishes
+
+    struct Take
+    {
+        juce::String                 name;
+        s950::SoundPtr               sound;
+        juce::String                 encoded;   // gzip + base64 of 16-bit frames, made once, for the saved project
+    };
+    std::vector<Take> takes;
+    int               monitoredTake = -1;
+
+    /// The timer's: turn a finished capture into a take and play it.
+    void finishTake();
+    /// The MONITOR programme's sample, if an edit has replaced it, becomes the take.
+    void adoptEditedTake();
+    void saveTakes (juce::XmlElement& parent) const;
+    void restoreTakes (const juce::XmlElement& node);
     std::atomic<int>     s1000Polyphony       { 16 };
     std::atomic<int>     masterTransposeSt    { 0 };
     std::atomic<int>     sysexExChannel       { 0 };
@@ -547,12 +647,23 @@ private:
     std::atomic<int>     previewWrite { 0 };
     std::atomic<int>     previewRead  { 0 };
 
-    // Standalone CoreMIDI virtual input port ("Atlantis MIDI In") + lock-free SPSC raw MIDI/SysEx queue
-    struct RawMidiSlot { uint8_t data[256] {}; uint16_t len = 0; };
+    /*
+     * The Standalone's own MIDI ports: "Atlantis MIDI In" for notes and SysEx, "Atlantis MIDI Out"
+     * for the replies to SysEx. The CoreMIDI thread writes each message into a lock-free queue
+     * that the audio thread drains at the top of processBlock.
+     *
+     * A slot holds 1024 bytes: a whole S1000 programme, keygroup or sample header (150 bytes,
+     * 300 as nibbles, plus its frame) and any Sample Dump Standard packet (127). A longer message,
+     * or one arriving when the queue is full, is counted in midiDropped rather than vanishing.
+     */
+    static constexpr int RawMidiBytes = 1024;
+    struct RawMidiSlot { uint8_t data[RawMidiBytes] {}; uint16_t len = 0; bool standInSet = false; };
     static constexpr int ExtMidiQueueSize = 128;
     RawMidiSlot          extMidiQueue[ExtMidiQueueSize] {};
     std::atomic<int>     extMidiWrite { 0 };
     std::atomic<int>     extMidiRead  { 0 };
+    std::atomic<int>     midiDropped  { 0 };
+    int                  midiDroppedReported = 0;
 
     struct VirtualMidiReceiver final : public juce::MidiInputCallback
     {
@@ -561,17 +672,43 @@ private:
         void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& msg) override
         {
             const int sz = msg.getRawDataSize();
-            if (sz <= 0 || sz > 256) return;
+            if (sz <= 0) return;
             const int w = owner.extMidiWrite.load (std::memory_order_relaxed);
             const int next = (w + 1) % ExtMidiQueueSize;
-            if (next == owner.extMidiRead.load (std::memory_order_acquire)) return;
+            if (sz > RawMidiBytes || next == owner.extMidiRead.load (std::memory_order_acquire))
+            {
+                owner.midiDropped.fetch_add (1, std::memory_order_relaxed);
+                return;
+            }
             std::memcpy (owner.extMidiQueue[w].data, msg.getRawData(), static_cast<size_t> (sz));
             owner.extMidiQueue[w].len = static_cast<uint16_t> (sz);
             owner.extMidiWrite.store (next, std::memory_order_release);
         }
     };
-    VirtualMidiReceiver              virtualMidiReceiver { *this };
-    std::unique_ptr<juce::MidiInput> virtualMidiInput;
+    VirtualMidiReceiver               virtualMidiReceiver { *this };
+    std::unique_ptr<juce::MidiInput>  virtualMidiInput;
+    std::unique_ptr<juce::MidiOutput> virtualMidiOutput;
+
+    /*
+     * SysEx on its way from the audio thread to the message thread.
+     *
+     * The full Akai handler (akai::sysex::handleMessage) copies the patch and builds a reply, so
+     * it allocates and cannot run where the audio does. processBlock puts each SysEx message
+     * here and the timer applies them, in order, to `patch` - the same road an edit from the
+     * front panel takes - so a keygroup's envelope written over MIDI is heard on the next notes.
+     */
+    static constexpr int SysExQueueSize = 64;
+    RawMidiSlot          sysexQueue[SysExQueueSize] {};
+    std::atomic<int>     sysexWrite { 0 };
+    std::atomic<int>     sysexRead  { 0 };
+    void applyQueuedSysEx();
+
+    // How the audio thread learns whether a message thread is there to hand SysEx to: the
+    // timer counts its ticks, and processBlock counts the audio since it last saw one.
+    std::atomic<juce::uint32> timerTicks { 0 };
+    juce::uint32              timerTicksSeen    = 0;                              // audio thread
+    juce::int64               samplesSinceTimer = static_cast<juce::int64> (1) << 40;
+    bool                      firstBlock        = true;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VirtualS950Processor)
 };

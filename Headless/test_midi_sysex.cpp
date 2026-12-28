@@ -245,6 +245,36 @@ int main()
         check (s1kCat, "X08", "KDATA (09h) updates 18dB filter, ENV2->pitch, VXFADE",
                ok && pat->keygroups[0].zoneFilter == 28 && pat->keygroups[0].env2ToPitch == 24 && pat->keygroups[0].velocityCrossfade);
 
+        // X08b: KDATA keygroup tune offset (KGTUNO: 5 = 256ths of a semitone, 6 = semitones, signed)
+        f = akai::sysex::buildS1000KdataOffsetWrite (0, 0, 0, 5, { 230, 5 });
+        ok = akai::sysex::handleMessage (f.data(), f.size(), st, reply);
+        const bool up = ok && std::abs (pat->keygroups[0].zoneTranspose - (5.0 + 230.0 / 256.0)) < 1e-9;
+        f = akai::sysex::buildS1000KdataOffsetWrite (0, 0, 0, 6, { static_cast<uint8_t> (static_cast<int8_t> (-3)) });
+        ok = akai::sysex::handleMessage (f.data(), f.size(), st, reply);
+        const bool down = ok && std::abs (pat->keygroups[0].zoneTranspose - (-3.0 + 230.0 / 256.0)) < 1e-9;
+        f = akai::sysex::buildFrame (0, akai::sysex::RKDATA, akai::sysex::ModelS1000, { 0, 0, 0 });
+        ok = akai::sysex::handleMessage (f.data(), f.size(), st, reply);
+        // the reply is F0 47 cc 09 48, five bytes of address, then two nibbles a byte
+        const auto byteAt = [&] (size_t i) { return static_cast<uint8_t> (reply[10 + i * 2] | (reply[11 + i * 2] << 4)); };
+        check (s1kCat, "X08b", "KDATA (09h) keygroup tune offset: written, and read back",
+               up && down && ok && byteAt (5) == 230 && static_cast<int8_t> (byteAt (6)) == -3);
+        f = akai::sysex::buildS1000KdataOffsetWrite (0, 0, 0, 5, { 0, 0 });
+        akai::sysex::handleMessage (f.data(), f.size(), st, reply);
+
+        // X08c: a KDATA write changes the keygroup it names and no other
+        {
+            auto two = std::make_shared<s950::Patch> (*pat);
+            two->keygroups.push_back (two->keygroups[0]);
+            s950::PatchPtr twoPtr = two;
+            akai::sysex::SamplerState st2;
+            st2.patch = &twoPtr;
+            f = akai::sysex::buildS1000KdataOffsetWrite (0, 0, 1, 13, { 30 });
+            ok = akai::sysex::handleMessage (f.data(), f.size(), st2, reply);
+            check (s1kCat, "X08c", "KDATA (09h) writes only the keygroup it names",
+                   ok && st2.patchMutated && twoPtr->keygroups[1].vcaDecay == 30
+                      && twoPtr->keygroups[0].vcaDecay == pat->keygroups[0].vcaDecay);
+        }
+
         // X09 & X10: RSDATA / SDATA
         f = akai::sysex::buildFrame (0, akai::sysex::RSDATA, akai::sysex::ModelS1000, { 0, 0 });
         ok = akai::sysex::handleMessage (f.data(), f.size(), st, reply);

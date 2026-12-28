@@ -23,7 +23,7 @@ Read this file first before modifying code, running tests, or debugging. It is d
 | `Headless/disk_inspect.cpp` | CLI inspector & `--render-midi` / `--render` renderer for S900/S950 `.img`/`.akai`/`.hfe` |
 | `Headless/s1000_disk_inspect.cpp` | CLI inspector, IR v2.1 exporter, & audition renderer for S1000 `.iso`/`.hda`/floppies |
 | `Headless/test_headless.cpp` | 50-assertion C++ headless regression suite (`make -C Headless test`) |
-| `Headless/test_midi_sysex.cpp` | 26-assertion C++ Akai MIDI & SysEx spec suite (100% coverage) |
+| `Headless/test_midi_sysex.cpp` | 28-assertion C++ Akai MIDI & SysEx spec suite (100% coverage) |
 | `Headless/verify_pedalboard_sysex.py` | End-to-end Spotify Pedalboard AU & VST3 MIDI + SysEx audio verifier |
 | `Headless/live_midi_player.py` | Live CoreMIDI + Akai SysEx sequencer targeting `Atlantis MIDI In` |
 

@@ -2,8 +2,8 @@
   "schema_version": "1.0.0",
   "instrument": "Akai S1000 Series Digital Sampler (S1000 / S1000HD / S1000PB)",
   "source": {
-    "primary_manual": "/Users/davidpalaitis/Developer/akai/atlantis/docs/manual/akais1000ownersmanualv2.0_djvu.txt",
-    "manual_pdf": "/Users/davidpalaitis/Developer/akai/atlantis/docs/manual/akais1000ownersmanualv2.0.pdf",
+    "primary_manual": "docs/manual/akais1000ownersmanualv2.0_djvu.txt",
+    "manual_pdf": "docs/manual/akais1000ownersmanualv2.0.pdf",
     "manual_title": "AKAI S1000 Series Software Version 2.0 Manual for S1000, S1000HD, S1000PB (89/11)",
     "notes": [
       "All S1000 mode buttons, softkey trees, parameter names, ranges, and defaults are extracted directly from the official Akai S1000 Software Version 2.0 Operator's Manual.",

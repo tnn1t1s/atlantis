@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 
+# Without this a build runs only on the macOS it was built on or later. 11.0 is the first on Apple Silicon.
+# It has to be set before project(). -DCMAKE_OSX_DEPLOYMENT_TARGET=... overrides it.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
+
 project(VirtualS950 VERSION 0.12.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -111,6 +115,11 @@ juce_add_plugin(VirtualS950
     NEEDS_MIDI_OUTPUT           FALSE
     IS_MIDI_EFFECT              FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+
+    # The recording input. Without the permission text macOS gives the standalone silence
+    # from the audio interface rather than asking.
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT  "Atlantis records from the audio input when you sample."
 
     # Installed by install_vst3.cmake below rather than by JUCE, so that a host holding the
     # old binary open is a sentence rather than a failed build. See that file.

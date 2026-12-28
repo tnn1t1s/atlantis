@@ -1,7 +1,7 @@
 # Akai S1000 Prior-Art Audit & Atlantis Architecture Specification
 
 **Status:** Engineering Specification (Pre-Implementation)  
-**Target Codebase:** `/Users/davidpalaitis/Developer/akai/atlantis`  
+**Target Codebase:** `.`  
 **IR Baseline:** `docs/ir/akai-s-series-capabilities.json` (IR v2.0.0)
 
 ---

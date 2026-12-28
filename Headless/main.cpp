@@ -71,6 +71,9 @@ int main (int argc, char** argv)
         return 1;
     }
 
+    const auto slash = progPath.find_last_of ("/\\");
+    opts.programDir = slash == std::string::npos ? std::string (".") : progPath.substr (0, slash);
+
     std::unordered_map<std::string, s950::headless::MemorySample> emptyMem;
     std::vector<float> left, right;
     if (! s950::headless::renderOffline (progJson, midiJson, emptyMem, opts, left, right, error))

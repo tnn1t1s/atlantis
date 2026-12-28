@@ -35,6 +35,7 @@ namespace s950::headless
         double sampleRate = 44100.0;
         int    numFrames  = 0; // if 0, inferred from JSON "duration_seconds" or last MIDI event + tail
         bool   stereo     = true;
+        std::string programDir; // folder of the program file, for its relative sample paths
     };
 
     /// Pure-function offline render: builds an S950 Patch from `programJson` (resolving WAV

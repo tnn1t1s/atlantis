@@ -5,7 +5,9 @@ Headless/s950_render
 Headless/s950_disk_inspect
 Headless/s1000_disk_inspect
 Headless/s950_test
+Headless/s950_midi_sysex_test
 Plugin/build/
+dist/
 
 # Non-git-managed legacy Akai disk validation corpus (README.md & inventory.json remain tracked)
 test_disks/images/

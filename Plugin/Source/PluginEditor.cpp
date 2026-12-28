@@ -1,10 +1,120 @@
 #include "PluginEditor.h"
+#if JucePlugin_Build_Standalone
+ #include <juce_audio_utils/juce_audio_utils.h>
+ #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+#endif
+#include "Lcd/PixelLcd.h"
 
 #include <cmath>
+
+static const char* s1000SampleActionLabel (int page);
+
+/// A sample's name as the display shows it. One loaded from a file can carry the whole path.
+static juce::String shownSampleName (const std::string& raw)
+{
+    juce::String n = juce::String (raw).trim();
+    if (n.containsChar ('/'))
+        n = n.fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false);
+    return n.toUpperCase().substring (0, 12);
+}
+
+/// Fields that hold a position in the sample, counted in samples.
+static bool isFrameField (const juce::String& id) { return id == "sampStart" || id == "sampEnd" || id == "loopAt" || id == "loopLen"; }
 
 namespace
 {
     constexpr float kPi = 3.14159265358979323846f;
+
+    /*
+     * How an emulated LCD's dot buffer is drawn. All lengths are editor (logical) pixels.
+     *
+     * pitch     distance between dot centres. Default chosen so a dot lands on whole device
+     *           pixels on a 2x display (heuristic; the real panels' dot pitch is unknown, no
+     *           datasheet for either module was found).
+     * dot       side of one square dot; pitch - dot is the visible gap between dots.
+     * cellW/H   dots per character cell on a character LCD, with cellGap pitches of blank
+     *           glass between cells. 0 means a graphic LCD with no cell structure.
+     * ghost     colour of unlit dots inside character cells; transparent draws none.
+     */
+    struct LcdLook
+    {
+        float pitch = 2.0f;
+        float dot   = 1.5f;
+        int   cellW = 0, cellH = 0;
+        float cellGapX = 0.0f, cellGapY = 0.0f;
+        juce::Colour field, lit, ghost;
+    };
+
+    juce::Point<float> lcdDotOrigin (const LcdLook& look, int x, int y)
+    {
+        const float gx = look.cellW > 0 ? static_cast<float> (x / look.cellW) * look.cellGapX : 0.0f;
+        const float gy = look.cellH > 0 ? static_cast<float> (y / look.cellH) * look.cellGapY : 0.0f;
+        return { (static_cast<float> (x) + gx) * look.pitch, (static_cast<float> (y) + gy) * look.pitch };
+    }
+
+    juce::Point<float> lcdExtent (const LcdLook& look, const lcd::PixelLcd& px)
+    {
+        const auto last = lcdDotOrigin (look, px.width() - 1, px.height() - 1);
+        return { last.x + look.dot, last.y + look.dot };
+    }
+
+    /** Draws the lit dots of px (and the ghost dots, if any) with the top-left dot at origin. */
+    void paintPixelLcd (juce::Graphics& g, const lcd::PixelLcd& px, juce::Point<float> origin, const LcdLook& look)
+    {
+        if (! look.ghost.isTransparent())
+        {
+            g.setColour (look.ghost);
+            for (int y = 0; y < px.height(); ++y)
+                for (int x = 0; x < px.width(); ++x)
+                    if (! px.get (x, y))
+                    {
+                        const auto o = origin + lcdDotOrigin (look, x, y);
+                        g.fillRect (o.x, o.y, look.dot, look.dot);
+                    }
+        }
+        g.setColour (look.lit);
+        for (int y = 0; y < px.height(); ++y)
+            for (int x = 0; x < px.width(); ++x)
+                if (px.get (x, y))
+                {
+                    const auto o = origin + lcdDotOrigin (look, x, y);
+                    g.fillRect (o.x, o.y, look.dot, look.dot);
+                }
+    }
+
+    /*
+     * S9500 front LCD (40x2 character module, positive mode: dark dots on a lit field).
+     * Colours are observations: sampled by eye from photos of stock S900/S950 screens with
+     * the original EL backlight (a YouTube before/after replacement video thumbnail), so
+     * they carry camera white balance and panel ageing. The field is the backlit glass, the
+     * ghost is the faint unselected dot visible inside each character cell on STN glass.
+     */
+    const juce::Colour kS9500Field { 0xff9fb6ad };
+    const juce::Colour kS9500Ghost { 0xff99b0a7 };
+    const juce::Colour kS9500Ink   { 0xff1f2d2b };
+    constexpr float kS9500Pitch = 1.5f;   // 239 dot columns must fit the 412 px screen opening
+    constexpr float kS9500Dot   = 1.0f;
+
+    /*
+     * S10000 graphic LCD (240x64, negative mode: light dots on a blue field, unlit dots not
+     * visible). Observation: photos of stock S1000/S1100 panels show a field near #1e3347 and
+     * lit dots near #677b8a, both from aged, dimmed EL backlights. Defaults below assume a
+     * healthier backlight than those photos (heuristic), brighter than the aged samples and
+     * darker than aftermarket LED replacements.
+     */
+    const juce::Colour kS10000Field { 0xff1d3a66 };
+    const juce::Colour kS10000Ink   { 0xffd6e2ee };
+    constexpr float kS10000Pitch = 2.0f;  // 240x64 dots -> 480x128 px inside the 520x164 opening
+    constexpr float kS10000Dot   = 1.5f;
+
+    /*
+     * S10000 text uses the HD44780 A00 glyphs as a stand-in, in 6x8 cells. The real S1000
+     * font is drawn by the OS from its EPROM (inferred: the LC7981 controller cannot mix its
+     * own character mode with graphics) and has not been extracted. A00 puts a yen sign at
+     * 0x5C and an arrow at 0x7E; the stand-in restores ASCII backslash and tilde there.
+     */
+    constexpr std::uint8_t kGlyphBackslash[8] { 0x00, 0x10, 0x08, 0x04, 0x02, 0x01, 0x00, 0x00 };
+    constexpr std::uint8_t kGlyphTilde[8]     { 0x00, 0x00, 0x08, 0x15, 0x02, 0x00, 0x00, 0x00 };
 
     juce::String midiNoteName (int note)
     {
@@ -106,6 +216,17 @@ VirtualS950Editor::Palette VirtualS950Editor::activePalette() const
 VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
+   #if JucePlugin_Build_Standalone
+    /*
+     * JUCE's standalone wrapper mutes the input and shows "Audio input is muted to avoid
+     * feedback loop" across the top of the window. Atlantis never passes its input to its
+     * output: the input feeds the record meter and the recorder only, and the recorder takes
+     * it only while armed. So there is no loop to guard against, and the wrapper's mute is
+     * switched off, which also removes the bar. Null when hosted as a plugin.
+     */
+    if (auto* holder = juce::StandalonePluginHolder::getInstance())
+        holder->getMuteInputValue().setValue (false);
+   #endif
     modeKeys = {{
         { Mode::Play,        "PLAY",   "",       true,  false, {} },
         { Mode::Rec,         "REC",    "",       true,  false, {} },
@@ -154,6 +275,15 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
         { 18, "ENT",    false, {} }, { 19, "P.B",    false, {} }
     };
 
+    // S10000 4x4 keypad. The manual (v2.0, pp. 13-21) lists 0-9, +/<, -/>, MARK, JUMP,
+    // NAME and ENT/PLAY; the arrangement in rows is read from its front-panel drawing.
+    s1kKeypad = {
+        {  7, "7",    true,  {} }, {  8, "8",    true,  {} }, {  9, "9",    true,  {} }, { 20, "MARK",     false, {} },
+        {  4, "4",    true,  {} }, {  5, "5",    true,  {} }, {  6, "6",    true,  {} }, { 21, "JUMP",     false, {} },
+        {  1, "1",    true,  {} }, {  2, "2",    true,  {} }, {  3, "3",    true,  {} }, { 22, "NAME",     false, {} },
+        { 10, "+/<",  false, {} }, {  0, "0",    true,  {} }, { 11, "-/>",  false, {} }, { 23, "ENT/PLAY", false, {} }
+    };
+
     lastMidiCounter = processor.getMidiActivityCount();
     rebuildPageParams();
     updateLcdText();
@@ -188,6 +318,38 @@ void VirtualS950Editor::timerCallback()
         dirty = true;
     }
 
+    {
+        const bool onRecPage = activeMode == Mode::Rec
+                            || (activeMode == Mode::EditSample && (activePage == 15 || activePage == 16));
+        const int  takesNow  = processor.getTakeCount();
+        const int  recNow    = static_cast<int> (processor.getRecordState());
+        if (takesNow != lastTakeCount)
+        {
+            // A take landed: on the S9500 go to the audition page, as the machine does.
+            const bool landed = takesNow > lastTakeCount;
+            lastTakeCount = takesNow;
+            if (landed && activeMode == Mode::Rec && ! isS1000Model())
+                selectModeAndPage (Mode::Rec, 8);
+            rebuildPageParams();
+            dirty = true;
+        }
+        if (onRecPage && (recNow != lastRecState || recNow != 0 || inputMeter > 0.0f))
+        {
+            updateLcdText();
+            dirty = true;
+        }
+        lastRecState = recNow;
+    }
+
+    {
+        // Input meter: hold the newest peak, fall by a fixed factor per timer tick so a
+        // transient stays visible for a few frames.
+        const float decayPerTick = 0.80f;
+        const float next = std::max (processor.takeInputPeak(), inputMeter * decayPerTick);
+        if (std::abs (next - inputMeter) > 0.002f) dirty = true;
+        inputMeter = next < 0.001f ? 0.0f : next;
+    }
+
     if (statusBannerTicks > 0)
     {
         --statusBannerTicks;
@@ -201,6 +363,14 @@ void VirtualS950Editor::timerCallback()
 
     const int dg = processor.getDiskGeneration();
     const int er = processor.getEditRevision();
+    if (isS1000Model() != layoutIsS1000)
+    {
+        rebuildPageParams();
+        updateLcdText();
+        resized();
+        dirty = true;
+    }
+
     if (dg != lastDiskGen || er != lastEditRev)
     {
         lastDiskGen = dg;
@@ -238,6 +408,7 @@ void VirtualS950Editor::selectModeAndPage (Mode m, int page)
     activePage = page;
     selectedParamIdx = 0;
     rebuildPageParams();
+    putCursorOnTopDigit();
     updateLcdText();
     resized();
     repaint();
@@ -250,7 +421,7 @@ void VirtualS950Editor::stepPage (int delta)
     else if (activeMode == Mode::EditSample)  maxP = 14;
     else if (activeMode == Mode::Disk)        maxP = 12;
     else if (activeMode == Mode::Midi)        maxP = 5;
-    else if (activeMode == Mode::Rec)         maxP = 1;
+    else if (activeMode == Mode::Rec)         maxP = 8;
     else return;
 
     int next = activePage + delta;
@@ -319,55 +490,55 @@ void VirtualS950Editor::rebuildPageParams()
             {
                 case 0: // KGRP
                     addCustom ("KEYGROUP",   "kgSelect",     1, kgCount);
-                    addCustom ("ALL SCOPE",  "editAllScope", 0, 1, true);
-                    addCustom ("POS X-FADE", "posXfade",     0, 1, true);
+                    addCustom ("EDIT ALL",  "editAllScope", 0, 1, true);
+                    addCustom ("GROUP XFADE", "posXfade",     0, 1, true);
                     addCustom ("POLYPHONY",  "s1kPoly",      1, 16);
                     break;
                 case 1: // SPAN
                     addKg ("LOW KEY",   s950::KeygroupParam::LowKey,         0, 127);
                     addKg ("HIGH KEY",  s950::KeygroupParam::HighKey,        0, 127);
-                    addKg ("TRANSPOSE", s950::KeygroupParam::Zone1Transpose, -50, 50);
-                    addKg ("FINE TUNE", s950::KeygroupParam::Zone1Fine,      -50, 50);
+                    addKg ("TUNE SEMI", s950::KeygroupParam::Zone1Transpose, -50, 50);
+                    addKg ("TUNE CENT", s950::KeygroupParam::Zone1Fine,      -50, 50);
                     break;
                 case 2: // FILT (18 dB/oct + ENV2 -> Pitch)
-                    addKg     ("18dB CUTOFF", s950::KeygroupParam::Zone1Filter,   0, 99);
+                    addKg     ("CUTOFF", s950::KeygroupParam::Zone1Filter,   0, 99);
                     addKg     ("KEY FOLLOW",  s950::KeygroupParam::KeyToFilter, -50, 50);
-                    addKg     ("VEL->FREQ",   s950::KeygroupParam::VelToFilter, -50, 50);
-                    addKg     ("ENV2->FREQ",  s950::KeygroupParam::VcfAmount,   -50, 50);
-                    addCustom ("ENV2->PITCH", "s1kEnv2Pitch",                   -50, 50);
+                    addKg     ("VELOCITY>FREQ",   s950::KeygroupParam::VelToFilter, -50, 50);
+                    addKg     ("ENV-2 >FREQ",  s950::KeygroupParam::VcfAmount,   -50, 50);
+                    addCustom ("ENV-2 >PITCH", "s1kEnv2Pitch",                   -50, 50);
                     break;
                 case 3: // ENV-1 (Amp)
-                    addKg ("ENV1 ATTK", s950::KeygroupParam::VcaAttack,  0, 99);
-                    addKg ("ENV1 DECY", s950::KeygroupParam::VcaDecay,   0, 99);
-                    addKg ("ENV1 SUST", s950::KeygroupParam::VcaSustain, 0, 99);
-                    addKg ("ENV1 RELS", s950::KeygroupParam::VcaRelease, 0, 99);
+                    addKg ("ATTACK", s950::KeygroupParam::VcaAttack,  0, 99);
+                    addKg ("DECAY", s950::KeygroupParam::VcaDecay,   0, 99);
+                    addKg ("SUSTAIN", s950::KeygroupParam::VcaSustain, 0, 99);
+                    addKg ("RELEASE", s950::KeygroupParam::VcaRelease, 0, 99);
                     break;
                 case 4: // ENV2 (Filter/Pitch)
-                    addKg ("ENV2 ATTK", s950::KeygroupParam::VcfAttack,  0, 99);
-                    addKg ("ENV2 DECY", s950::KeygroupParam::VcfDecay,   0, 99);
-                    addKg ("ENV2 SUST", s950::KeygroupParam::VcfSustain, 0, 99);
-                    addKg ("ENV2 RELS", s950::KeygroupParam::VcfRelease, 0, 99);
-                    addKg ("ENV2 AMT",  s950::KeygroupParam::VcfAmount, -50, 50);
+                    addKg ("ATTACK", s950::KeygroupParam::VcfAttack,  0, 99);
+                    addKg ("DECAY", s950::KeygroupParam::VcfDecay,   0, 99);
+                    addKg ("SUSTAIN", s950::KeygroupParam::VcfSustain, 0, 99);
+                    addKg ("RELEASE", s950::KeygroupParam::VcfRelease, 0, 99);
+                    addKg ("ENV>FREQ",  s950::KeygroupParam::VcfAmount, -50, 50);
                     break;
                 case 5: // SMP1 (Velocity zones & VXFADE)
-                    addCustom ("VEL XFADE",  "s1kVxfade",                         0,   1, true);
-                    addKg     ("VEL SWITCH", s950::KeygroupParam::VelocitySwitch, 0, 128);
-                    addKg     ("CONST PTCH", s950::KeygroupParam::ConstantPitch,  0,   1, true);
+                    addCustom ("XFD",  "s1kVxfade",                         0,   1, true);
+                    addKg     ("V-HI",       s950::KeygroupParam::VelocitySwitch, 0, 128);
+                    addKg     ("PITCH CONST", s950::KeygroupParam::ConstantPitch,  0,   1, true);
                     addKg     ("ONE-SHOT",   s950::KeygroupParam::OneShot,        0,   1, true);
                     break;
                 case 6: // OUT (Stereo Pan + Pan LFO2)
                     addKg     ("LOUDNESS",    s950::KeygroupParam::Zone1Loudness, -50, 50);
-                    addCustom ("STEREO PAN",  "s1kPan",                           -50, 50);
-                    addCustom ("LFO2 RATE",   "s1kPanLfoRate",                      0, 99);
-                    addCustom ("LFO2 DEPTH",  "s1kPanLfoDepth",                     0, 99);
-                    addCustom ("LFO2 DELAY",  "s1kPanLfoDelay",                     0, 99);
+                    addCustom ("STER.PAN",  "s1kPan",                           -50, 50);
+                    addCustom ("PAN SPEED",   "s1kPanLfoRate",                      0, 99);
+                    addCustom ("PAN DEPTH",  "s1kPanLfoDepth",                     0, 99);
+                    addCustom ("PAN DELAY",  "s1kPanLfoDelay",                     0, 99);
                     break;
                 case 7: // PTCH (Pitch LFO1 + Bend)
-                    addKg    ("LFO1 DEPTH", s950::KeygroupParam::LfoDepth,  0, 99);
-                    addKg    ("LFO1 RATE",  s950::KeygroupParam::LfoRate,   0, 99);
-                    addKg    ("LFO1 DELAY", s950::KeygroupParam::LfoDelay,  0, 99);
+                    addKg    ("LFO DEPTH", s950::KeygroupParam::LfoDepth,  0, 99);
+                    addKg    ("LFO SPEED",  s950::KeygroupParam::LfoRate,   0, 99);
+                    addKg    ("LFO DELAY", s950::KeygroupParam::LfoDelay,  0, 99);
                     addKg    ("LFO DESYNC", s950::KeygroupParam::LfoDesync, 0,  1, true);
-                    addApvts ("BEND RANGE", "bendRange",                    0, 12);
+                    addApvts ("BENDWHEEL", "bendRange",                    0, 12);
                     break;
                 default: break;
             }
@@ -470,6 +641,13 @@ void VirtualS950Editor::rebuildPageParams()
         switch (activePage)
         {
             case 3:
+                // SLCT picks the sample (manual p. 32); here, which take MONITOR plays.
+                // The sample every EDIT SAMPLE page works on, chosen by name with DATA. A
+                // sample is reached through the keygroup that holds it.
+                if (processor.getActiveKeygroupCount() > 1)
+                    addCustom ("SAMPLE", "sampSelect", 1, processor.getActiveKeygroupCount());
+                if (isS1000Model() && processor.getTakeCount() > 0)
+                    addCustom ("TAKE", "recTake", 0, processor.getTakeCount() - 1);
                 addKg     ("LOUDNESS",  s950::KeygroupParam::Zone1Loudness, -50, 50);
                 addCustom ("NOM PITCH", "sampNomPitch",                       0, 127);
                 addKg     ("FINE TUNE", s950::KeygroupParam::Zone1Fine,     -50, 50);
@@ -482,12 +660,22 @@ void VirtualS950Editor::rebuildPageParams()
                 break;
             case 6:
             case 7:
-                addCustom ("START %",   "sampStartPct", 0, 95);
-                addCustom ("END %",     "sampEndPct",   5, 100);
+            {
+                // Start and end are positions in the sample, counted in samples (manual p. 38).
+                const auto tk = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+                const int  n  = tk.sound != nullptr ? static_cast<int> (tk.sound->audio.size()) : 64;
+                addCustom ("START", "sampStart", 0, juce::jmax (0, n - 32));
+                addCustom ("END",   "sampEnd",  32, juce::jmax (32, n));
+            }
                 break;
             case 8:
-                addCustom ("LOOP START%", "loopStartPct",   0, 95);
-                addCustom ("LOOP LEN %",  "loopLenPct",     5, 100);
+            {
+                // "at:" is where playback loops back from, "lgth:" how far back (manual p. 40).
+                const auto lk = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+                const int  n  = lk.sound != nullptr ? static_cast<int> (lk.sound->audio.size()) : 64;
+                addCustom ("LOOP AT",  "loopAt",  32, juce::jmax (32, n));
+                addCustom ("LOOP LEN", "loopLen", 32, juce::jmax (32, n));
+            }
                 addCustom ("REPLAY MODE", "sampReplayMode", 0, 2);
                 break;
             case 9:
@@ -495,6 +683,17 @@ void VirtualS950Editor::rebuildPageParams()
                 break;
             case 10:
                 addCustom ("RATE PRESET", "resamplePreset", 0, 2);
+                break;
+            case 15: // S1000 REC1
+                addCustom ("MODE",        "recMode",  0, 1);
+                addCustom ("START",       "recStart", 0, 2);
+                addCustom ("BANDWIDTH",   "recBw1k",  0, 1);
+                addCustom ("ORIG. PITCH", "recRoot",  0, 127);
+                addCustom ("REC TIME",    "recTime",  3, 600);
+                break;
+            case 16: // S1000 REC2
+                addCustom ("TRIG LEVEL",  "recTrig",   -60, 0);
+                addCustom ("SOURCE",      "recSource",   0, 1);
                 break;
             case 14:
                 addCustom ("STRETCH %",   "stretchPct",    50, 400);
@@ -507,6 +706,21 @@ void VirtualS950Editor::rebuildPageParams()
                 addCustom ("NOM PITCH",   "sampNomPitch",   0, 127);
                 addCustom ("REPLAY MODE", "sampReplayMode", 0, 2);
                 break;
+        }
+    }
+    else if (activeMode == Mode::Rec)
+    {
+        const int takeMax = juce::jmax (0, processor.getTakeCount() - 1);
+        switch (activePage)
+        {
+            case 1: addCustom ("MONITOR",   "recTake",  0, takeMax); break;
+            case 2: addCustom ("SOURCE",    "recSource", 0, 1);      break;
+            case 3: addCustom ("BANDWIDTH", "recBw950", 30, 190);    break;
+            case 4: addCustom ("REC TIME",  "recTime",  3, 600);     break;
+            case 5: addCustom ("PITCH",     "recRoot",  0, 127);     break;
+            case 6: addCustom ("START",     "recStart", 0, 2);       break;
+            case 7: addCustom ("TRIG LEVEL","recTrig", -60, 0);      break;
+            default: break;
         }
     }
     else if (activeMode == Mode::Play)
@@ -611,7 +825,7 @@ void VirtualS950Editor::syncParamsFromProcessor()
         {
             if      (fp.apvtsId == "programIndex")   fp.value = juce::jmax (0, processor.getSelectedProgram());
             else if (fp.apvtsId == "posXfade")       fp.value = processor.getPositionalCrossfade() ? 1.0 : 0.0;
-            else if (fp.apvtsId == "kgSelect")       fp.value = selectedKeygroup + 1;
+            else if (fp.apvtsId == "kgSelect" || fp.apvtsId == "sampSelect") fp.value = selectedKeygroup + 1;
             else if (fp.apvtsId == "editAllScope")   fp.value = editAllScope ? 1.0 : 0.0;
             else if (fp.apvtsId == "masterTune")     fp.value = processor.getMasterTuneCents();
             else if (fp.apvtsId == "midiBaseCh")     fp.value = processor.getMidiBaseChannel();
@@ -631,10 +845,15 @@ void VirtualS950Editor::syncParamsFromProcessor()
             else if (fp.apvtsId == "s1kVxfade")       fp.value = kg.velocityCrossfade ? 1.0 : 0.0;
             else if (fp.apvtsId == "sampNomPitch")    fp.value = kg.sound != nullptr ? std::round (kg.sound->rootPitch) : 60.0;
             else if (fp.apvtsId == "sampReplayMode")  fp.value = (kg.sound != nullptr && kg.sound->loops) ? (kg.sound->alternates ? 2.0 : 1.0) : 0.0;
-            else if (fp.apvtsId == "sampStartPct")    fp.value = sampleStartPct;
-            else if (fp.apvtsId == "sampEndPct")      fp.value = sampleEndPct;
-            else if (fp.apvtsId == "loopStartPct")    fp.value = loopStartPct;
-            else if (fp.apvtsId == "loopLenPct")      fp.value = loopLenPct;
+            else if (fp.apvtsId == "sampStart")       fp.value = kg.sound != nullptr ? kg.sound->playFrom  : 0;
+            else if (fp.apvtsId == "sampEnd")         fp.value = kg.sound != nullptr ? kg.sound->playEnd() : 0;
+            else if (fp.apvtsId == "loopAt" || fp.apvtsId == "loopLen")
+            {
+                const int  n   = kg.sound != nullptr ? static_cast<int> (kg.sound->audio.size()) : 0;
+                const bool has = kg.sound != nullptr && kg.sound->loopTo > kg.sound->loopFrom && kg.sound->loopTo <= n;
+                if (fp.apvtsId == "loopAt") fp.value = has ? kg.sound->loopTo : n;
+                else                        fp.value = has ? kg.sound->loopTo - kg.sound->loopFrom : n - n / 4;
+            }
             else if (fp.apvtsId == "xfadeLen")        fp.value = xfadeLenSamples;
             else if (fp.apvtsId == "stretchPct")      fp.value = stretchPct;
             else if (fp.apvtsId == "stretchCycle")    fp.value = stretchCycle;
@@ -642,8 +861,70 @@ void VirtualS950Editor::syncParamsFromProcessor()
             else if (fp.apvtsId == "stretchWidth")    fp.value = stretchWidth;
             else if (fp.apvtsId == "stretchQual")     fp.value = stretchQual;
             else if (fp.apvtsId == "resamplePreset")  fp.value = resamplePreset;
+            else if (fp.apvtsId == "recTake")         fp.value = juce::jmax (0, processor.getMonitoredTake());
+            else if (fp.apvtsId == "recBw950")        fp.value = processor.recordSetup.bandwidthHz / 100;
+            else if (fp.apvtsId == "recBw1k")         fp.value = processor.recordSetup.bandwidthHz >= 12000 ? 1.0 : 0.0;
+            else if (fp.apvtsId == "recTime")         fp.value = std::round (processor.recordSetup.seconds * 10.0);
+            else if (fp.apvtsId == "recRoot")         fp.value = processor.recordSetup.rootNote;
+            else if (fp.apvtsId == "recStart")        fp.value = processor.recordSetup.start;
+            else if (fp.apvtsId == "recTrig")         fp.value = std::round (processor.recordSetup.triggerDb);
+            else if (fp.apvtsId == "recMode")         fp.value = processor.recordSetup.stereo ? 1.0 : 0.0;
+            else if (fp.apvtsId == "recSource")       fp.value = processor.recordSetup.fromOutput ? 1.0 : 0.0;
         }
     }
+}
+
+double VirtualS950Editor::fieldStep (size_t idx) const
+{
+    if (idx >= pageParams.size()) return 1.0;
+    if (isFrameField (pageParams[idx].apvtsId)) return std::pow (10.0, frameDigit);
+    return pageParams[idx].maxV <= 2.5 ? 0.05 : 1.0;
+}
+
+/**
+ * One click of the S1000's CURSOR knob. In a number the digits are highlighted one at a time
+ * from the left, and after the last digit the cursor goes to the next field; DATA changes the
+ * highlighted digit (manual v2.0, pp. 19-20). Turning back retraces the same path.
+ */
+void VirtualS950Editor::turnS1000Cursor (int dir)
+{
+    if (pageParams.empty() || dir == 0) return;
+    const int count = static_cast<int> (pageParams.size());
+    auto topDigit = [this] (int idx)
+    {
+        const auto& p = pageParams[static_cast<size_t> (idx)];
+        return isFrameField (p.apvtsId) ? juce::jmax (0, juce::String (static_cast<int> (p.maxV)).length() - 1) : 0;
+    };
+    selectedParamIdx = juce::jlimit (0, count - 1, selectedParamIdx);
+    if (dir > 0)
+    {
+        if (frameDigit > 0) --frameDigit;
+        else
+        {
+            selectedParamIdx = (selectedParamIdx + 1) % count;
+            frameDigit = topDigit (selectedParamIdx);
+        }
+    }
+    else
+    {
+        if (frameDigit < topDigit (selectedParamIdx)) ++frameDigit;
+        else
+        {
+            selectedParamIdx = (selectedParamIdx - 1 + count) % count;
+            frameDigit = 0;
+        }
+    }
+    s1kTyped.clear();
+    repaint();
+}
+
+void VirtualS950Editor::putCursorOnTopDigit()
+{
+    frameDigit = 0;
+    if (pageParams.empty()) return;
+    const auto idx = static_cast<size_t> (juce::jlimit (0, static_cast<int> (pageParams.size()) - 1, selectedParamIdx));
+    if (isFrameField (pageParams[idx].apvtsId))
+        frameDigit = juce::jmax (0, juce::String (static_cast<int> (pageParams[idx].maxV)).length() - 1);
 }
 
 void VirtualS950Editor::setParamValue (size_t idx, double newVal)
@@ -667,6 +948,12 @@ void VirtualS950Editor::setParamValue (size_t idx, double newVal)
     {
         if      (fp.apvtsId == "programIndex")    processor.selectProgram (iv);
         else if (fp.apvtsId == "posXfade")        processor.setPositionalCrossfade (iv != 0);
+        else if (fp.apvtsId == "sampSelect")
+        {
+            selectedKeygroup = juce::jlimit (0, juce::jmax (0, processor.getActiveKeygroupCount() - 1), iv - 1);
+            editAllScope = false;
+            syncParamsFromProcessor();
+        }
         else if (fp.apvtsId == "kgSelect")        { selectedKeygroup = juce::jlimit (0, juce::jmax (0, processor.getActiveKeygroupCount() - 1), iv - 1); editAllScope = false; }
         else if (fp.apvtsId == "editAllScope")    editAllScope = (iv != 0);
         else if (fp.apvtsId == "masterTune")      processor.setMasterTuneCents (iv);
@@ -687,10 +974,10 @@ void VirtualS950Editor::setParamValue (size_t idx, double newVal)
         else if (fp.apvtsId == "s1kVxfade")       processor.setS1000VelocityCrossfade (targetKg, iv != 0);
         else if (fp.apvtsId == "sampNomPitch")    processor.setSampleNominalPitch (selectedKeygroup, iv);
         else if (fp.apvtsId == "sampReplayMode")  processor.setSampleReplayMode (selectedKeygroup, iv);
-        else if (fp.apvtsId == "sampStartPct")    sampleStartPct  = juce::jmin (iv, sampleEndPct - 5);
-        else if (fp.apvtsId == "sampEndPct")      sampleEndPct    = juce::jmax (iv, sampleStartPct + 5);
-        else if (fp.apvtsId == "loopStartPct")    { loopStartPct  = iv; processor.setSampleLoopRange (selectedKeygroup, loopStartPct / 100.0, loopLenPct / 100.0, false); }
-        else if (fp.apvtsId == "loopLenPct")      { loopLenPct    = iv; processor.setSampleLoopRange (selectedKeygroup, loopStartPct / 100.0, loopLenPct / 100.0, false); }
+        else if (fp.apvtsId == "sampStart")       { processor.setSamplePlayRange (selectedKeygroup, iv, -1); syncParamsFromProcessor(); }
+        else if (fp.apvtsId == "sampEnd")         { processor.setSamplePlayRange (selectedKeygroup, -1, iv); syncParamsFromProcessor(); }
+        else if (fp.apvtsId == "loopAt")          { processor.setSampleLoopRange (selectedKeygroup, iv, -1, false); syncParamsFromProcessor(); }
+        else if (fp.apvtsId == "loopLen")         { processor.setSampleLoopRange (selectedKeygroup, -1, iv, false); syncParamsFromProcessor(); }
         else if (fp.apvtsId == "xfadeLen")        xfadeLenSamples = iv;
         else if (fp.apvtsId == "stretchPct")      stretchPct      = iv;
         else if (fp.apvtsId == "stretchCycle")    stretchCycle    = iv;
@@ -699,6 +986,15 @@ void VirtualS950Editor::setParamValue (size_t idx, double newVal)
         else if (fp.apvtsId == "stretchQual")     stretchQual     = iv;
         else if (fp.apvtsId == "resamplePreset")  resamplePreset  = iv;
         else if (fp.apvtsId == "sampExec")        executeActiveSampleAction();
+        else if (fp.apvtsId == "recTake")         processor.monitorTake (iv);
+        else if (fp.apvtsId == "recBw950")        processor.recordSetup.bandwidthHz = iv * 100;
+        else if (fp.apvtsId == "recBw1k")         processor.recordSetup.bandwidthHz = iv != 0 ? 20000 : 10000;
+        else if (fp.apvtsId == "recTime")         processor.recordSetup.seconds     = iv / 10.0;
+        else if (fp.apvtsId == "recRoot")         processor.recordSetup.rootNote    = iv;
+        else if (fp.apvtsId == "recStart")        processor.recordSetup.start       = iv;
+        else if (fp.apvtsId == "recTrig")         processor.recordSetup.triggerDb   = static_cast<float> (iv);
+        else if (fp.apvtsId == "recMode")         processor.recordSetup.stereo      = iv != 0;
+        else if (fp.apvtsId == "recSource")       processor.recordSetup.fromOutput  = iv != 0;
     }
     updateLcdText();
     repaint();
@@ -708,7 +1004,7 @@ void VirtualS950Editor::updateLcdText()
 {
     if (statusBanner.isNotEmpty())
     {
-        lcdLine1 = ">ATLANTIS S950   [IR v" + processor.getActiveSchemaVersion() + "]";
+        lcdLine1 = juce::String (isS1000Model() ? ">ATLANTIS S10000 [IR v" : ">ATLANTIS S9500   [IR v") + processor.getActiveSchemaVersion() + "]";
         lcdLine2 = statusBanner.substring (0, 40);
         return;
     }
@@ -848,7 +1144,7 @@ void VirtualS950Editor::updateLcdText()
 
         case Mode::EditSample:
         {
-            const juce::String sName = kg.sound != nullptr ? juce::String (kg.sound->name).toUpperCase().substring (0, 10) : "NONE";
+            const juce::String sName = kg.sound != nullptr ? shownSampleName (kg.sound->name).substring (0, 10) : "NONE";
             const int sLen = kg.sound != nullptr ? static_cast<int> (kg.sound->audio.size()) : 0;
             const int sSr  = kg.sound != nullptr ? kg.sound->sourceRate : 44100;
             if (activePage == 3)
@@ -871,12 +1167,12 @@ void VirtualS950Editor::updateLcdText()
             }
             else if (activePage == 6 || activePage == 7)
             {
-                lcdLine1 = ">" + fmtUnsigned2 (activePage) + " TRIM  Start:" + fmtUnsigned2 (sampleStartPct) + "%  End:" + fmtUnsigned3 (sampleEndPct) + "%";
+                lcdLine1 = ">" + fmtUnsigned2 (activePage) + " TRIM  Start:" + juce::String (kg.sound != nullptr ? kg.sound->playFrom : 0) + "  End:" + juce::String (kg.sound != nullptr ? kg.sound->playEnd() : 0);
                 lcdLine2 = "    LEN:" + juce::String (sLen) + "f  (ENT=CUT / DISCARD)";
             }
             else if (activePage == 8)
             {
-                lcdLine1 = ">08 LOOP  Start:" + fmtUnsigned2 (loopStartPct) + "%  Len:" + fmtUnsigned3 (loopLenPct) + "%";
+                lcdLine1 = ">08 LOOP  At:" + juce::String (kg.sound != nullptr ? kg.sound->loopTo : 0) + "  Len:" + juce::String (kg.sound != nullptr ? kg.sound->loopTo - kg.sound->loopFrom : 0);
                 lcdLine2 = "    AUTO zero-cross search (ENT)";
             }
             else if (activePage == 9)
@@ -946,10 +1242,71 @@ void VirtualS950Editor::updateLcdText()
             break;
 
         case Mode::Rec:
-            lcdLine1 = ">REC  Analog Input  BW:19000Hz (48kHz)";
-            lcdLine2 = "REC LVL:" + fmtUnsigned2 (static_cast<int> (std::llround (processor.getRecInputLevel() * 99.0f)))
-                     + "   MON LVL:" + fmtUnsigned2 (static_cast<int> (std::llround (processor.getMonitorLevel() * 99.0f)));
+        {
+            // The S950's REC screens (manual pp. 16-18), one per page, in its order.
+            const auto& rs     = processor.recordSetup;
+            const int   takesN = processor.getTakeCount();
+            const auto  next   = "TAKE " + juce::String (takesN + 1).paddedLeft ('0', 2);
+            const auto  state  = processor.getRecordState();
+            switch (activePage)
+            {
+                case 1:
+                    lcdLine1 = ">01 REC  Next sample: " + next;
+                    lcdLine2 = takesN == 0 ? juce::String ("    No takes yet")
+                                           : "    Monitor: " + processor.getTakeName (juce::jmax (0, processor.getMonitoredTake()))
+                                             + "  (" + juce::String (takesN) + (takesN == 1 ? " take)" : " takes)");
+                    break;
+                case 2:
+                    lcdLine1 = ">02 Audio source";
+                    lcdLine2 = rs.fromOutput ? juce::String ("    Sampler output (resample)")
+                                             : juce::String ("    Analog input (1)");
+                    break;
+                case 3:
+                    lcdLine1 = ">03 Audio bandwidth  " + juce::String (rs.bandwidthHz) + "Hz";
+                    lcdLine2 = "    Sampling rate " + juce::String (juce::roundToInt (2.5 * rs.bandwidthHz)) + "Hz";
+                    break;
+                case 4:
+                    lcdLine1 = ">04 Recording time  " + juce::String (rs.seconds, 1) + " SEC";
+                    lcdLine2 = "    0.3 to 60.0 SEC";
+                    break;
+                case 5:
+                    lcdLine1 = ">05 Pitch of sound being recorded";
+                    lcdLine2 = "    " + juce::MidiMessage::getMidiNoteName (rs.rootNote, true, true, 3) + " (" + juce::String (rs.rootNote) + ")";
+                    break;
+                case 6:
+                {
+                    static const char* names[] = { "Audio level (3)", "Any key (1)", "At once (2)" };
+                    lcdLine1 = ">06 Start sampling trigger";
+                    lcdLine2 = "    " + juce::String (names[juce::jlimit (0, 2, rs.start)]);
+                    break;
+                }
+                case 7:
+                {
+                    // Line 2 is the bar-graph meter: bars for level, T at the trigger, # in
+                    // its place while recording (manual p. 18).
+                    constexpr int bars = 24;
+                    const auto dbToCol = [] (float db) { return juce::jlimit (0, bars - 1, juce::roundToInt ((db + 60.0f) / 60.0f * (bars - 1))); };
+                    const int  level   = inputMeter > 0.0f ? dbToCol (juce::Decibels::gainToDecibels (inputMeter)) + 1 : 0;
+                    juce::String meter;
+                    for (int i = 0; i < bars; ++i)
+                        meter << (i == dbToCol (rs.triggerDb) ? (state == s950::Recorder::Recording ? "#" : "T")
+                                                              : (i < level ? "|" : "."));
+                    if (state == s950::Recorder::Armed)
+                        lcdLine1 = ">07 ARMED. Waiting to start  ENT=STOP";
+                    else if (state == s950::Recorder::Recording)
+                        lcdLine1 = ">07 RECORDING " + juce::String (juce::roundToInt (processor.getRecordProgress() * 100.0f)) + "%  ENT=STOP";
+                    else
+                        lcdLine1 = ">07 KNOB SETS TRIG LEVEL. ENT WHEN READY";
+                    lcdLine2 = fmtSigned2 (juce::roundToInt (rs.triggerDb)) + "dB " + meter;
+                    break;
+                }
+                default:
+                    lcdLine1 = ">08 " + (takesN > 0 ? processor.getTakeName (takesN - 1) + " recorded" : juce::String ("Nothing recorded yet"));
+                    lcdLine2 = "    HIT ENT TO PLAY";
+                    break;
+            }
             break;
+        }
 
         case Mode::MasterTune:
         {
@@ -975,9 +1332,9 @@ void VirtualS950Editor::triggerDiskLoad()
 
     nativeDialog::chooseFileToOpen (
         *this,
-        "DISK LOAD: Atlantis IR JSON, WAV Sample, or S950/S1000 Disk/ISO",
+        "DISK LOAD: Atlantis IR JSON, WAV Sample, or Disk/ISO Image",
         startDir,
-        { "Akai S950 / S1000 / Atlantis", "*.json;*.wav;*.img;*.hfe;*.akai;*.iso;*.hda" },
+        { "Atlantis programs, samples and disk images", "*.json;*.wav;*.img;*.hfe;*.akai;*.iso;*.hda;*.bin" },
         [this] (const juce::File& chosen)
         {
             if (! chosen.existsAsFile()) return;
@@ -1009,7 +1366,7 @@ void VirtualS950Editor::triggerDiskSaveJson()
 
     nativeDialog::chooseFileToSave (
         *this,
-        "DISK 05: Save Akai S-Series IR v2 JSON",
+        "DISK 05: Save Atlantis IR v2 JSON",
         startDir.getChildFile (baseName + ".json"),
         { "Atlantis IR v2 JSON", "*.json" },
         "json",
@@ -1037,6 +1394,30 @@ void VirtualS950Editor::triggerDiskClear()
     repaint();
 }
 
+void VirtualS950Editor::flashStatus (const juce::String& text)
+{
+    statusBanner      = text;
+    statusBannerTicks = 72;
+    updateLcdText();
+    repaint();
+}
+
+void VirtualS950Editor::toggleRecording()
+{
+    if (processor.getRecordState() == s950::Recorder::Idle)
+    {
+        const auto error = processor.armRecording();
+        if (error.isNotEmpty())
+            flashStatus (error.toUpperCase());
+    }
+    else
+    {
+        processor.stopRecording();
+    }
+    updateLcdText();
+    repaint();
+}
+
 void VirtualS950Editor::executeActiveSampleAction()
 {
     bool ok = false;
@@ -1049,13 +1430,13 @@ void VirtualS950Editor::executeActiveSampleAction()
     }
     else if (activePage == 6 || activePage == 7)
     {
-        ok  = processor.trimActiveSample (selectedKeygroup, sampleStartPct / 100.0, sampleEndPct / 100.0);
-        if (ok) { sampleStartPct = 0; sampleEndPct = 100; }
-        msg = ok ? "TRIM / CUT EXECUTED" : "OOPS! TRIM FAILED";
+        ok  = processor.trimActiveSample (selectedKeygroup);
+        if (ok) { const int keep = selectedParamIdx; rebuildPageParams(); selectedParamIdx = keep; putCursorOnTopDigit(); }
+        msg = ok ? "TRIM / CUT EXECUTED" : "NOTHING TO CUT";
     }
     else if (activePage == 8)
     {
-        ok  = processor.setSampleLoopRange (selectedKeygroup, loopStartPct / 100.0, loopLenPct / 100.0, true);
+        ok  = processor.setSampleLoopRange (selectedKeygroup, -1, -1, true);
         msg = ok ? "AUTO ZERO-CROSS LOOP SET" : "OOPS! AUTO-LOOP FAILED";
     }
     else if (activePage == 9)
@@ -1111,8 +1492,8 @@ void VirtualS950Editor::showSettingsMenu()
 {
     juce::PopupMenu menu;
     menu.addSectionHeader ("Settings");
-    menu.addItem (1, "Akai S950  (12-bit · 36 dB/oct LPF · 8 voices)",  true, ! isS1000Model());
-    menu.addItem (2, "Akai S1000 (16-bit · 18 dB/oct LPF · 16 voices)", true,   isS1000Model());
+    menu.addItem (1, "S9500  (12-bit · 36 dB/oct LPF · 8 voices)",  true, ! isS1000Model());
+    menu.addItem (2, "S10000 (16-bit · 18 dB/oct LPF · 16 voices)", true,   isS1000Model());
     menu.addSeparator();
     menu.addItem (3, showingBack ? "Flip to Front Faceplate" : "Flip to Rear Parameter Panel");
 
@@ -1205,6 +1586,57 @@ void VirtualS950Editor::resized()
     lineJackRect = { 1038, oy + 300, 32,  32 };
     trigJackRect = { 1118, oy + 300, 32,  32 };
 
+    /*
+     * S10000 front panel, after the S1000 front-panel drawing in the v2.0 manual (pp. 13-21),
+     * scaled to the 1200 x 380 plate: contrast under the logo and power at the bottom of the
+     * left column, a vertical drive slot, the LCD with soft keys and mode buttons under it,
+     * CURSOR and DATA with the keypad below them, and a boxed input panel on the right.
+     * The LCD keeps its 2-unit dot pitch, so it is wider than the drawing's proportion.
+     */
+    layoutIsS1000 = isS1000Model();
+    if (layoutIsS1000)
+    {
+        // Every section shares one top line and one bottom line, as on the S1000's panel.
+        constexpr int kTopY = 44, kBotY = 336;
+
+        contrastRect = { 44,  oy + 74,           56, 56 };
+        powerRect    = { 40,  oy + kBotY - 72,   64, 72 };
+        floppyRect   = { 130, oy + kTopY,        48, kBotY - kTopY };
+
+        // LCD column: bezel on the top line, mode buttons on the bottom line, keys spanning the LCD width.
+        s1kLcdRect = { 200, oy + kTopY, 516, 166 };
+        constexpr int kKeyW = 56;
+        for (int i = 0; i < 8; ++i)
+        {
+            const int x = s1kLcdRect.getX() + (i * (s1kLcdRect.getWidth() - kKeyW)) / 7;
+            s1kSoftkeyRects[static_cast<size_t> (i)] = { x, oy + 224,        kKeyW, 24 };
+            s1kModeRects[static_cast<size_t> (i)]    = { x, oy + kBotY - 32, kKeyW, 32 };
+        }
+
+        // Wheel column: wheels on the top line, keypad box on the bottom line, same left and right edges.
+        constexpr int kpX = 738, kpStepX = 48, kpStepY = 40, kpKeyW = 40, kpKeyH = 24;
+        const int kpLastRowY = kBotY - 8 - kpKeyH;            // box extends 8 below the last row
+        for (size_t i = 0; i < s1kKeypad.size(); ++i)
+        {
+            const int col = static_cast<int> (i) % 4, row = static_cast<int> (i) / 4;
+            s1kKeypad[i].bounds = { kpX + col * kpStepX, oy + kpLastRowY - (3 - row) * kpStepY, kpKeyW, kpKeyH };
+        }
+        s1kEntRect = s1kKeypad.back().bounds;
+        const int kpBoxL = kpX - 8, kpBoxR = kpX + 3 * kpStepX + kpKeyW + 8;
+        s1kCursorWheelRect = { kpBoxL,      oy + kTopY, 80, 80 };
+        s1kDataWheelRect   = { kpBoxR - 80, oy + kTopY, 80, 80 };
+
+        // Input panel, full height. REC LEVEL and MAIN VOLUME across the top as on the S1000;
+        // MONITOR beside REC GAIN.
+        s1kInputPanelRect = { 944,  oy + kTopY, 228, kBotY - kTopY };
+        recKnobRect       = { 974,  oy + 86,  52, 52 };
+        outKnobRect       = { 1090, oy + 86,  52, 52 };
+        s1kRecGainRect    = { 962,  oy + 196, 110, 14 };
+        monKnobRect       = { 1098, oy + 176, 52, 52 };
+        s1kXlrLeftRect    = { 978,  oy + 262, 56, 56 };
+        s1kXlrRightRect   = { 1084, oy + 262, 56, 56 };
+    }
+
     // Back panel layout (inside y = 32..412, only active when showingBack == true)
     kgPadRects.clear();
     const int numPads = juce::jlimit (1, 16, processor.getActiveKeygroupCount()) + 1;
@@ -1255,7 +1687,7 @@ void VirtualS950Editor::drawTopBar (juce::Graphics&, const Palette&, juce::Recta
 
 void VirtualS950Editor::drawS950Logo (juce::Graphics& g, const Palette& pal, float x, float y)
 {
-    // Exact squared geometric Akai S950 vector glyphs (zero bitmap, crisp at any DPI)
+    // Squared geometric S9500 vector glyphs (zero bitmap, crisp at any DPI)
     g.setColour (pal.isManualPrint ? pal.ink : pal.inkMuted);
     juce::Path sPath;
     sPath.startNewSubPath (x + 22, y);
@@ -1283,13 +1715,16 @@ void VirtualS950Editor::drawS950Logo (juce::Graphics& g, const Palette& pal, flo
     p5.lineTo (x + 76, y + 17);
     p5.lineTo (x + 56, y + 17);
     g.strokePath (p5, juce::PathStrokeType (2.6f));
-    // 0
-    g.drawRect (x + 83, y, 20.0f, 17.0f, 2.6f);
+    // 0 0, stroked on the same centre-line as the other glyphs so they match in size
+    juce::Path zeros;
+    zeros.addRectangle (x + 83, y, 20, 17);
+    zeros.addRectangle (x + 110, y, 20, 17);
+    g.strokePath (zeros, juce::PathStrokeType (2.6f));
 }
 
 void VirtualS950Editor::drawS1000Logo (juce::Graphics& g, const Palette& pal, float x, float y)
 {
-    // Squared geometric Akai S1000 vector glyphs (flat, crisp at any DPI)
+    // Squared geometric S10000 vector glyphs (flat, crisp at any DPI)
     g.setColour (pal.isManualPrint ? pal.ink : pal.inkMuted);
     juce::Path sPath;
     sPath.startNewSubPath (x + 20, y);
@@ -1301,12 +1736,13 @@ void VirtualS950Editor::drawS1000Logo (juce::Graphics& g, const Palette& pal, fl
     g.strokePath (sPath, juce::PathStrokeType (2.6f));
 
     g.setColour (pal.ink);
-    // 1
-    g.drawLine (x + 32, y, x + 32, y + 17, 2.6f);
-    // 0 0 0
-    g.drawRect (x + 42, y, 18.0f, 17.0f, 2.6f);
-    g.drawRect (x + 66, y, 18.0f, 17.0f, 2.6f);
-    g.drawRect (x + 90, y, 18.0f, 17.0f, 2.6f);
+    // 1, extended by half the stroke at each end to match the stroked glyphs' height
+    g.drawLine (x + 32, y - 1.3f, x + 32, y + 18.3f, 2.6f);
+    // 0 0 0 0, stroked on the same centre-line as the S
+    juce::Path zeros;
+    for (float zx : { 42.0f, 66.0f, 90.0f, 114.0f })
+        zeros.addRectangle (x + zx, y, 18, 17);
+    g.strokePath (zeros, juce::PathStrokeType (2.6f));
 }
 
 void VirtualS950Editor::drawFlatKnob (juce::Graphics& g, const Palette& pal, juce::Point<float> c, float r,
@@ -1398,17 +1834,15 @@ void VirtualS950Editor::drawFaceplate (juce::Graphics& g, const Palette& pal, ju
                 g.fillRoundedRectangle (static_cast<float> (sx), static_cast<float> (sy), 8.0f, 10.0f, 2.0f);
     }
 
-    // Top-left branding: AKAI professional  MIDI DIGITAL SAMPLER
+    // Top-left branding: ATLANTIS  MIDI DIGITAL SAMPLER
     g.setColour (pal.brandRed);
     g.setFont (juce::FontOptions (21.0f, juce::Font::bold));
-    g.drawText ("AKAI", 30, oy + 20, 72, 24, juce::Justification::centredLeft);
-    g.setFont (juce::FontOptions (12.0f, juce::Font::italic));
-    g.drawText ("professional", 98, oy + 24, 82, 18, juce::Justification::centredLeft);
+    g.drawText ("ATLANTIS", 30, oy + 20, 140, 24, juce::Justification::centredLeft);
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
     g.drawText ("MIDI DIGITAL SAMPLER", 178, oy + 26, 150, 14, juce::Justification::centredLeft);
 
-    // Squared S950 geometric logo
+    // Squared S9500 geometric logo
     drawS950Logo (g, pal, 342.0f, static_cast<float> (oy + 24));
 
     const bool isOn = processor.isPoweredOn();
@@ -1474,11 +1908,26 @@ void VirtualS950Editor::drawFaceplate (juce::Graphics& g, const Palette& pal, ju
 
     if (isOn)
     {
-        const float alpha = pal.isManualPrint ? 1.0f : juce::jlimit (0.45f, 1.0f, 0.45f + 0.55f * lcdContrast);
-        g.setColour (pal.lcdText.withAlpha (alpha));
-        g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 15.0f, juce::Font::bold));
-        g.drawText (lcdLine1, screen.reduced (10, 4).removeFromTop (19), juce::Justification::centredLeft, false);
-        g.drawText (lcdLine2, screen.reduced (10, 4).removeFromBottom (19), juce::Justification::centredLeft, false);
+        // 40 columns x 2 rows of 5x8-dot cells, one blank dot pitch between cells.
+        lcd::PixelLcd px (40 * 5, 2 * 8);
+        px.text (0, 0, lcdLine1.toStdString(), 5);
+        px.text (0, 8, lcdLine2.toStdString(), 5);
+
+        LcdLook look;
+        look.pitch = kS9500Pitch;
+        look.dot   = kS9500Dot;
+        look.cellW = 5;  look.cellH = 8;
+        look.cellGapX = 1.0f;  look.cellGapY = 1.0f;
+        const auto field = pal.isManualPrint ? pal.lcdScreen : kS9500Field;
+        const auto ink   = pal.isManualPrint ? pal.lcdText   : kS9500Ink;
+        // CONTRAST knob: how far a lit dot moves from the field colour toward full ink.
+        look.lit   = field.interpolatedWith (ink, pal.isManualPrint ? 1.0f : juce::jlimit (0.45f, 1.0f, 0.45f + 0.55f * lcdContrast));
+        look.ghost = pal.isManualPrint ? juce::Colours::transparentBlack : kS9500Ghost;
+
+        g.setColour (field);
+        g.fillRect (screen.reduced (1));
+        const auto ext = lcdExtent (look, px);
+        paintPixelLcd (g, px, { screen.getCentreX() - ext.x * 0.5f, screen.getCentreY() - ext.y * 0.5f }, look);
     }
 
     // MIDI RECEIVE indicator
@@ -1649,16 +2098,14 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
                 g.fillRoundedRectangle (static_cast<float> (sx), static_cast<float> (sy), 8.0f, 10.0f, 2.0f);
     }
 
-    // Left column branding + S1000 squared logo
+    // Left column branding + S10000 squared logo
     g.setColour (pal.brandRed);
     g.setFont (juce::FontOptions (21.0f, juce::Font::bold));
-    g.drawText ("AKAI", 30, oy + 18, 72, 24, juce::Justification::centredLeft);
-    g.setFont (juce::FontOptions (12.0f, juce::Font::italic));
-    g.drawText ("professional", 98, oy + 22, 82, 18, juce::Justification::centredLeft);
+    g.drawText ("ATLANTIS", 30, oy + 18, 140, 24, juce::Justification::centredLeft);
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (8.8f, juce::Font::bold));
-    g.drawText ("MIDI STEREO DIGITAL SAMPLER", 30, oy + 42, 190, 12, juce::Justification::centredLeft);
-    drawS1000Logo (g, pal, 336.0f, static_cast<float> (oy + 18));
+    g.drawText ("MIDI STEREO DIGITAL SAMPLER", s1kLcdRect.getX(), oy + 24, 220, 12, juce::Justification::centredLeft);
+    drawS1000Logo (g, pal, static_cast<float> (s1kLcdRect.getRight() - 140), static_cast<float> (oy + 16));
 
     // POWER rocker switch
     g.setColour (pal.isManualPrint ? pal.plate : juce::Colour (0xff191c1f));
@@ -1685,21 +2132,25 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
     // Floppy Disk Drive slot (loads JSON/WAV/IMG/HFE/AKAI/ISO/HDA)
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
-    g.drawText ("FLOPPY / SCSI / CD-ROM", floppyRect.getX(), floppyRect.getY() - 15, floppyRect.getWidth(), 13, juce::Justification::centred);
+    // Vertical 3.5" drive between the left column and the LCD: slot, shutter, eject button.
+    g.drawText ("DISK", floppyRect.getX() - 10, floppyRect.getY() - 15, floppyRect.getWidth() + 20, 13, juce::Justification::centred);
     g.setColour (pal.floppyBg);
     g.fillRect (floppyRect);
     g.setColour (pal.ink);
     g.drawRect (floppyRect, 1);
     g.setColour (pal.floppySlot);
-    g.fillRect (floppyRect.getX() + 14, floppyRect.getY() + 26, floppyRect.getWidth() - 28, 7);
-    g.fillRect (floppyRect.getCentreX() - 36, floppyRect.getY() + 18, 72, 23);
-    g.fillRect (floppyRect.getRight() - 62, floppyRect.getBottom() - 20, 38, 11);
+    const juce::Rectangle<int> slot    (floppyRect.getCentreX() - 3, floppyRect.getY() + 16, 7, floppyRect.getHeight() - 70);
+    const juce::Rectangle<int> shutter (floppyRect.getCentreX() - 11, floppyRect.getY() + 90, 23, 72);
+    const juce::Rectangle<int> eject   (floppyRect.getX() + 10, floppyRect.getBottom() - 36, floppyRect.getWidth() - 20, 22);
+    g.fillRect (slot);
+    g.fillRect (shutter);
+    g.fillRect (eject);
     if (pal.isManualPrint)
     {
         g.setColour (pal.plate);
-        g.fillRect (floppyRect.getX() + 16, floppyRect.getY() + 28, floppyRect.getWidth() - 32, 3);
-        g.fillRect (floppyRect.getCentreX() - 34, floppyRect.getY() + 20, 68, 19);
-        g.fillRect (floppyRect.getRight() - 60, floppyRect.getBottom() - 18, 34, 7);
+        g.fillRect (slot.reduced (2));
+        g.fillRect (shutter.reduced (2));
+        g.fillRect (eject.reduced (2));
     }
 
     // ---- Center: 40x8 / 240x64 Backlit Graphic LCD ----
@@ -1721,7 +2172,11 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
     // Softkey legends per mode (F1..F8)
     std::array<const char*, 8> fLabels { "KGRP", "SPAN", "FILT", "ENV-1", "ENV2", "SMP1", "OUT", "PTCH" };
     if (activeMode == Mode::EditSample)
-        fLabels = { "SLCT", "TRIM", "LOOP", "REV", "TIME", "RATE", "LOAD", "PLAY" };
+    {
+        fLabels = { "SLCT", "REC1", "REC2", "TRIM", "LOOP", "REV", "TIME", "RATE" };
+        if (const char* action = s1000SampleActionLabel (activePage))
+            fLabels[7] = action;
+    }
     else if (activeMode == Mode::Disk)
         fLabels = { "LOAD", "SAVE", "VOL-", "VOL+", "CLR", "HDSK", "S900", "INFO" };
     else if (activeMode == Mode::Play)
@@ -1731,168 +2186,480 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
 
     if (isOn)
     {
-        const float alpha = pal.isManualPrint ? 1.0f : juce::jlimit (0.45f, 1.0f, 0.45f + 0.55f * lcdContrast);
-        const auto inkCol = s1kInk.withAlpha (alpha);
+        // 240x64 dots; text on a 40x8 grid of 6x8 cells. Row r of text starts at dot y = 8r.
+        constexpr int kAdv = 6;
+        lcd::PixelLcd px (240, 64);
+        px.overrideGlyph ('\\', kGlyphBackslash);
+        px.overrideGlyph ('~',  kGlyphTilde);
+        auto put = [&px] (int col, int row, const juce::String& s, bool inverse = false)
+        {
+            px.text (col * kAdv, row * 8, s.substring (0, 40 - col).toStdString(), kAdv, inverse);
+        };
 
-        // Top inverted LCD header row
-        auto topRow = scr.removeFromTop (20);
-        g.setColour (inkCol);
-        g.fillRect (topRow);
-        g.setColour (s1kScreenBg);
-        g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::bold));
-        const juce::String pName = processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase().substring (0, 12) : "PLACEHOLDER";
-        const juce::String kgStr = editAllScope ? "ALL " : ("KG" + fmtUnsigned2 (selectedKeygroup + 1));
-        g.drawText (" S1000 " + pName.paddedRight (' ', 12) + "  " + kgStr + "  18dB LPF  "
-                    + juce::String (processor.getActiveVoices()) + "/16V",
-                    topRow.reduced (4, 0), juce::Justification::centredLeft, false);
-
-        // Bottom F1..F8 legend row inside graphic LCD
-        auto botRow = scr.removeFromBottom (18);
-        const int fw = botRow.getWidth() / 8;
+        // Bottom row: eight 5-column soft-key legends. As on the S1000, the current page's
+        // legend is plain and the others are inverse blocks with a 1-dot gap between them.
         for (int i = 0; i < 8; ++i)
         {
-            juce::Rectangle<int> cell (botRow.getX() + i * fw + 2, botRow.getY() + 1, fw - 4, botRow.getHeight() - 2);
-            const bool activeF = (i == s1kSubPage);
-            if (activeF)
-            {
-                g.setColour (inkCol);
-                g.fillRect (cell);
-                g.setColour (s1kScreenBg);
-            }
+            const juce::String label (fLabels[static_cast<size_t> (i)]);
+            const int x0 = i * 30;
+            const int tx = x0 + (29 - (label.length() * kAdv - 1)) / 2;
+            if (i == s1kSubPage)
+                px.text (tx, 56, label.toStdString(), kAdv);
             else
             {
-                g.setColour (inkCol);
-                g.drawRect (cell, 1);
+                px.fillRect (x0, 56, 29, 8, true);
+                for (int c = 0; c < label.length(); ++c)
+                {
+                    const auto* rows = px.glyph (static_cast<char> (label[c]));
+                    for (int r = 0; r < 8; ++r)
+                        for (int b = 0; b < 5; ++b)
+                            if ((rows[r] >> (4 - b)) & 1)
+                                px.set (tx + c * kAdv + b, 56 + r, false);
+                }
             }
-            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 9.5f, juce::Font::bold));
-            g.drawText (fLabels[static_cast<size_t> (i)], cell, juce::Justification::centred);
         }
 
-        // Middle 240x64 graphic canvas!
-        auto canvas = scr.reduced (8, 6);
-        g.setColour (inkCol);
         const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+        const juce::String pName = processor.getPatchName().isNotEmpty() ? processor.getPatchName().toUpperCase().substring (0, 12) : "PLACEHOLDER";
+        const juce::String kgStr = editAllScope ? "ALL " : ("KG" + fmtUnsigned2 (selectedKeygroup + 1));
 
-        if (activeMode == Mode::EditSample)
+        // SELECT PROG, first soft key: the page the S1000 shows at power-on.
+        const bool programsPage = (activeMode == Mode::Play && s1kSubPage == 0);
+
+        // EDIT PROG, EDIT SAMPLE and DISK pages carry their own top line (see below); other
+        // pages get an inverse row across the full width: unit, program, keygroup, voices in use.
+        const bool ownTopLine = activeMode == Mode::EditProgram || activeMode == Mode::EditSample || activeMode == Mode::Disk;
+
+        if (! programsPage && ! ownTopLine)
+            put (0, 0, (" S10000 " + pName.paddedRight (' ', 12) + " " + kgStr + "  "
+                    + juce::String (processor.getActiveVoices()) + "/16V").paddedRight (' ', 40), true);
+
+        // Rows below the top-line rule sit 3 dots lower than the 8-dot text grid so the rule
+        // has clear space above and below; five rows end at dot 50, above the soft keys.
+        constexpr int kTop = 11;
+        auto putAt = [&px] (int col, int y, const juce::String& s, bool inverse = false)
         {
-            // Real live sample waveform plot!
-            std::vector<float> peaks;
-            processor.getActiveSampleWaveform (selectedKeygroup, peaks, 120);
-            auto waveArea = canvas.withTrimmedTop (16);
-            g.drawRect (waveArea, 1);
-            const float midY = waveArea.getCentreY();
-            g.drawHorizontalLine (static_cast<int> (midY), static_cast<float> (waveArea.getX()), static_cast<float> (waveArea.getRight()));
-            const float stepX = static_cast<float> (waveArea.getWidth() - 4) / static_cast<float> (peaks.size());
-            const float halfH = static_cast<float> (waveArea.getHeight()) * 0.44f;
-            for (size_t i = 0; i < peaks.size(); ++i)
+            px.text (col * kAdv, y, s.substring (0, 40 - col).toStdString(), kAdv, inverse);
+        };
+
+        // A page parameter's value as the LCD shows it.
+        auto fieldText = [this] (const FlatParam& p) -> juce::String
+        {
+            const int iv = static_cast<int> (std::llround (p.value));
+            if (p.apvtsId == "recMode")           return iv != 0 ? "STEREO" : "MONO";
+            if (p.apvtsId == "recSource")         return iv != 0 ? "OUTPUT" : "INPUT";
+            if (p.apvtsId == "recStart")          return iv == 1 ? "MIDI NOTE" : (iv == 2 ? "AT ONCE" : "INPUT LEVEL");
+            if (p.apvtsId == "recBw1k")           return iv != 0 ? "20kHz" : "10kHz";
+            if (p.apvtsId == "recRoot")           return juce::MidiMessage::getMidiNoteName (iv, true, true, 3);
+            if (p.apvtsId == "recTime")           return juce::String (iv / 10.0, 1) + "s";
+            if (p.apvtsId == "recTrig")           return juce::String (iv) + "dB";
+            if (p.apvtsId == "sampSelect")
             {
-                const float x = static_cast<float> (waveArea.getX() + 2) + static_cast<float> (i) * stepX;
-                const float h = peaks[i] * halfH;
-                g.drawVerticalLine (static_cast<int> (x), midY - h, midY + h);
+                const auto sk = processor.getActiveKeygroupSnapshot (iv - 1);
+                return fmtUnsigned2 (iv) + " " + (sk.sound != nullptr ? shownSampleName (sk.sound->name) : juce::String ("-"));
             }
-            // Live TRIM (F2) or LOOP (F3) markers on graphic waveform
-            if (s1kSubPage == 1)
+            if (p.apvtsId == "recTake")           return processor.getTakeCount() > 0 ? processor.getTakeName (iv) : juce::String ("none");
+            if (p.isBool)                         return iv != 0 ? "ON" : "OFF";
+            if (p.apvtsId == "s1kPan")            return iv == 0 ? "MID" : (iv < 0 ? "L" : "R") + juce::String (std::abs (iv)).paddedLeft ('0', 2);
+            if (p.apvtsId == "sampReplayMode")    return iv == 0 ? "NO LOOP" : (iv == 1 ? "LOOP" : "ALT");
+            if (p.apvtsId == "resamplePreset")    return iv == 0 ? "1/2" : (iv == 1 ? "2/3" : "3/4");
+            if (p.apvtsId.endsWith ("Pct"))       return juce::String (iv) + "%";
+            if (p.minV < 0.0)                     return fmtSigned2 (iv);
+            if (p.maxV > 999.0)                   return juce::String (iv);
+            if (p.maxV > 99.0)                    return fmtUnsigned3 (iv);
+            return fmtUnsigned2 (iv);
+        };
+        auto fieldLabel = [] (const FlatParam& p) { return p.name.toLowerCase().trimCharactersAtEnd ("% "); };
+
+        // Parameters down the page, label left and value right, the cursor field inverse.
+        auto putParamList = [&] (int labelCol, int valueCol)
+        {
+            for (size_t i = 0; i < pageParams.size() && i < 5; ++i)
             {
-                const int xS = waveArea.getX() + (waveArea.getWidth() * sampleStartPct) / 100;
-                const int xE = waveArea.getX() + (waveArea.getWidth() * sampleEndPct) / 100;
-                g.drawVerticalLine (xS, static_cast<float> (waveArea.getY()), static_cast<float> (waveArea.getBottom()));
-                g.drawVerticalLine (xE, static_cast<float> (waveArea.getY()), static_cast<float> (waveArea.getBottom()));
+                const int y = kTop + 8 * static_cast<int> (i);
+                putAt (labelCol, y, fieldLabel (pageParams[i]));
+                putAt (valueCol, y, fieldText (pageParams[i]).paddedLeft (' ', 3), static_cast<int> (i) == selectedParamIdx);
             }
-            else if (s1kSubPage == 2 && kg.sound != nullptr && kg.sound->loops && ! kg.sound->audio.empty())
+        };
+
+        // EDIT SAMPLE page names by panel page; the S1000 soft keys map onto these.
+        auto samplePageTitle = [this]() -> juce::String
+        {
+            switch (activePage)
             {
-                const int n = static_cast<int> (kg.sound->audio.size());
-                const int xL0 = waveArea.getX() + (waveArea.getWidth() * kg.sound->loopFrom) / n;
-                const int xL1 = waveArea.getX() + (waveArea.getWidth() * kg.sound->loopTo) / n;
-                g.drawVerticalLine (xL0, static_cast<float> (waveArea.getY()), static_cast<float> (waveArea.getBottom()));
-                g.drawVerticalLine (xL1, static_cast<float> (waveArea.getY()), static_cast<float> (waveArea.getBottom()));
+                case 3: return "SLCT"; case 5: return "REV";  case 6: return "TRIM";
+                case 8: return "LOOP"; case 10: return "RATE"; case 14: return "TIME";
+                case 15: return "REC1"; case 16: return "REC2";
+                default: return "SMPL";
             }
-            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold));
-            juce::String sInfo;
-            if (s1kSubPage == 4)
-                sInfo = "TIME: " + juce::String (stretchPct) + "% " + (stretchIntell ? "INTELL" : "CYCLIC")
-                      + " CYC:" + juce::String (stretchCycle) + " W:" + juce::String (stretchWidth) + " (ENT=GO)";
-            else if (s1kSubPage == 1)
-                sInfo = "TRIM: START " + juce::String (sampleStartPct) + "%  END " + juce::String (sampleEndPct) + "% (ENT=CUT)";
-            else if (s1kSubPage == 2)
-                sInfo = "LOOP: START " + juce::String (loopStartPct) + "%  LEN " + juce::String (loopLenPct) + "% (ENT=FIND)";
-            else if (s1kSubPage == 5)
-                sInfo = "RATE RESAMPLE: " + juce::String (resamplePreset == 0 ? "1/2 BW" : (resamplePreset == 1 ? "2/3" : "3/4")) + " (ENT=GO)";
+        };
+
+        VirtualS950Processor::S1000DiskView diskView;
+        const bool haveS1000Disk = activeMode == Mode::Disk && processor.getS1000DiskView (diskView);
+
+        if (ownTopLine)
+        {
+            /*
+             * The manual (v2.0) puts each page's context on its top line: keygroup, ONE/ALL
+             * and program in EDIT PROG (pp. 52-53); media, partition and volume in DISK
+             * (p. 69). EDIT SAMPLE shows the sample being edited. The layout below the line
+             * is reconstructed from the manual's descriptions, not from photos.
+             */
+            juce::String title, rest;
+            if (activeMode == Mode::EditProgram)
+            {
+                const int kgTotal = juce::jmax (1, processor.getActiveKeygroupCount());
+                title = fLabels[static_cast<size_t> (s1kSubPage)];
+                rest  = "KG" + juce::String (selectedKeygroup + 1).paddedLeft (' ', 2) + "/" + juce::String (kgTotal)
+                      + "  " + (editAllScope ? "ALL" : "ONE") + "  prog:" + pName;
+            }
+            else if (activeMode == Mode::EditSample)
+            {
+                title = samplePageTitle();
+                rest  = kg.sound != nullptr
+                          ? shownSampleName (kg.sound->name).paddedRight (' ', 12)
+                              + " " + juce::String (kg.sound->sourceRate) + "Hz" + (kg.sound->audioR.empty() ? " MONO" : " ST")
+                          : juce::String ("no sample in memory");
+            }
             else
-                sInfo = kg.sound != nullptr
-                          ? ("SAMPLE: " + juce::String (kg.sound->name).toUpperCase()
-                             + "  " + juce::String (kg.sound->sourceRate) + "Hz  "
-                             + juce::String (static_cast<int> (kg.sound->audio.size())) + "f"
-                             + (kg.sound->audioR.empty() ? " MONO" : " STEREO"))
-                          : "NO SAMPLE LOADED (PRESS F7 LOAD)";
-            g.drawText (sInfo, canvas.removeFromTop (14), juce::Justification::centredLeft, false);
+            {
+                title = "DISK";
+                if (haveS1000Disk)
+                    rest = diskView.media + (diskView.partition.isNotEmpty() ? " " + diskView.partition + ":" : juce::String())
+                         + " vol " + juce::String (diskView.volumeIndex + 1) + "/" + juce::String (diskView.volumeCount);
+                else if (processor.getProgramNames().size() > 0)
+                    rest = "FLOPPY  S900 disk, read only";
+                else
+                    rest = "! ! No DISK ! !";
+            }
+            put (0, 0, title, true);
+            put (static_cast<int> (title.length()) + 1, 0, rest);
+            px.hline (0, 239, 9);
+        }
+
+        if (programsPage)
+        {
+            /*
+             * PROGRAMS IN MEMORY, laid out after photos of stock S1000/S1100 screens: inverse
+             * title over the left pane, volume in brackets to its right, a 1-dot divider, the
+             * program list on the left and the selection on the right, with the value being
+             * edited in inverse. With nothing loaded the S1000 holds one program named
+             * TEST PROGRAM, which is what this page shows in that case.
+             */
+            constexpr int kSplitCol = 19;                 // left pane: text columns 0-18
+            constexpr int kDividerX = kSplitCol * kAdv + 2;
+
+            auto names = processor.getProgramNames();
+            if (names.isEmpty())
+                names.add (processor.getPatchName().isNotEmpty() ? processor.getPatchName() : juce::String ("TEST PROGRAM"));
+            const int count = names.size();
+            const int sel   = juce::jlimit (0, count - 1, processor.getSelectedProgram());
+
+            put (0, 0, "PROGRAMS IN MEMORY", true);
+            auto vol = processor.getS1000VolumeLabel();
+            if (vol.startsWith ("NO ")) vol = "NO VOL. READ";
+            put (kSplitCol + 1, 0, "(vol: " + vol.substring (0, 12) + ")");
+
+            px.vline (kDividerX, 8, 54);
+
+            // Up to six programs, scrolled so the selected one stays in view; * marks it.
+            constexpr int kListRows = 6;
+            const int first = juce::jlimit (0, juce::jmax (0, count - kListRows), sel - kListRows / 2);
+            for (int i = 0; i < kListRows && first + i < count; ++i)
+            {
+                const int idx = first + i;
+                put (0, 1 + i, juce::String (idx == sel ? "*" : " ")
+                                 + juce::String (idx + 1).paddedLeft (' ', 3) + " "
+                                 + names[idx].toUpperCase().substring (0, kSplitCol - 5));
+            }
+
+            constexpr int rc = kSplitCol + 1;
+            put (rc + 1, 1, juce::String (count) + " program(s)");
+            put (rc + 1, 2, juce::String (sel + 1) + " now active");
+            put (rc, 3, "PROGRAM NUMBER:");
+            put (rc + 15, 3, juce::String (sel + 1).paddedLeft (' ', 3), true);
+            put (rc, 4, "DATA knob to select");
+        }
+        else if (activeMode == Mode::EditSample)
+        {
+            // TRIM, LOOP and REV show the waveform under one line of fields; SLCT, TIME and
+            // RATE list their parameters. ENT/PLAY plays; F8 runs the page's operation.
+            const bool wavePage = activePage == 5 || activePage == 6 || activePage == 8;
+            if (wavePage)
+            {
+                // Short field names as the S1000 prints them on its trim and loop pages.
+                auto shortName = [] (const FlatParam& p) -> juce::String
+                {
+                    if (p.apvtsId == "sampStart")      return "start:";
+                    if (p.apvtsId == "sampEnd")        return "end:";
+                    if (p.apvtsId == "loopAt")         return "at:";
+                    if (p.apvtsId == "loopLen")        return "lgth:";
+                    if (p.apvtsId == "sampReplayMode") return "";
+                    return p.name.toLowerCase() + ":";
+                };
+                int col = 0;
+                if (activePage == 5)
+                    putAt (0, kTop, "REV reverses the sample");
+                else
+                {
+                    for (size_t i = 0; i < pageParams.size(); ++i)
+                    {
+                        const auto label = shortName (pageParams[i]);
+                        const auto value = fieldText (pageParams[i]);
+                        putAt (col, kTop, label);
+                        col += label.length();
+                        const bool here = static_cast<int> (i) == selectedParamIdx;
+                        if (here && isFrameField (pageParams[i].apvtsId))
+                        {
+                            // The cursor sits on one digit of a sample position; DATA steps by it.
+                            const int width = juce::String (static_cast<int> (pageParams[i].maxV)).length();
+                            const auto padded = value.paddedLeft ('0', width);
+                            const int at = juce::jlimit (0, width - 1, width - 1 - frameDigit);
+                            putAt (col, kTop, padded);
+                            putAt (col + at, kTop, padded.substring (at, at + 1), true);
+                            col += width + 1;
+                            continue;
+                        }
+                        putAt (col, kTop, value, here);
+                        col += value.length() + 1;
+                    }
+                }
+
+                // Waveform below the fields, one peak per dot column.
+                constexpr int wy = kTop + 9, wh = 35;
+                px.rect (0, wy, 240, wh);
+                const int midY = wy + wh / 2;
+                px.hline (1, 238, midY);
+                std::vector<float> peaks;
+                processor.getActiveSampleWaveform (selectedKeygroup, peaks, 236);
+                for (size_t i = 0; i < peaks.size(); ++i)
+                {
+                    const int hgt = static_cast<int> (std::round (juce::jlimit (0.0f, 1.0f, peaks[i]) * (wh / 2 - 2)));
+                    px.vline (2 + static_cast<int> (i), midY - hgt, midY + hgt);
+                }
+                auto marker = [&px] (int x) { for (int y = wy + 1; y < wy + wh - 1; y += 2) px.set (x, y); };
+                if (activePage == 6)
+                {
+                    const int n = kg.sound != nullptr ? juce::jmax (1, static_cast<int> (kg.sound->audio.size())) : 1;
+                    marker (1 + static_cast<int> ((238LL * (kg.sound != nullptr ? kg.sound->playFrom  : 0)) / n));
+                    marker (1 + static_cast<int> ((238LL * (kg.sound != nullptr ? kg.sound->playEnd() : n)) / n));
+                }
+                else if (activePage == 8 && kg.sound != nullptr && kg.sound->loops && ! kg.sound->audio.empty())
+                {
+                    const int n = static_cast<int> (kg.sound->audio.size());
+                    marker (1 + static_cast<int> ((238LL * kg.sound->loopFrom) / n));
+                    marker (1 + static_cast<int> ((238LL * kg.sound->loopTo) / n));
+                }
+            }
+            else if (activePage == 16)
+            {
+                // REC2: trigger level and monitor, the level meter with the trigger marked,
+                // and what the recorder is doing.
+                putParamList (1, 16);
+                constexpr int my = 29, mh = 7;   // below the two parameter rows (11..26)
+                px.rect (0, my, 240, mh);
+                auto dbToX = [] (float db) { return 1 + juce::jlimit (0, 237, juce::roundToInt ((db + 60.0f) / 60.0f * 237.0f)); };
+                if (inputMeter > 0.0f)
+                    for (int x = 1; x < dbToX (juce::Decibels::gainToDecibels (inputMeter)); ++x)
+                        px.vline (x, my + 2, my + mh - 3);
+                const int tx = dbToX (processor.recordSetup.triggerDb);
+                px.vline (tx, my - 2, my + mh + 1);
+                // Scale under the meter: dot rows 37..44, then the status line at 45..52,
+                // clear of the soft-key legends at 56.
+                putAt (0, 37, "-60dB");
+                putAt (37, 37, "0dB");
+                putAt (juce::jlimit (6, 34, tx / kAdv), 37, "T");
+                const auto st = processor.getRecordState();
+                juce::String line;
+                if      (st == s950::Recorder::Armed)     line = "ARMED: waiting to start  ENT=STOP";
+                else if (st == s950::Recorder::Recording) line = "RECORDING " + juce::String (juce::roundToInt (processor.getRecordProgress() * 100.0f)) + "%   ENT=STOP";
+                else if (! processor.recordSetup.fromOutput && processor.getInputChannelCount() == 0)
+                                                          line = "INPUT OFF: turn on in audio settings";
+                else if (processor.getTakeCount() > 0)    line = processor.getTakeName (processor.getTakeCount() - 1) + " recorded   ENT=ARM";
+                else                                      line = "ENT=ARM";
+                putAt (0, 45, line, st == s950::Recorder::Recording);
+            }
+            else
+            {
+                putParamList (1, 16);
+                if (activePage == 10 || activePage == 14)
+                    putAt (30, kTop, "ENT=GO");
+            }
         }
         else if (activeMode == Mode::EditProgram && (activePage == 9 || activePage == 10))
         {
-            // Real graphic ADSR envelope plot (ENV-1 or ENV2)!
             const bool isVcf = (activePage == 9);
-            const float a = static_cast<float> (isVcf ? kg.vcfAttack  : kg.vcaAttack)  / 99.0f;
-            const float d = static_cast<float> (isVcf ? kg.vcfDecay   : kg.vcaDecay)   / 99.0f;
-            const float s = static_cast<float> (isVcf ? kg.vcfSustain : kg.vcaSustain) / 99.0f;
-            const float r = static_cast<float> (isVcf ? kg.vcfRelease : kg.vcaRelease) / 99.0f;
+            const int a = isVcf ? kg.vcfAttack  : kg.vcaAttack;
+            const int d = isVcf ? kg.vcfDecay   : kg.vcaDecay;
+            const int s = isVcf ? kg.vcfSustain : kg.vcaSustain;
+            const int r = isVcf ? kg.vcfRelease : kg.vcaRelease;
+            // Envelope plot below the rule in the left 25 columns; values to its right.
+            constexpr int x0 = 0, y0 = kTop + 1, pw = 150, ph = 41;
+            px.rect (x0, y0, pw, ph);
+            const float w = static_cast<float> (pw - 8);
+            const int xA = x0 + 4;
+            const int yBot = y0 + ph - 4, yTop = y0 + 3;
+            const int x1 = xA + static_cast<int> (w * (0.05f + 0.25f * static_cast<float> (a) / 99.0f));
+            const int x2 = x1 + static_cast<int> (w * (0.05f + 0.25f * static_cast<float> (d) / 99.0f));
+            const int x3 = x2 + static_cast<int> (w * 0.18f);
+            const int x4 = x3 + static_cast<int> (w * (0.05f + 0.22f * static_cast<float> (r) / 99.0f));
+            const int ySus = yBot - ((yBot - yTop) * s) / 99;
+            px.line (xA, yBot, x1, yTop);
+            px.line (x1, yTop, x2, ySus);
+            px.line (x2, ySus, x3, ySus);
+            px.line (x3, ySus, x4, yBot);
 
-            auto plot = canvas.withTrimmedTop (18).withTrimmedRight (160);
-            g.drawRect (plot, 1);
-            const float x0 = static_cast<float> (plot.getX() + 6);
-            const float yBot = static_cast<float> (plot.getBottom() - 6);
-            const float yTop = static_cast<float> (plot.getY() + 6);
-            const float w = static_cast<float> (plot.getWidth() - 12);
-            const float x1 = x0 + w * (0.05f + 0.25f * a);
-            const float x2 = x1 + w * (0.05f + 0.25f * d);
-            const float x3 = x2 + w * 0.18f;
-            const float x4 = x3 + w * (0.05f + 0.22f * r);
-            const float ySus = yBot - (yBot - yTop) * s;
-
-            juce::Path envPath;
-            envPath.startNewSubPath (x0, yBot);
-            envPath.lineTo (x1, yTop);
-            envPath.lineTo (x2, ySus);
-            envPath.lineTo (x3, ySus);
-            envPath.lineTo (x4, yBot);
-            g.strokePath (envPath, juce::PathStrokeType (2.0f));
-
-            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::bold));
-            g.drawText (isVcf ? "ENV2 (FILTER / PITCH)" : "ENV-1 (AMPLITUDE ADSR)", canvas.removeFromTop (15), juce::Justification::centredLeft);
-            auto side = canvas.removeFromRight (150);
-            g.drawText ("ATT: " + fmtUnsigned2 (isVcf ? kg.vcfAttack  : kg.vcaAttack),  side.removeFromTop (18), juce::Justification::centredLeft);
-            g.drawText ("DEC: " + fmtUnsigned2 (isVcf ? kg.vcfDecay   : kg.vcaDecay),   side.removeFromTop (18), juce::Justification::centredLeft);
-            g.drawText ("SUS: " + fmtUnsigned2 (isVcf ? kg.vcfSustain : kg.vcaSustain), side.removeFromTop (18), juce::Justification::centredLeft);
-            g.drawText ("REL: " + fmtUnsigned2 (isVcf ? kg.vcfRelease : kg.vcaRelease), side.removeFromTop (18), juce::Justification::centredLeft);
+            putParamList (26, 36);
+        }
+        else if (activeMode == Mode::EditProgram)
+        {
+            const int kgTotal = juce::jmax (1, processor.getActiveKeygroupCount());
+            if (s1kSubPage == 1)
+            {
+                // SPAN: up to four keyboards (MIDI 0-127, one dot per note) with each
+                // keygroup's span as a bar beneath, and the KG/LOW/HIGH/TUNE table beside them.
+                constexpr int kbX = 0, kbW = 128;
+                putAt (23, kTop, "KG LOW  HIGH TUNE");
+                const int firstKg = juce::jlimit (0, juce::jmax (0, kgTotal - 4), selectedKeygroup);
+                for (int i = 0; i < 4 && firstKg + i < kgTotal; ++i)
+                {
+                    const int idx = firstKg + i;
+                    const auto k  = processor.getActiveKeygroupSnapshot (idx);
+                    const int y   = kTop + 9 + i * 9;
+                    px.rect (kbX, y, kbW + 2, 5);
+                    for (int n = 0; n < 128; ++n)
+                    {
+                        const int pc = n % 12;
+                        if (pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10)
+                            px.vline (kbX + 1 + n, y + 1, y + 2);   // black keys: upper part only
+                        else if (pc == 0)
+                            px.set (kbX + 1 + n, y + 3);            // C marks along the bottom
+                    }
+                    px.hline (kbX + 1 + k.lowKey, kbX + 1 + std::max (k.lowKey, k.highKey), y + 6);
+                    const int semi = static_cast<int> (std::llround (k.zoneTranspose));
+                    putAt (23, y - 1, juce::String (idx + 1).paddedLeft (' ', 2) + " "
+                                    + midiNoteName (k.lowKey).paddedRight (' ', 4) + " "
+                                    + midiNoteName (k.highKey).paddedRight (' ', 4) + " "
+                                    + fmtSigned2 (semi),
+                         false);
+                    if (idx == selectedKeygroup)
+                        px.invertRect (23 * kAdv - 1, y - 1, 2 * kAdv + 1, 8);
+                }
+            }
+            else if (s1kSubPage == 5)
+            {
+                /*
+                 * SMP1: the keygroup's velocity zones, up to four (manual pp. 57-58). The
+                 * engine holds each zone as its own keygroup entry over the same key span,
+                 * which is how S1000 disk programs load, so the zones listed are the entries
+                 * that share the selected keygroup's span. The cursor fields (xfd, then
+                 * v-hi, pitch and one-shot) belong to the selected entry.
+                 */
+                const auto selKg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+                putAt (0, kTop, "  sample     v-lo v-hi pitch 1sh xfd:");
+                putAt (37, kTop, selKg.velocityCrossfade ? "ON " : "OFF", selectedParamIdx == 0);
+                int row = 0;
+                for (int i = 0; i < kgTotal && row < 4; ++i)
+                {
+                    const auto z = processor.getActiveKeygroupSnapshot (i);
+                    if (z.lowKey != selKg.lowKey || z.highKey != selKg.highKey) continue;
+                    const int  y   = kTop + 9 + 8 * row;
+                    const bool sel = (i == selectedKeygroup);
+                    const auto name = z.sound != nullptr ? juce::String (z.sound->name).toUpperCase().substring (0, 10) : juce::String ("--");
+                    putAt (0,  y, juce::String (row + 1) + " " + name);
+                    putAt (13, y, fmtUnsigned3 (z.velocityFrom));
+                    putAt (18, y, fmtUnsigned3 (juce::jmin (127, z.velocityTo)), sel && selectedParamIdx == 1);
+                    putAt (23, y, z.constantPitch ? "CONST" : "TRACK",          sel && selectedParamIdx == 2);
+                    putAt (29, y, z.oneShot ? "ON " : "OFF",                    sel && selectedParamIdx == 3);
+                    ++row;
+                }
+            }
+            else
+            {
+                putParamList (1, 16);
+            }
         }
         else if (activeMode == Mode::Disk)
         {
-            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::bold));
-            g.drawText ("DISK / SCSI / CD-ROM VOLUME BROWSER", canvas.removeFromTop (18), juce::Justification::centredLeft);
-            g.drawText ("ACTIVE VOL: " + processor.getS1000VolumeLabel(), canvas.removeFromTop (18), juce::Justification::centredLeft);
-            g.drawText ("PROGRAM:    " + pName + "  (" + juce::String (processor.getActiveKeygroupCount()) + " KGs)", canvas.removeFromTop (18), juce::Justification::centredLeft);
-            g.drawText ("F1:LOAD ISO/IMG/JSON  F2:SAVE IR v2  F3/F4:VOL", canvas.removeFromTop (18), juce::Justification::centredLeft);
+            /*
+             * DISK (manual p. 69): the volume on the left, its files on the right with a type
+             * letter (p program, S sample, D drum settings) and the share of memory each takes
+             * when loaded. S900 disks list their programs marked *, read only.
+             */
+            constexpr int kSplitCol = 19;
+            constexpr int kDividerX = kSplitCol * kAdv + 2;
+            // Observation: "1048064=100%" (manual p. 34): the standard S1000's 2 MB of memory in 16-bit words.
+            constexpr double kMemoryWords = 1048064.0;
+
+            if (haveS1000Disk)
+            {
+                int progs = 0, samps = 0;
+                for (const auto& f : diskView.files)
+                {
+                    if (f.type == 'p') ++progs;
+                    else if (f.type == 's') ++samps;
+                }
+                putAt (0, kTop,      "volume: " + diskView.volume.toUpperCase().substring (0, kSplitCol - 9));
+                putAt (0, kTop + 8,  juce::String (progs) + " programs");
+                putAt (0, kTop + 16, juce::String (samps) + " samples");
+                putAt (0, kTop + 24, juce::String (static_cast<int> (diskView.files.size())) + " files");
+                putAt (0, kTop + 32, "F3/F4 change vol");
+                px.vline (kDividerX, kTop, 54);
+
+                for (int i = 0; i < 5 && i < static_cast<int> (diskView.files.size()); ++i)
+                {
+                    const auto& f = diskView.files[static_cast<size_t> (i)];
+                    const char letter = f.type == 'p' ? 'p' : static_cast<char> (std::toupper (static_cast<unsigned char> (f.type)));
+                    const int pct = juce::jmax (1, static_cast<int> (std::ceil (100.0 * (f.bytes / 2.0) / kMemoryWords)));
+                    putAt (kSplitCol + 1, kTop + 8 * i, f.name.toUpperCase().substring (0, 12).paddedRight (' ', 12)
+                                                         + " " + juce::String::charToString (letter)
+                                                         + juce::String (pct).paddedLeft (' ', 4) + "%");
+                }
+            }
+            else if (processor.getProgramNames().size() > 0)
+            {
+                const auto names = processor.getProgramNames();
+                putAt (0, kTop, juce::String (names.size()) + " S900 programs");
+                px.vline (kDividerX, kTop, 54);
+                for (int i = 0; i < 5 && i < names.size(); ++i)
+                    putAt (kSplitCol + 1, kTop + 8 * i, names[i].toUpperCase().substring (0, 12).paddedRight (' ', 12) + " *");
+            }
+            else
+            {
+                putAt (0, kTop + 8,  "No disk image loaded.");
+                putAt (0, kTop + 24, "F1 LOAD opens an S1000 or S900 image,");
+                putAt (0, kTop + 32, "or a WAV file.");
+            }
         }
         else
         {
-            // Graphic Keyspan & Filter/Loudness summary
-            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::bold));
-            g.drawText (lcdLine1, canvas.removeFromTop (18), juce::Justification::centredLeft, false);
-            g.drawText (lcdLine2, canvas.removeFromTop (18), juce::Justification::centredLeft, false);
+            put (0, 1, lcdLine1);
+            put (0, 2, lcdLine2);
 
-            // Keyspan bar (0..127)
-            auto kbBar = canvas.removeFromTop (24).reduced (0, 4);
-            g.drawRect (kbBar, 1);
-            const int xLo = kbBar.getX() + (kbBar.getWidth() * kg.lowKey) / 127;
-            const int xHi = kbBar.getX() + (kbBar.getWidth() * std::max (kg.lowKey + 1, kg.highKey)) / 127;
-            g.fillRect (xLo, kbBar.getY() + 2, std::max (4, xHi - xLo), kbBar.getHeight() - 4);
+            // Key span of the selected keygroup across MIDI notes 0-127 (text row 3).
+            constexpr int by = 26, bh = 7;
+            px.rect (0, by, 240, bh);
+            const int xLo = 1 + (238 * kg.lowKey) / 127;
+            const int xHi = 1 + (238 * std::max (kg.lowKey + 1, kg.highKey)) / 127;
+            px.fillRect (xLo, by + 2, std::max (2, xHi - xLo), bh - 4, true);
 
-            g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::plain));
-            g.drawText ("SPAN: " + midiNoteName (kg.lowKey) + "-" + midiNoteName (kg.highKey)
-                        + "  VEL: " + fmtUnsigned3 (kg.velocityFrom) + "-" + fmtUnsigned3 (kg.velocityTo)
-                        + "  VXFADE: " + (kg.velocityCrossfade ? "ON" : "OFF"),
-                        canvas.removeFromTop (18), juce::Justification::centredLeft, false);
-            g.drawText ("DOUBLE-CLICK GREYSPACE TO FLIP TO REAR PARAMETER PANEL",
-                        canvas.removeFromTop (16), juce::Justification::centredLeft, false);
+            put (0, 5, "SPAN " + midiNoteName (kg.lowKey) + "-" + midiNoteName (kg.highKey)
+                       + " VEL " + fmtUnsigned3 (kg.velocityFrom) + "-" + fmtUnsigned3 (kg.velocityTo)
+                       + " XF " + (kg.velocityCrossfade ? "ON" : "OFF"));
+            put (0, 6, "DOUBLE-CLICK PANEL FOR REAR VIEW");
         }
+
+        LcdLook look;
+        look.pitch = kS10000Pitch;
+        look.dot   = kS10000Dot;
+        const auto field = pal.isManualPrint ? s1kScreenBg : kS10000Field;
+        const auto ink   = pal.isManualPrint ? s1kInk      : kS10000Ink;
+        look.lit = field.interpolatedWith (ink, pal.isManualPrint ? 1.0f : juce::jlimit (0.45f, 1.0f, 0.45f + 0.55f * lcdContrast));
+
+        g.setColour (field);
+        g.fillRect (scr.reduced (1));
+        const auto ext = lcdExtent (look, px);
+        paintPixelLcd (g, px, { scr.getCentreX() - ext.x * 0.5f, scr.getCentreY() - ext.y * 0.5f }, look);
     }
 
     // ---- 8 Physical F1..F8 Softkey Buttons ----
@@ -1979,19 +2746,228 @@ void VirtualS950Editor::drawS1000Faceplate (juce::Graphics& g, const Palette& pa
     const float outNorm = processor.parameters.getRawParameterValue ("gain") != nullptr
                             ? juce::jlimit (0.0f, 1.0f, processor.parameters.getRawParameterValue ("gain")->load() * 0.5f)
                             : 0.35f;
-    drawFlatKnob (g, pal, recKnobRect.getCentre().toFloat(), 19.0f, recNorm, pal.knobRecBar, "REC LEVEL", "", true);
-    drawFlatKnob (g, pal, monKnobRect.getCentre().toFloat(), 19.0f, monNorm, pal.knobMonBar, "MONITOR",   "", true);
-    drawFlatKnob (g, pal, outKnobRect.getCentre().toFloat(), 19.0f, outNorm, pal.knobOutBar, "MAIN VOL",  "STEREO", true);
+    // Keypad under the wheels: legends above each key, as on the S9500 keypad.
+    {
+        const auto first = s1kKeypad.front().bounds, last = s1kKeypad.back().bounds;
+        const juce::Rectangle<int> kpBox (first.getX() - 8, first.getY() - 18, last.getRight() - first.getX() + 16, last.getBottom() - first.getY() + 26);
+        g.setColour (pal.keypadBg);
+        g.fillRect (kpBox);
+        g.setColour (pal.ink);
+        g.drawRect (kpBox, 1.2f);
+        for (const auto& kb : s1kKeypad)
+        {
+            const bool lit = kb.id == 23 && previewNote >= 0;
+            g.setColour (pal.keypadText);
+            g.setFont (juce::FontOptions (8.2f, juce::Font::bold));
+            g.drawText (kb.label, kb.bounds.getX() - 6, kb.bounds.getY() - 12, kb.bounds.getWidth() + 12, 10, juce::Justification::centred);
+            g.setColour (lit ? pal.ink : (kb.isBlue ? pal.keypadNumCap : pal.keypadNavCap));
+            g.fillRect (kb.bounds);
+            g.setColour (pal.ink);
+            g.drawRect (kb.bounds, 1.2f);
+        }
+    }
 
-    // ENT / PLAY audition key
-    g.setColour (previewNote >= 0 ? pal.ink : pal.keypadNavCap);
-    g.fillRect (s1kEntRect);
+    // Input panel: REC LEVEL, MAIN VOLUME and MONITOR knobs, the REC GAIN slider and the
+    // two XLR inputs. MONITOR is not on the S1000; it is kept here because it sets the
+    // plugin's output drive. REC GAIN is drawn at MID and is not connected to anything.
     g.setColour (pal.ink);
-    g.drawRect (s1kEntRect, 1);
-    g.setColour (pal.isManualPrint ? pal.ink : juce::Colours::white);
-    if (previewNote >= 0 && pal.isManualPrint) g.setColour (pal.plate);
-    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
-    g.drawText ("ENT / PLAY", s1kEntRect, juce::Justification::centred);
+    g.drawRect (s1kInputPanelRect, 1.2f);
+    drawFlatKnob (g, pal, recKnobRect.getCentre().toFloat(), 19.0f, recNorm, pal.knobRecBar, "REC LEVEL",   "", true);
+    drawFlatKnob (g, pal, outKnobRect.getCentre().toFloat(), 19.0f, outNorm, pal.knobOutBar, "MAIN VOLUME", "", true);
+    drawFlatKnob (g, pal, monKnobRect.getCentre().toFloat(), 19.0f, monNorm, pal.knobMonBar, "MONITOR",     "", true);
+
+    g.setColour (pal.ink);
+    g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+    g.drawText ("REC GAIN", s1kRecGainRect.getX(), s1kRecGainRect.getY() - 14, s1kRecGainRect.getWidth(), 11, juce::Justification::centred);
+    g.setColour (pal.floppySlot);
+    g.fillRect (s1kRecGainRect.withSizeKeepingCentre (s1kRecGainRect.getWidth(), 4));
+    g.setColour (pal.isManualPrint ? pal.plate : pal.keypadNavCap);
+    const juce::Rectangle<int> gainThumb (s1kRecGainRect.getCentreX() - 9, s1kRecGainRect.getY(), 18, s1kRecGainRect.getHeight());
+    g.fillRect (gainThumb);
+    g.setColour (pal.ink);
+    g.drawRect (gainThumb, 1);
+    g.setFont (juce::FontOptions (7.5f, juce::Font::bold));
+    const int third = s1kRecGainRect.getWidth() / 3;
+    g.drawText ("LOW",  s1kRecGainRect.getX(),             s1kRecGainRect.getBottom() + 3, third, 10, juce::Justification::centredLeft);
+    g.drawText ("MID",  s1kRecGainRect.getX() + third,     s1kRecGainRect.getBottom() + 3, third, 10, juce::Justification::centred);
+    g.drawText ("HIGH", s1kRecGainRect.getX() + 2 * third, s1kRecGainRect.getBottom() + 3, third, 10, juce::Justification::centredRight);
+
+    // Input meter, a vertical bar at the panel's right edge. "OFF" when no input channels
+    // are enabled, which is how a host that never turned the input on leaves it.
+    {
+        const auto meter = juce::Rectangle<int> (s1kInputPanelRect.getRight() - 12, s1kInputPanelRect.getY() + 10, 6, s1kInputPanelRect.getHeight() - 20);
+        g.setColour (pal.floppySlot);
+        g.fillRect (meter);
+        if (processor.getInputChannelCount() > 0)
+        {
+            const int h = juce::roundToInt (juce::jlimit (0.0f, 1.0f, inputMeter) * meter.getHeight());
+            g.setColour (inputMeter >= 0.99f ? juce::Colours::red : juce::Colour (0xff4caf50));
+            g.fillRect (meter.withTop (meter.getBottom() - h));
+        }
+        else
+        {
+            g.setColour (pal.ink);
+            g.setFont (juce::FontOptions (7.0f, juce::Font::bold));
+            g.drawText ("OFF", meter.getX() - 8, meter.getBottom() + 1, 22, 8, juce::Justification::centred);
+        }
+    }
+
+    g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+    g.drawText ("REC IN", s1kXlrLeftRect.getX(), s1kXlrLeftRect.getY() - 16, s1kXlrRightRect.getRight() - s1kXlrLeftRect.getX(), 11, juce::Justification::centred);
+    for (auto [r, label] : { std::pair { s1kXlrLeftRect, "L" }, std::pair { s1kXlrRightRect, "R" } })
+    {
+        // XLR socket in a square plate, three pin holes in a triangle.
+        g.setColour (pal.ink);
+        g.drawRect (r, 1.2f);
+        const auto c = r.getCentre().toFloat();
+        const float rad = r.getWidth() * 0.36f;
+        g.setColour (pal.isManualPrint ? pal.plate : pal.ink);
+        g.fillEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f);
+        g.setColour (pal.ink);
+        g.drawEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f, 1.4f);
+        g.setColour (pal.isManualPrint ? pal.ink : pal.plate);
+        for (float a : { -2.6f, -0.55f, 1.57f })
+            g.fillEllipse (c.x + std::cos (a) * rad * 0.5f - 2.5f, c.y + std::sin (a) * rad * 0.5f - 2.5f, 5.0f, 5.0f);
+        g.setColour (pal.ink);
+        g.drawText (label, r.getX(), r.getBottom() + 3, r.getWidth(), 11, juce::Justification::centred);
+    }
+}
+
+void VirtualS950Editor::handleS1000Key (int id)
+{
+    const bool haveField = ! pageParams.empty();
+    const auto field = static_cast<size_t> (juce::jlimit (0, juce::jmax (0, static_cast<int> (pageParams.size()) - 1), selectedParamIdx));
+
+    if (id >= 0 && id <= 9)
+    {
+        if (activeMode == Mode::Play && s1kSubPage == 0)
+        {
+            // PROGRAMS IN MEMORY: a digit picks that program number.
+            const int nProgs = processor.getProgramNames().size();
+            if (nProgs > 0 && id > 0)
+            {
+                processor.selectProgram (juce::jlimit (0, nProgs - 1, id - 1));
+                syncParamsFromProcessor();
+                updateLcdText();
+                repaint();
+            }
+            return;
+        }
+        if (! haveField) return;
+
+        // Digits type a value into the field under the cursor, up to three of them; the value
+        // takes effect as typed and is clamped to the field's range.
+        if (isFrameField (pageParams[field].apvtsId))
+        {
+            // "The digit is entered at the rightmost highlighted position, and the cursor
+            // moves one position to the right" (manual v2.0, p. 19).
+            const auto place = static_cast<long long> (std::llround (std::pow (10.0, frameDigit)));
+            const auto value = static_cast<long long> (std::llround (pageParams[field].value));
+            const auto old   = (value / place) % 10;
+            setParamValue (field, static_cast<double> (value + (id - old) * place));
+            frameDigit = juce::jmax (0, frameDigit - 1);
+            repaint();
+            return;
+        }
+        if (s1kTyped.length() >= 3) s1kTyped.clear();
+        s1kTyped << id;
+        const double sign = pageParams[field].value < 0.0 ? -1.0 : 1.0;
+        setParamValue (field, sign * s1kTyped.getDoubleValue());
+        repaint();
+        return;
+    }
+
+    s1kTyped.clear();
+    switch (id)
+    {
+        /*
+         * +/< and -/> do not change the value. In a number they move the cursor across its
+         * digits, which sets how much one click of DATA is worth: "Use the +/< button to
+         * position the cursor at the left of a numeric field, and the -/> button to highlight
+         * digits to the right, one at a time" (manual v2.0, p. 19). So +/< goes to the
+         * leftmost digit in one press and -/> steps right. In a signed field they give the
+         * sign.
+         */
+        case 10:                                                                                  // +/<
+        case 11:                                                                                  // -/>
+            if (! haveField) break;
+            if (isFrameField (pageParams[field].apvtsId))
+            {
+                if (id == 10) putCursorOnTopDigit();
+                else          frameDigit = juce::jmax (0, frameDigit - 1);
+            }
+            else if (pageParams[field].minV < 0.0)
+            {
+                const double mag = std::abs (pageParams[field].value);
+                setParamValue (field, id == 10 ? mag : -mag);
+            }
+            break;
+        case 20:                                                                                  // MARK
+            s1kHasMark  = true;
+            s1kMarkMode = activeMode;
+            s1kMarkPage = activePage;
+            s1kMarkSub  = s1kSubPage;
+            break;
+        case 21:                                                                                  // JUMP
+            if (s1kHasMark)
+            {
+                // Swap the current page with the marked one, so JUMP toggles between them.
+                const Mode m = s1kMarkMode;
+                const int  pg = s1kMarkPage, sub = s1kMarkSub;
+                s1kMarkMode = activeMode;
+                s1kMarkPage = activePage;
+                s1kMarkSub  = s1kSubPage;
+                selectModeAndPage (m, pg);
+                s1kSubPage = sub;
+                rebuildPageParams();
+                updateLcdText();
+            }
+            break;
+        case 22: break;                                                                           // NAME: letter entry not implemented
+        case 23:                                                                                  // ENT/PLAY
+            if (activeMode == Mode::EditSample && activePage == 16)
+            {
+                toggleRecording();
+                return;
+            }
+            /*
+             * On the S1000, ENT/PLAY plays and does nothing else. "By pressing the ENT/PLAY
+             * button, you can hear the effect of setting the start and end points. However,
+             * these changes will not be stored permanently until you press the CUT button"
+             * (manual v2.0, p. 38); the same on the loop page (p. 40), and after a stretch or
+             * a resample it "will replay the original sample" (pp. 47-48). What changes a
+             * sample is a soft key: CUT, FIND, X-FD, REV, GO. See handleS1000Softkey.
+             *
+             * In EDIT SAMPLE it is the sample that is heard, at the pitch it was recorded at,
+             * so the key played is the sample's own, brought inside the keygroup that holds it.
+             */
+            {
+                const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
+                const bool hasSpan = kg.lowKey <= kg.highKey && kg.lowKey > 0;
+                if (activeMode == Mode::EditSample && hasSpan && kg.sound != nullptr)
+                    previewNote = juce::jlimit (kg.lowKey, kg.highKey, static_cast<int> (std::round (kg.sound->rootPitch)));
+                else
+                    previewNote = hasSpan ? kg.lowKey : processor.getMidiTestKey();
+                processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
+            }
+            break;
+        default: break;
+    }
+    repaint();
+}
+
+/// The EDIT SAMPLE pages that change the sample, and the name the S1000 gives the soft key that
+/// does it (manual v2.0, pp. 38-48). Null on a page with nothing to carry out.
+static const char* s1000SampleActionLabel (int page)
+{
+    switch (page)
+    {
+        case 6: case 7: return "CUT";
+        case 8:         return "FIND";
+        case 9:         return "X-FD";
+        case 10: case 14: return "GO";
+        default:        return nullptr;
+    }
 }
 
 void VirtualS950Editor::handleS1000Softkey (int fIdx)
@@ -2010,23 +2986,27 @@ void VirtualS950Editor::handleS1000Softkey (int fIdx)
     }
     else if (activeMode == Mode::EditSample)
     {
+        // The S1000's EDIT SAMPLE soft keys (manual pp. 32-48): SLCT, REC1, REC2, then the
+        // editing pages. REC1 and REC2 are panel pages 15 and 16, past the S950's 14.
+        // On a page that changes the sample, F8 is that page's action key (CUT, FIND, X-FD,
+        // GO) and not the way to RATE, which is reached from the other pages.
+        if (fIdx == 7 && s1000SampleActionLabel (activePage) != nullptr)
+        {
+            executeActiveSampleAction();
+            return;
+        }
         if      (fIdx == 0) selectModeAndPage (Mode::EditSample, 3);  // SLCT / PARA
-        else if (fIdx == 1) selectModeAndPage (Mode::EditSample, 6);  // TRIM
-        else if (fIdx == 2) selectModeAndPage (Mode::EditSample, 8);  // LOOP
-        else if (fIdx == 3)
+        else if (fIdx == 1) selectModeAndPage (Mode::EditSample, 15); // REC1 record setup
+        else if (fIdx == 2) selectModeAndPage (Mode::EditSample, 16); // REC2 arm and meter
+        else if (fIdx == 3) selectModeAndPage (Mode::EditSample, 6);  // TRIM
+        else if (fIdx == 4) selectModeAndPage (Mode::EditSample, 8);  // LOOP
+        else if (fIdx == 5)
         {
             selectModeAndPage (Mode::EditSample, 5);                  // REV (immediate execute)
             executeActiveSampleAction();
         }
-        else if (fIdx == 4) selectModeAndPage (Mode::EditSample, 14); // TIME (CYCLIC/INTELL)
-        else if (fIdx == 5) selectModeAndPage (Mode::EditSample, 10); // RATE (Resample)
-        else if (fIdx == 6) triggerDiskLoad();
-        else if (fIdx == 7)
-        {
-            const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
-            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey();
-            processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
-        }
+        else if (fIdx == 6) selectModeAndPage (Mode::EditSample, 14); // TIME (CYCLIC/INTELL)
+        else if (fIdx == 7) selectModeAndPage (Mode::EditSample, 10); // RATE (Resample)
     }
     else if (activeMode == Mode::Disk)
     {
@@ -2090,8 +3070,8 @@ void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, ju
     g.setColour (pal.ink);
     g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
     g.drawText (isS1000Model()
-                    ? "AKAI S1000  ·  REAR PARAMETER & KEYGROUP PANEL"
-                    : "AKAI S950  ·  REAR PARAMETER & KEYGROUP PANEL",
+                    ? "ATLANTIS S10000  ·  REAR PARAMETER & KEYGROUP PANEL"
+                    : "ATLANTIS S9500  ·  REAR PARAMETER & KEYGROUP PANEL",
                 40, oy + 16, 460, 18, juce::Justification::centredLeft);
 
     g.setColour (pal.inkMuted);
@@ -2143,7 +3123,7 @@ void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, ju
     if (activeMode == Mode::Disk)
     {
         static const char* labels[3] = {
-            "DISK 02: LOAD JSON / WAV / S950 DISK",
+            "DISK 02: LOAD JSON / WAV / DISK IMAGE",
             "DISK 05: SAVE IR v2 JSON",
             "DISK 08: CLEAR / RESET PROGRAM"
         };
@@ -2209,8 +3189,8 @@ void VirtualS950Editor::drawBackPanel (juce::Graphics& g, const Palette& pal, ju
                                        + juce::String (static_cast<int> (kg.sound->audio.size())) + " frames)")
                                     : "SAMPLE: NONE";
     const juce::String hwInfo = isS1000Model()
-                                  ? "AKAI S1000 · 16-BIT STEREO · 18dB/OCT DIGITAL LPF · 16 VOICES"
-                                  : "AKAI S950 · 12-BIT MONO · 36dB/OCT MF6 LPF · 8 VOICES";
+                                  ? "ATLANTIS S10000 · 16-BIT STEREO · 18dB/OCT DIGITAL LPF · 16 VOICES"
+                                  : "ATLANTIS S9500 · 12-BIT MONO · 36dB/OCT MF6 LPF · 8 VOICES";
     g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
     g.drawText (sampInfo, 40, area.getBottom() - 28, 560, 18, juce::Justification::centredLeft);
     g.drawText (hwInfo,  600, area.getBottom() - 28, 560, 18, juce::Justification::centredRight);
@@ -2226,8 +3206,9 @@ bool VirtualS950Editor::isPointOnFrontControl (juce::Point<int> pt) const
     if (isS1000Model())
     {
         if (s1kLcdRect.contains (pt) || s1kCursorWheelRect.contains (pt)
-            || s1kDataWheelRect.contains (pt) || s1kEntRect.contains (pt))
+            || s1kDataWheelRect.contains (pt))
             return true;
+        for (const auto& kb : s1kKeypad)      if (kb.bounds.contains (pt)) return true;
         for (const auto& r : s1kSoftkeyRects) if (r.contains (pt)) return true;
         for (const auto& r : s1kModeRects)    if (r.contains (pt)) return true;
         return false;
@@ -2363,30 +3344,23 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
                 if (i == 7) { showSettingsMenu(); return; } // S1000 OPTION -> Settings menu
                 s1kSubPage = 0;
                 const Mode m = s1kModeMap[i];
-                selectModeAndPage (m, m == Mode::EditProgram ? 6 : (m == Mode::Disk ? 2 : 1));
+                selectModeAndPage (m, m == Mode::EditProgram ? 6 : (m == Mode::Disk ? 2 : (m == Mode::EditSample ? 3 : 1)));
                 return;
             }
         }
 
-        if (s1kEntRect.contains (pt))
+        for (const auto& kb : s1kKeypad)
         {
-            if (activeMode == Mode::EditSample
-                && (activePage == 5 || activePage == 6 || activePage == 7 || activePage == 8 || activePage == 9 || activePage == 10 || activePage == 14))
+            if (kb.bounds.contains (pt))
             {
-                executeActiveSampleAction();
+                handleS1000Key (kb.id);
                 return;
             }
-            const auto kg = processor.getActiveKeygroupSnapshot (selectedKeygroup);
-            previewNote = (kg.lowKey <= kg.highKey && kg.lowKey > 0) ? kg.lowKey : processor.getMidiTestKey();
-            processor.triggerPreviewNote (previewNote, processor.getMidiTestVel());
-            repaint();
-            return;
         }
 
         if (s1kCursorWheelRect.contains (pt) && ! pageParams.empty())
         {
-            selectedParamIdx = (selectedParamIdx + 1) % static_cast<int> (pageParams.size());
-            repaint();
+            turnS1000Cursor (+1);
             return;
         }
 
@@ -2448,17 +3422,25 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
         if (kb.bounds.contains (pt))
         {
             if (kb.id == 10 && ! pageParams.empty())
-                setParamValue (static_cast<size_t> (selectedParamIdx), pageParams[static_cast<size_t> (selectedParamIdx)].value + 1.0);
+                setParamValue (static_cast<size_t> (selectedParamIdx), pageParams[static_cast<size_t> (selectedParamIdx)].value + fieldStep (static_cast<size_t> (selectedParamIdx)));
             else if (kb.id == 11 && ! pageParams.empty())
-                setParamValue (static_cast<size_t> (selectedParamIdx), pageParams[static_cast<size_t> (selectedParamIdx)].value - 1.0);
+                setParamValue (static_cast<size_t> (selectedParamIdx), pageParams[static_cast<size_t> (selectedParamIdx)].value - fieldStep (static_cast<size_t> (selectedParamIdx)));
             else if (kb.id == 12 && ! pageParams.empty())
             {
                 selectedParamIdx = (selectedParamIdx - 1 + static_cast<int> (pageParams.size())) % static_cast<int> (pageParams.size());
+                putCursorOnTopDigit();
                 repaint();
             }
             else if (kb.id == 13 && ! pageParams.empty())
             {
-                selectedParamIdx = (selectedParamIdx + 1) % static_cast<int> (pageParams.size());
+                // Inside a sample position, step down its digits before moving to the next field.
+                if (isFrameField (pageParams[static_cast<size_t> (selectedParamIdx)].apvtsId) && frameDigit > 0)
+                    --frameDigit;
+                else
+                {
+                    selectedParamIdx = (selectedParamIdx + 1) % static_cast<int> (pageParams.size());
+                    putCursorOnTopDigit();
+                }
                 repaint();
             }
             else if (kb.id == 14) stepPage (-1);
@@ -2476,8 +3458,10 @@ void VirtualS950Editor::mouseDown (const juce::MouseEvent& e)
             else if (kb.id == 17) stepKeygroup (+1);
             else if (kb.id == 18)
             {
+                if (activeMode == Mode::Rec && activePage == 7)
+                    toggleRecording();
                 // ENT executes EDIT SAMPLE actions (Reverse, Trim, Auto-Loop, X-Fade, Resample, Timestretch)
-                if (activeMode == Mode::EditSample
+                else if (activeMode == Mode::EditSample
                     && (activePage == 5 || activePage == 6 || activePage == 7 || activePage == 8 || activePage == 9 || activePage == 10 || activePage == 14))
                 {
                     executeActiveSampleAction();
@@ -2590,8 +3574,7 @@ void VirtualS950Editor::mouseDrag (const juce::MouseEvent& e)
         {
             jogAccum -= static_cast<float> (steps) * 5.0f;
             const auto idx = static_cast<size_t> (juce::jlimit (0, static_cast<int> (pageParams.size()) - 1, selectedParamIdx));
-            const double stepSz = (pageParams[idx].maxV <= 2.5) ? 0.05 : 1.0;
-            setParamValue (idx, pageParams[idx].value + steps * stepSz);
+            setParamValue (idx, pageParams[idx].value + steps * fieldStep (idx));
         }
         repaint();
     }
@@ -2644,6 +3627,17 @@ void VirtualS950Editor::mouseUp (const juce::MouseEvent&)
 
 void VirtualS950Editor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
+    // The scroll wheel over the S1000's CURSOR knob turns it, either way.
+    if (isS1000Model() && s1kCursorWheelRect.contains (e.getPosition()))
+    {
+        cursorScroll += wheel.deltaY;
+        if (std::abs (cursorScroll) >= 0.05f)
+        {
+            turnS1000Cursor (cursorScroll < 0.0f ? +1 : -1);
+            cursorScroll = 0.0f;
+        }
+        return;
+    }
     const bool onWheel = isS1000Model() ? s1kDataWheelRect.contains (e.getPosition())
                                         : jogRect.contains (e.getPosition());
     if (onWheel && ! pageParams.empty())
@@ -2653,8 +3647,7 @@ void VirtualS950Editor::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         {
             jogAngle += dir * 0.25f;
             const auto idx = static_cast<size_t> (juce::jlimit (0, static_cast<int> (pageParams.size()) - 1, selectedParamIdx));
-            const double stepSz = (pageParams[idx].maxV <= 2.5) ? 0.05 : 1.0;
-            setParamValue (idx, pageParams[idx].value + dir * stepSz);
+            setParamValue (idx, pageParams[idx].value + dir * fieldStep (idx));
         }
     }
 }

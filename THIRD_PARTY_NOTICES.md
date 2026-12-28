@@ -10,3 +10,6 @@ Atlantis is licensed under the **GNU Affero General Public License v3.0 (AGPLv3)
    - `Headless/TimeStretch.h` adapts the Akai S1000 v4.4 ROM `CYCLIC` and `INTELL` time-stretch algorithms documented and implemented in `keebz/Z950` (`src/DeepStretch.cpp`).
 
 3. **JUCE 8 (`juce-framework/JUCE`)** — licensed under **AGPLv3** (used solely by the optional `Plugin/` VST3/AU build target; `Headless/` has zero JUCE dependencies).
+
+4. **wokwi-elements (`wokwi/wokwi-elements`)** — Copyright © 2020 Uri Shaked, licensed under the **MIT License**.
+   - `Plugin/Source/Lcd/LcdFontA00.h` is converted from `src/lcd1602-font-a00.ts`, a rasterisation of the Hitachi HD44780 A00 character ROM from the HD44780 datasheet. The bit order was reversed on import.

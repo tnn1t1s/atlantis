@@ -23,7 +23,7 @@ import wave
 import struct
 import numpy as np
 
-REPO = "/Users/davidpalaitis/Developer/akai/atlantis"
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DISK_808 = os.path.join(REPO, "test_disks/images/polynominal/808.img")
 VST3_PATH = os.path.expanduser("~/Library/Audio/Plug-Ins/VST3/Atlantis.vst3")
 AU_PATH   = os.path.expanduser("~/Library/Audio/Plug-Ins/Components/Atlantis.component")

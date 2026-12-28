@@ -138,6 +138,10 @@ private:
     void triggerDiskClear();
     void cycleDacMode();
     void executeActiveSampleAction();
+    /// ENT on the record page: arm when idle, stop when armed or recording.
+    void toggleRecording();
+    /// A short message on the LCD for a few seconds.
+    void flashStatus (const juce::String& text);
     void showSettingsMenu();
 
     void drawTopBar (juce::Graphics& g, const Palette& pal, juce::Rectangle<int> area);
@@ -172,6 +176,9 @@ private:
 
     unsigned lastMidiCounter = 0;
     int      midiLedTicks    = 0;
+    float    inputMeter      = 0.0f;
+    int      lastTakeCount   = 0;      // rebuild the REC pages when a take lands
+    int      lastRecState    = 0;   // input peak, decayed on the timer; drawn on the S10000 input panel
     int      lastDiskGen     = -1;
     int      lastEditRev     = -1;
     int      previewNote     = -1;
@@ -184,10 +191,12 @@ private:
     bool     hasBookmark       = false;
 
     // Pass 2: EDIT SAMPLE live parameters (S950 pp. 01-14 & S1000 TRIM/LOOP/REV/TIME/RATE)
-    int      sampleStartPct    = 0;
-    int      sampleEndPct      = 100;
-    int      loopStartPct      = 20;
-    int      loopLenPct        = 60;
+    /// Which digit of a sample-position field the cursor is on (0 = units); DATA steps by it.
+    int      frameDigit        = 0;
+    double   fieldStep (size_t idx) const;
+    void     putCursorOnTopDigit();
+    void     turnS1000Cursor (int dir);
+    float    cursorScroll      = 0.0f;
     int      xfadeLenSamples   = 1000;
     int      stretchPct        = 150;
     int      stretchCycle      = 1000;
@@ -204,6 +213,16 @@ private:
     juce::Rectangle<int> s1kLcdRect, s1kCursorWheelRect, s1kDataWheelRect, s1kEntRect;
     std::array<juce::Rectangle<int>, 8> s1kSoftkeyRects;
     std::array<juce::Rectangle<int>, 8> s1kModeRects;
+    // S10000 keypad (4x4 under the wheels) and the boxed input panel to its right.
+    // Key ids: 0-9 digits, 10 +/<, 11 -/>, 20 MARK, 21 JUMP, 22 NAME, 23 ENT/PLAY.
+    std::vector<KeypadBtn> s1kKeypad;
+    juce::Rectangle<int>   s1kInputPanelRect, s1kXlrLeftRect, s1kXlrRightRect, s1kRecGainRect;
+    bool                   layoutIsS1000 = false;   // which model resized() last laid out
+    juce::String           s1kTyped;                // digits typed into the cursor field so far
+    bool                   s1kHasMark = false;      // MARK/JUMP page bookmark
+    Mode                   s1kMarkMode = Mode::Play;
+    int                    s1kMarkPage = 1, s1kMarkSub = 0;
+    void handleS1000Key (int id);
     int s1kSubPage = 0; // active F1..F8 sub-page in S1000 mode
     std::array<ModeKey, 8>  modeKeys;
     std::vector<ChartRow>   chartRows;

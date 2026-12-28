@@ -32,7 +32,7 @@ namespace s950
         // past the machine's fastest playback the note drops by octaves - cal::MaxPlaybackHz
         const double ratio = cal::foldedRatio (sound->sourceRate, std::pow (2.0, semis / 12.0));
         step      = sound->sourceRate / sampleRate * ratio;
-        pos       = 0.0;
+        pos       = std::max (0, std::min (sound->playFrom, sound->playEnd() - 1));
         dir       = 1;               // forwards until an alternating loop turns it round
 
         // --- glide. The target pitch above is untouched; render() multiplies the offset on
@@ -382,9 +382,9 @@ namespace s950
         if (offset && wideSign > 0 && sound != nullptr)
         {
             const double end = (sound->loops && sound->loopTo > sound->loopFrom)
-                                 ? sound->loopTo : static_cast<double> (sound->audio.size());
+                                 ? sound->loopTo : static_cast<double> (sound->playEnd());
 
-            pos = std::min (sound->sourceRate * 0.007, std::max (0.0, end - 1.0));
+            pos = std::min (pos + sound->sourceRate * 0.007, std::max (0.0, end - 1.0));
         }
     }
 
@@ -570,7 +570,7 @@ namespace s950
             const double gainStep = (gainEnd - gainNow) / n;
 
             const bool   loops = sound->loops && sound->loopTo > sound->loopFrom;
-            const double end   = loops ? sound->loopTo : static_cast<double> (sound->audio.size());
+            const double end   = loops ? sound->loopTo : static_cast<double> (sound->playEnd());
 
             if (dacMode == DacMode::ZOH)
             {
