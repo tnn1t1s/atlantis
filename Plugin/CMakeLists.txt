@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 
+# Without this a build runs only on the macOS it was built on or later. 11.0 is the first on Apple Silicon.
+# It has to be set before project(). -DCMAKE_OSX_DEPLOYMENT_TARGET=... overrides it.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
+
 project(VirtualS950 VERSION 0.12.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)

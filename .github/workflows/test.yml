@@ -1,0 +1,17 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  headless:
+    name: Headless C++ tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C Headless all test

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -87,6 +88,10 @@ namespace s950::headless
             bool        reverse    = false;
             bool        loops      = false;
             bool        alternates = false;
+            // Written by a save of the sample as it stands in memory; -1 leaves a field out.
+            int         loopFrom = -1, loopTo = -1, loopSmoothed = 0;
+            int         playFrom = 0, playTo = 0;
+            bool        writeRate = false;
         };
         std::vector<SampleMeta> samples;
     };
@@ -200,6 +205,20 @@ namespace s950::headless
     }
 
     /**
+     * A sample path as the program wrote it, resolved against the folder the program file is in.
+     * An absolute path, an empty baseDir (a program passed as text) and a path with nothing at
+     * baseDir are returned unchanged, so those open from the working directory as before.
+     */
+    inline std::string resolveSamplePath (const std::string& ref, const std::string& baseDir)
+    {
+        const bool absolute = ! ref.empty() && (ref[0] == '/' || ref[0] == '\\' || (ref.size() > 1 && ref[1] == ':'));
+        if (absolute || ref.empty() || baseDir.empty())
+            return ref;
+        const std::string joined = baseDir + "/" + ref;
+        return std::ifstream (joined).good() ? joined : ref;
+    }
+
+    /**
      * Unified Akai S-Series IR v1 + IR v2 loader.
      * Shared by both Headless/S950Headless.cpp and Plugin/Source/PluginProcessor.cpp
      * so offline rendering and AU/VST3 playback are guaranteed 100% identical.
@@ -207,7 +226,8 @@ namespace s950::headless
     inline bool loadProgramFromJson (const Json& prog,
                                      const std::unordered_map<std::string, MemorySampleView>& memorySamples,
                                      LoadedProgram& out,
-                                     std::string& error)
+                                     std::string& error,
+                                     const std::string& baseDir = {})
     {
         if (! prog.isObject())
         {
@@ -235,7 +255,7 @@ namespace s950::headless
             if (wit == wavCache.end())
             {
                 WavData wd;
-                if (! readWav (ref, wd, true, error))
+                if (! readWav (resolveSamplePath (ref, baseDir), wd, true, error))
                     return false;
                 wit = wavCache.emplace (ref, std::move (wd)).first;
             }
@@ -493,6 +513,10 @@ namespace s950::headless
                     sound->loopTo       = sliceLen;
                     sound->loopSmoothed = 0;
                 }
+
+                // Trim start and end points: settings of the sample, nothing is cut.
+                sound->playFrom = std::max (0, std::min (sliceLen, s.getInt ("play_from", 0)));
+                sound->playTo   = std::max (0, std::min (sliceLen, s.getInt ("play_to", 0)));
 
                 CompiledSample cs;
                 cs.sound          = sound;
@@ -800,6 +824,8 @@ namespace s950::headless
                                         ? std::max (sound->loopFrom, std::min (sliceLen, static_cast<int> (std::llround (k.getInt ("loop_to", endFrame - startFrame) * loopScale))))
                                         : sliceLen;
                 sound->loopSmoothed = std::max (0, k.getInt ("loop_smoothed", 0));
+                sound->playFrom     = std::max (0, std::min (sliceLen, k.getInt ("play_from", 0)));
+                sound->playTo       = std::max (0, std::min (sliceLen, k.getInt ("play_to", 0)));
 
                 s950::KeygroupPatch kg;
                 kg.keygroupIndex      = kgIdx++;
@@ -940,17 +966,21 @@ namespace s950::headless
                                            float outputDrive,
                                            double bendRange,
                                            double masterTuneCents,
-                                           const s950::Trims& trims)
+                                           const s950::Trims& trims,
+                                           const std::string& model = "s950")
     {
+        // The model decides the panel and the filter the program is played through, so a
+        // program saved from the S1000 has to say so or it comes back as an S950.
+        const bool s1000 = (model == "s1000");
         std::ostringstream os;
         os << std::fixed << std::setprecision (3);
         os << "{\n";
         os << "  \"schema_version\": \"2.0.0\",\n";
-        os << "  \"model\": \"s950\",\n";
+        os << "  \"model\": \"" << (s1000 ? "s1000" : "s950") << "\",\n";
         os << "  \"hardware\": {\n";
         os << "    \"sample_rate_hz\": " << static_cast<int> (std::llround (sampleRate)) << ",\n";
         os << "    \"output_gain\": " << outputGain << ",\n";
-        os << "    \"filter_topology\": \"mf6_analog_36db_lowpass\",\n";
+        os << "    \"filter_topology\": \"" << (s1000 ? "digital_18db_lowpass" : "mf6_analog_36db_lowpass") << "\",\n";
         os << "    \"dac_mode\": \"" << (dacMode == 1 ? "zoh" : "linear") << "\",\n";
         os << "    \"dac_oversample\": " << dacOversample << ",\n";
         os << "    \"filter_saturation\": " << filterSat << ",\n";
@@ -976,6 +1006,13 @@ namespace s950::headless
             os << "      \"nominal_pitch\": " << m.nominalPitch << ",\n";
             os << "      \"replay_mode\": \"" << (m.alternates ? "alternating" : (m.loops ? "loop" : "one_shot")) << "\",\n";
             os << "      \"time_direction\": \"" << (m.reverse ? "reverse" : "normal") << "\",\n";
+            if (m.writeRate)
+                os << "      \"source_rate\": " << m.sourceRate << ",\n";
+            if (m.loopTo > m.loopFrom && m.loopFrom >= 0)
+                os << "      \"loop\": { \"from_frame\": " << m.loopFrom << ", \"to_frame\": " << m.loopTo
+                   << ", \"crossfade_frames\": " << m.loopSmoothed << " },\n";
+            if (m.playFrom > 0 || m.playTo > 0)
+                os << "      \"play_from\": " << m.playFrom << ",\n      \"play_to\": " << m.playTo << ",\n";
             os << "      \"start_frame\": " << m.startFrame << ",\n";
             os << "      \"end_frame\": " << m.endFrame << "\n";
             os << "    }" << (i + 1 < sampleMetas.size() ? "," : "") << "\n";

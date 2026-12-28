@@ -28,6 +28,7 @@ Click the **Floppy / SCSI / CD-ROM** slot on the front panel (or **DISK -> 02 LO
 - **Direct 2-Digit Page Jump:** Press a mode button (`EDIT SAMPLE`, `EDIT PRGRM`, `MIDI`, `DISK`) and type two digits on the blue keypad (e.g., `1` then `4` for Timestretch, `0` then `9` for VCF ADSR).
 - **2-Page Bookmark Toggle:** Press **SPACE** to jump back and forth between your last two visited pages.
 - **Audition:** Press **P.B** (or **ENT** outside sample-edit action pages) to trigger the active keygroup or MIDI TEST note.
+- **S1000 panel:** **ENT/PLAY** always plays and never changes the sample. In EDIT SAMPLE it plays the sample at its recorded pitch. The page's action is on **F8**, named as the S1000 names it: `CUT` (trim), `FIND` (loop), `X-FD` (crossfade), `GO` (time-stretch, resample). `REV` reverses at once, as before. The `ENT` executes notes below describe the S950 panel.
 - **EDIT SAMPLE (Pages 01–14):**
   - `03` Loudness / Nominal Pitch / Fine Pitch
   - `04` Replay Mode (One-Shot, Looping, Alternating)

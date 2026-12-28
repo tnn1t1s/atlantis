@@ -9,20 +9,21 @@ This document is the exact contract for external agents (such as the **JD-990 ag
 - **Direct Headless C ABI (1,200x realtime, zero JUCE):** `Headless/libs950_headless.dylib`
 - **Python Pedalboard Helper:** `Headless/s950_pedalboard.py`
 
-## 2. Pedalboard Interface (`raw_state` = Plain UTF-8 JSON)
+## 2. Pedalboard Interface (a plain UTF-8 JSON program, via `set_program`)
 
-Unlike commercial samplers with opaque binary state chunks, `Atlantis` accepts **plain UTF-8 JSON** in `plugin.raw_state` (`setStateInformation` / `getStateInformation`):
+Unlike commercial samplers with opaque binary state chunks, `Atlantis` takes its whole program as **plain UTF-8 JSON** as its plugin state (`setStateInformation` / `getStateInformation`).
+
+Pedalboard's `plugin.raw_state` is the *host's* state, not the plugin's: the VST3 host wraps the plugin's chunk in `VC2!` + XML (`IComponent`), the AU host in a binary plist (`jucePluginState`). **Assigning bare JSON to `raw_state` is silently ignored** and the plugin keeps its default program (issue #21). Use `set_program`, which puts the JSON inside the host's envelope and raises if the plugin did not adopt it:
 
 ```python
-import json
-from pathlib import Path
-from pedalboard import load_plugin
-from mido import Message
+from Headless.s950_pedalboard import load_s950_vst3, set_program
 
-s950 = load_plugin(str(Path.home() / "Library/Audio/Plug-Ins/VST3/Atlantis.vst3"))
-s950.raw_state = json.dumps(program_dict).encode("utf-8")
+s950 = load_s950_vst3()                 # VST3, or the AU when the VST3 is absent
+set_program(s950, program_dict)         # raises RuntimeError if not adopted (e.g. a bad sample path)
 audio = s950(midi_messages, duration=5.714, sample_rate=44100, num_channels=2)
 ```
+
+`Headless/test_pedalboard_state.py` checks this for both builds.
 
 ## 3. Recipe A: JD-990 Pad Chord -> S950 Parallel Chromatic Chords
 
@@ -112,3 +113,9 @@ All fields are optional. A field that is left out keeps its current value.
 When the take is full, it becomes the newest take (`TAKE 01`, `TAKE 02`, ...) and plays across the keyboard as the `MONITOR` program. Earlier takes are kept.
 
 Reading `raw_state` afterwards returns the plugin's XML state. Each take is a `<TAKE>` element inside `<TAKES>`, with these attributes: `name`, `rate`, `root`, `frames`, `channels`, `loops`, `loopFrom` and `loopTo`. Its text is the audio as base64 of zlib-compressed little-endian 16-bit samples, interleaved when stereo. Setting that state on another instance restores the takes. `Headless/test_pedalboard_recording.py` does all of this end to end.
+
+## Sample paths in a program file
+
+A sample path in a program may be relative to the folder the program file is in, and SAVE writes it that way.
+A program passed as text (Pedalboard `raw_state`, the C API) has no file, so its relative paths are read from
+the working directory.

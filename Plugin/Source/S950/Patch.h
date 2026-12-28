@@ -45,6 +45,20 @@ namespace s950
         int  loopFrom = 0, loopTo = 0;
 
         /*
+         * The start and end points of the trim page, in frames: where a note begins and,
+         * with no loop, where it stops. They are settings of the sample and take nothing
+         * away from it; the audio outside them is discarded only by CUT (S1000 manual
+         * v2.0, p. 38). playTo of 0 means the end of the audio.
+         */
+        int  playFrom = 0, playTo = 0;
+
+        int playEnd() const noexcept
+        {
+            const int n = static_cast<int> (audio.size());
+            return (playTo > playFrom && playTo < n) ? playTo : n;
+        }
+
+        /*
          * Loop mode 'A': forward, then backward, then forward again.
          *
          * MEASURED, run 13. A loop of N frames comes round every 2N, not 2N-2 - the frame at

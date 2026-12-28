@@ -539,12 +539,16 @@ VirtualS950Processor::~VirtualS950Processor()
 
 void VirtualS950Processor::timerCallback()
 {
+    timerTicks.fetch_add (1, std::memory_order_relaxed);
+
     if (engine != nullptr)
         engine->collectRetiredPatch();
 
     const int pc = pendingProgChange.exchange (-1, std::memory_order_relaxed);
     if (pc >= 0 && pc < programNames.size())
         selectProgram (pc);
+
+    applyQueuedSysEx();
 
     if (patchOwed)
         sendPatch();
@@ -609,11 +613,16 @@ void VirtualS950Processor::prepareToPlay (double sampleRate, int samplesPerBlock
         virtualMidiInput = juce::MidiInput::createNewDevice ("Atlantis MIDI In", &virtualMidiReceiver);
         if (virtualMidiInput != nullptr)
             virtualMidiInput->start();
+        if (virtualMidiOutput == nullptr)
+            virtualMidiOutput = juce::MidiOutput::createNewDevice ("Atlantis MIDI Out");
     }
    #endif
 
     // A new engine starts with glide off, whatever the parameter says; this makes the next
     // block tell it.
+    firstBlock        = true;
+    samplesSinceTimer = static_cast<juce::int64> (1) << 40;
+
     glidePosted  = -1;
     voicesPosted = -1;
     widePosted   = -1;
@@ -721,6 +730,20 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
 
     // Demo mode only (see Demo.h): the script's notes, at their samples, among the host's.
     demoTap.addDueMidi (midi, count);
+
+    /*
+     * Is there a message thread running the timer? Counted in audio rather than by the clock:
+     * a tick seen between two blocks sets the count to zero, and every block adds its length.
+     * The first block after prepareToPlay proves nothing - the ticks before it happened while
+     * the host was loading - so it only notes where the counter stands.
+     */
+    {
+        const auto ticks = timerTicks.load (std::memory_order_relaxed);
+        if (ticks != timerTicksSeen && ! firstBlock)
+            samplesSinceTimer = 0;
+        timerTicksSeen = ticks;
+        firstBlock     = false;
+    }
 
     // Drain Standalone CoreMIDI virtual input ("Atlantis MIDI In") into this block's MIDI buffer
     {
@@ -832,20 +855,39 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
         {
             const auto edit = akai::sysex::inspectFastRealtimeEdit (
                 m.getSysExData(), static_cast<size_t> (m.getSysExDataSize()), -1);
+
+            /*
+             * Played live, the message goes to the message thread and the full handler, which
+             * writes the keygroup it names and nothing else. Only what is not part of the
+             * patch is done here as well: the voice count and the MIDI channel.
+             *
+             * That needs the timer, and not every host runs one: Pedalboard renders with no
+             * message loop and does not say it is offline. So "live" has to be seen - see
+             * samplesSinceTimer. Until it is, the message is applied here and now as far as
+             * that can be done without allocating: a cutoff or a loudness, for the whole
+             * sampler. It is queued all the same, marked, so that a timer that does turn up
+             * writes the keygroup and takes the whole-sampler stand-in away again.
+             */
+            const bool live = ! isNonRealtime()
+                           && samplesSinceTimer < static_cast<juce::int64> (getSampleRate() * 0.5);
+
             if (edit.valid)
             {
-                if (edit.hasCutoff)
-                    sysexCutoffOverride.store (static_cast<float> (edit.cutoffValue - 99), std::memory_order_relaxed);
-                if (edit.hasLoudness)
+                if (! live)
                 {
-                    const float dbScale = std::pow (10.0f, static_cast<float> (edit.loudnessDb) / 40.0f);
-                    sysexGainScale.store (juce::jlimit (0.05f, 2.0f, dbScale), std::memory_order_relaxed);
-                    engine->gain.store ((gainParameter != nullptr ? gainParameter->load() : 0.7f)
-                                        * sysexGainScale.load (std::memory_order_relaxed),
-                                        std::memory_order_relaxed);
+                    if (edit.hasCutoff)
+                        sysexCutoffOverride.store (static_cast<float> (edit.cutoffValue - 99), std::memory_order_relaxed);
+                    if (edit.hasLoudness)
+                    {
+                        const float dbScale = std::pow (10.0f, static_cast<float> (edit.loudnessDb) / 40.0f);
+                        sysexGainScale.store (juce::jlimit (0.05f, 2.0f, dbScale), std::memory_order_relaxed);
+                        engine->gain.store ((gainParameter != nullptr ? gainParameter->load() : 0.7f)
+                                            * sysexGainScale.load (std::memory_order_relaxed),
+                                            std::memory_order_relaxed);
+                    }
+                    if (edit.hasPan)
+                        engine->stereoPanBias.store (static_cast<float> (edit.panMinus50_50) / 50.0f, std::memory_order_relaxed);
                 }
-                if (edit.hasPan)
-                    engine->stereoPanBias.store (static_cast<float> (edit.panMinus50_50) / 50.0f, std::memory_order_relaxed);
                 if (edit.hasPolyphony)
                 {
                     engine->setVoiceLimit (edit.polyphony, at);
@@ -856,6 +898,27 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
                 if (edit.hasOmni)
                     midiOmni.store (edit.omni, std::memory_order_relaxed);
                 midiActivityCounter.fetch_add (1, std::memory_order_relaxed);
+            }
+
+            if (! isNonRealtime())
+            {
+                const int sz   = m.getRawDataSize();
+                const int w    = sysexWrite.load (std::memory_order_relaxed);
+                const int next = (w + 1) % SysExQueueSize;
+                if (sz <= 0 || sz > RawMidiBytes || next == sysexRead.load (std::memory_order_acquire))
+                {
+                    // With no timer to empty it the queue fills, and that is not a loss:
+                    // the message was applied above.
+                    if (live)
+                        midiDropped.fetch_add (1, std::memory_order_relaxed);
+                }
+                else
+                {
+                    std::memcpy (sysexQueue[w].data, m.getRawData(), static_cast<size_t> (sz));
+                    sysexQueue[w].len        = static_cast<uint16_t> (sz);
+                    sysexQueue[w].standInSet = ! live && edit.valid;
+                    sysexWrite.store (next, std::memory_order_release);
+                }
             }
             continue;
         }
@@ -1022,6 +1085,8 @@ void VirtualS950Processor::processBlock (juce::AudioBuffer<float>& buffer,
     for (const auto& t : trimControls)
         if (t.value != nullptr)
             (engine->trims.*(t.target)).store (t.value->load(), std::memory_order_relaxed);
+
+    samplesSinceTimer = juce::jmin (samplesSinceTimer + count, static_cast<juce::int64> (1) << 40);
 
     // Apply real-time Akai SysEx cutoff override if active (from S950/S1000 KDATA SysEx)
     const float sxCut = sysexCutoffOverride.load (std::memory_order_relaxed);
@@ -1201,6 +1266,42 @@ bool VirtualS950Processor::loadProgramJson (const std::string& jsonText)
     return true;
 }
 
+namespace
+{
+    // Rewrites each relative sample path that names a file beside the program to its full path.
+    // The session state keeps the text of the program without the file, so it must not depend on
+    // where the file was. A "sample" that is an ID, not a file, is left alone.
+    bool makeSamplePathsAbsolute (juce::var& node, const juce::File& dir)
+    {
+        bool changed = false;
+        if (auto* array = node.getArray())
+            for (auto& item : *array)
+                changed |= makeSamplePathsAbsolute (item, dir);
+
+        if (auto* object = node.getDynamicObject())
+        {
+            auto& properties = object->getProperties();
+            for (int i = 0; i < properties.size(); ++i)
+            {
+                const auto name = properties.getName (i);
+                auto value = properties.getValueAt (i);
+                if (value.isString() && (name.toString() == "sample" || name.toString() == "uri" || name.toString() == "uri_right"))
+                {
+                    const auto ref = value.toString();
+                    if (ref.isNotEmpty() && ! juce::File::isAbsolutePath (ref) && dir.getChildFile (ref).existsAsFile())
+                    {
+                        object->setProperty (name, dir.getChildFile (ref).getFullPathName());
+                        changed = true;
+                    }
+                }
+                else if (makeSamplePathsAbsolute (value, dir))
+                    changed = true;
+            }
+        }
+        return changed;
+    }
+}
+
 bool VirtualS950Processor::loadJsonFile (const juce::File& file, juce::String& error)
 {
     if (! file.existsAsFile())
@@ -1208,7 +1309,10 @@ bool VirtualS950Processor::loadJsonFile (const juce::File& file, juce::String& e
         error = "File not found";
         return false;
     }
-    const std::string text = file.loadFileAsString().toStdString();
+    std::string text = file.loadFileAsString().toStdString();
+    juce::var tree = juce::JSON::parse (file);
+    if (makeSamplePathsAbsolute (tree, file.getParentDirectory()))
+        text = juce::JSON::toString (tree).toStdString();
     if (! loadProgramJson (text))
     {
         error = "Invalid Atlantis IR JSON program";
@@ -1218,7 +1322,13 @@ bool VirtualS950Processor::loadJsonFile (const juce::File& file, juce::String& e
     return true;
 }
 
-bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& error) const
+/*
+ * SAVE writes the program as it stands in memory: the program file, and beside it a folder
+ * "<name>_samples" holding every sample as it now is (cut, reversed, crossfaded, stretched)
+ * with its loop and its trim points. Loading the file brings back what was heard. The saved
+ * program then becomes the session, so quitting and reopening returns to it.
+ */
+bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& error)
 {
     if (patch == nullptr)
     {
@@ -1226,7 +1336,43 @@ bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& e
         return false;
     }
 
+    const juce::File sampleDir = file.getSiblingFile (file.getFileNameWithoutExtension() + "_samples");
+    if (! sampleDir.isDirectory() && ! sampleDir.createDirectory())
+    {
+        error = "Could not create the samples folder";
+        return false;
+    }
+
+    // One file for each sound, however many keygroups share it.
+    std::vector<std::pair<const s950::Sound*, std::string>> written;
+    auto fileFor = [&] (const s950::Sound& snd, std::string& path) -> bool
+    {
+        for (const auto& w : written)
+            if (w.first == &snd) { path = w.second; return true; }
+
+        // A sample loaded from a file can carry that file's whole path as its name.
+        juce::String shown = juce::String (snd.name).trim();
+        if (shown.containsChar ('/') || shown.containsChar ('\\'))
+            shown = shown.replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false);
+        juce::String stem = juce::File::createLegalFileName (shown).replaceCharacter (' ', '_');
+        if (stem.isEmpty()) stem = "SAMPLE";
+        const juce::File dest = sampleDir.getChildFile (juce::String (static_cast<int> (written.size()) + 1).paddedLeft ('0', 2) + "_" + stem + ".wav");
+        const bool stereo = snd.audioR.size() == snd.audio.size() && ! snd.audioR.empty();
+        std::string why;
+        if (! s950::headless::writeWav (dest.getFullPathName().toStdString(), snd.audio.data(),
+                                        stereo ? snd.audioR.data() : nullptr,
+                                        static_cast<int> (snd.audio.size()), snd.sourceRate, true, why))
+        {
+            error = juce::String (why);
+            return false;
+        }
+        path = dest.getFullPathName().toStdString();
+        written.emplace_back (&snd, path);
+        return true;
+    };
+
     std::vector<s950::headless::LoadedProgram::SampleMeta> metas;
+    std::vector<std::string> newPaths;
     metas.reserve (patch->keygroups.size());
     for (size_t i = 0; i < patch->keygroups.size(); ++i)
     {
@@ -1234,7 +1380,19 @@ bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& e
         s950::headless::LoadedProgram::SampleMeta m;
         m.id           = "SAMPLE_" + std::to_string (i + 1);
         m.name         = kg.sound != nullptr ? kg.sound->name : m.id;
-        m.sourceUri    = (i < activeSamplePaths.size()) ? activeSamplePaths[i] : m.name;
+        m.sourceUri    = m.name;
+        if (kg.sound != nullptr && ! kg.sound->audio.empty())
+        {
+            if (! fileFor (*kg.sound, m.sourceUri))
+                return false;
+            m.writeRate    = true;
+            m.loopFrom     = kg.sound->loopFrom;
+            m.loopTo       = kg.sound->loopTo;
+            m.loopSmoothed = kg.sound->loopSmoothed;
+            m.playFrom     = kg.sound->playFrom;
+            m.playTo       = kg.sound->playTo;
+        }
+        newPaths.push_back (m.sourceUri);
         m.nominalPitch = kg.sound != nullptr ? kg.sound->rootPitch : 60.0;
         m.sourceRate   = kg.sound != nullptr ? kg.sound->sourceRate : 44100;
         m.endFrame     = kg.sound != nullptr ? static_cast<int> (kg.sound->audio.size()) : 0;
@@ -1254,13 +1412,38 @@ bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& e
         jsonDacOversample.load (std::memory_order_relaxed),
         jsonFilterSaturation.load (std::memory_order_relaxed),
         jsonOutputDrive.load (std::memory_order_relaxed),
+        bend, 0.0, currentTrims, activeModelName.toStdString());
+
+    // The file names its samples relative to itself, so the two can be moved together.
+    auto fileMetas = metas;
+    const auto samplePrefix = (sampleDir.getFullPathName() + juce::File::getSeparatorString()).toStdString();
+    for (auto& m : fileMetas)
+    {
+        if (m.sourceUri.rfind (samplePrefix, 0) == 0)
+            m.sourceUri = sampleDir.getFileName().toStdString() + "/" + m.sourceUri.substr (samplePrefix.size());
+        // A sample loaded from a file can be named by its whole path; the file keeps only its name.
+        const juce::String name (m.name);
+        if (juce::File::isAbsolutePath (name))
+            m.name = juce::File (name).getFileNameWithoutExtension().toStdString();
+    }
+
+    const std::string fileOut = s950::headless::serializeProgramV2 (
+        *patch, fileMetas, sr, g,
+        jsonDacMode.load (std::memory_order_relaxed),
+        jsonDacOversample.load (std::memory_order_relaxed),
+        jsonFilterSaturation.load (std::memory_order_relaxed),
+        jsonOutputDrive.load (std::memory_order_relaxed),
         bend, 0.0, currentTrims);
 
-    if (! file.replaceWithText (jsonOut))
+    if (! file.replaceWithText (fileOut))
     {
         error = "Could not write JSON file";
         return false;
     }
+
+    activeSamplePaths = std::move (newPaths);
+    jsonProgramState  = jsonOut;
+    diskPath          = file.getFullPathName();
     return true;
 }
 
@@ -1325,7 +1508,7 @@ bool VirtualS950Processor::importWavFile (const juce::File& file, juce::String& 
         jsonDacMode.load(), jsonDacOversample.load(),
         jsonFilterSaturation.load(), jsonOutputDrive.load(),
         bendRangeParameter != nullptr ? static_cast<double> (bendRangeParameter->load()) : 2.0,
-        0.0, currentTrims);
+        0.0, currentTrims, activeModelName.toStdString());
 
     ++editRevision;
     diskGeneration.fetch_add (1, std::memory_order_relaxed);
@@ -1642,14 +1825,39 @@ bool VirtualS950Processor::reverseActiveSample (int keygroup)
     return true;
 }
 
-bool VirtualS950Processor::trimActiveSample (int keygroup, double startFrac, double endFrac)
+bool VirtualS950Processor::setSamplePlayRange (int keygroup, int startFrame, int endFrame)
 {
     if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
     {
         const int n = static_cast<int> (s.audio.size());
         if (n < 64) return false;
-        const int i0 = juce::jlimit (0, n - 32, static_cast<int> (std::llround (startFrac * n)));
-        const int i1 = juce::jlimit (i0 + 32, n, static_cast<int> (std::llround (endFrac * n)));
+        int from = startFrame >= 0 ? startFrame : s.playFrom;
+        int to   = endFrame   >= 0 ? endFrame   : s.playEnd();
+        from = juce::jlimit (0, n - 32, from);
+        to   = juce::jlimit (32, n, to);
+        if (startFrame >= 0) from = std::min (from, to - 32);   // the point being moved gives way
+        else                 to   = std::max (to, from + 32);
+        s.playFrom = from;
+        s.playTo   = to >= n ? 0 : to;
+        return true;
+    })) return false;
+
+    sendPatch();
+    ++editRevision;
+    return true;
+}
+
+bool VirtualS950Processor::trimActiveSample (int keygroup)
+{
+    if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
+    {
+        const int n = static_cast<int> (s.audio.size());
+        if (n < 64) return false;
+        const int i0 = juce::jlimit (0, n - 32, s.playFrom);
+        const int i1 = juce::jlimit (i0 + 32, n, s.playEnd());
+        if (i0 == 0 && i1 == n) return false;
+        s.playFrom = 0;
+        s.playTo   = 0;
         s.audio.assign (s.audio.begin() + i0, s.audio.begin() + i1);
         if (static_cast<int> (s.audioR.size()) == n)
             s.audioR.assign (s.audioR.begin() + i0, s.audioR.begin() + i1);
@@ -1664,15 +1872,16 @@ bool VirtualS950Processor::trimActiveSample (int keygroup, double startFrac, dou
     return true;
 }
 
-bool VirtualS950Processor::setSampleLoopRange (int keygroup, double loopStartFrac, double loopLenFrac, bool autoZeroCross)
+bool VirtualS950Processor::setSampleLoopRange (int keygroup, int at, int length, bool autoZeroCross)
 {
     if (! mutateKeygroupSound (patch, keygroup, [&] (s950::Sound& s)
     {
         const int n = static_cast<int> (s.audio.size());
         if (n < 64) return false;
-        int lStart = juce::jlimit (0, n - 32, static_cast<int> (std::llround (loopStartFrac * n)));
-        int lLen   = std::max (32, static_cast<int> (std::llround (loopLenFrac * n)));
-        int lEnd   = std::min (n, lStart + lLen);
+        const bool has = s.loopTo > s.loopFrom && s.loopTo <= n;
+        int lEnd   = juce::jlimit (32, n, at >= 0 ? at : (has ? s.loopTo : n));
+        int lLen   = juce::jlimit (32, lEnd, length >= 0 ? length : (has ? s.loopTo - s.loopFrom : n - n / 4));
+        int lStart = lEnd - lLen;
         if (autoZeroCross)
         {
             lStart = findNearestZeroCrossing (s.audio, lStart, std::min (512, n / 8));
@@ -2485,6 +2694,102 @@ void VirtualS950Processor::selectProgram (int index)
 }
 
 // ---------------------------------------------------------- editing the programme
+
+void VirtualS950Processor::applyQueuedSysEx()
+{
+    // A message that would not fit, or found a queue full, was counted where it was dropped.
+    // Said here, once per burst, so that it is not lost without a word.
+    const int dropped = midiDropped.load (std::memory_order_relaxed);
+    if (dropped != midiDroppedReported)
+    {
+        juce::Logger::writeToLog ("Atlantis: " + juce::String (dropped - midiDroppedReported)
+                                  + " MIDI message(s) dropped: over " + juce::String (RawMidiBytes)
+                                  + " bytes, or the queue was full");
+        midiDroppedReported = dropped;
+    }
+
+    int r = sysexRead.load (std::memory_order_relaxed);
+    const int w = sysexWrite.load (std::memory_order_acquire);
+    if (r == w)
+        return;
+
+    akai::sysex::SamplerState st;
+    st.patch            = &patch;
+    st.exclusiveChannel = sysexExChannel.load (std::memory_order_relaxed);
+    st.midiBaseChannel  = midiBaseChannel.load (std::memory_order_relaxed);
+    st.midiOmni         = midiOmni.load (std::memory_order_relaxed);
+    st.masterTranspose  = masterTransposeSt.load (std::memory_order_relaxed);
+    for (const auto& name : programNames)
+        st.programNames.push_back (name.toStdString());
+
+    const int transposeBefore = st.masterTranspose;
+    bool mutated = false;
+    std::vector<uint8_t> reply;
+
+    while (r != w)
+    {
+        const auto& slot = sysexQueue[r];
+        r = (r + 1) % SysExQueueSize;
+
+        /*
+         * SAVE, asked for over MIDI. This is Atlantis's own message, not an Akai one - the
+         * S1000 has no such command - so it goes under the non-commercial manufacturer id:
+         *
+         *     F0 7D 41 54 4C 01 <path, ASCII> F7        "ATL", 01 = save the program here
+         *
+         * and is answered on Atlantis MIDI Out with
+         *
+         *     F0 7D 41 54 4C 41 01 <00 saved | 01 failed> F7
+         *
+         * The path is absolute and ends in .json; the samples go in the folder beside it.
+         */
+        if (slot.len >= 8 && slot.data[0] == 0xF0 && slot.data[1] == 0x7D
+            && slot.data[2] == 'A' && slot.data[3] == 'T' && slot.data[4] == 'L' && slot.data[5] == 0x01)
+        {
+            const juce::String path (reinterpret_cast<const char*> (slot.data + 6), static_cast<size_t> (slot.len - 7));
+            juce::String err;
+            const bool ok = juce::File::isAbsolutePath (path) && path.endsWithIgnoreCase (".json")
+                         && saveJsonFile (juce::File (path), err);
+            if (! ok)
+                juce::Logger::writeToLog ("Atlantis: save over MIDI failed: " + (err.isEmpty() ? juce::String ("bad path") : err));
+            const uint8_t ack[] = { 0xF0, 0x7D, 'A', 'T', 'L', 0x41, 0x01, static_cast<uint8_t> (ok ? 0 : 1), 0xF7 };
+            if (virtualMidiOutput != nullptr)
+                virtualMidiOutput->sendMessageNow (juce::MidiMessage (ack, sizeof (ack)));
+            continue;
+        }
+
+        st.patchMutated = false;
+        if (akai::sysex::handleMessage (slot.data, slot.len, st, reply))
+        {
+            if (slot.standInSet)
+            {
+                // The audio thread applied this one to the whole sampler because it had not
+                // yet seen a timer. The keygroup has it now, so the stand-in goes.
+                const auto edit = akai::sysex::inspectFastRealtimeEdit (slot.data, slot.len, -1);
+                if (edit.hasCutoff)   sysexCutoffOverride.store (-1000.0f, std::memory_order_relaxed);
+                if (edit.hasLoudness) sysexGainScale.store (1.0f, std::memory_order_relaxed);
+                if (edit.hasPan && engine != nullptr)
+                    engine->stereoPanBias.store (0.0f, std::memory_order_relaxed);
+            }
+            mutated = mutated || st.patchMutated;
+            if (! reply.empty() && virtualMidiOutput != nullptr)
+                virtualMidiOutput->sendMessageNow (juce::MidiMessage (reply.data(), static_cast<int> (reply.size())));
+        }
+    }
+    sysexRead.store (r, std::memory_order_release);
+
+    sysexExChannel.store (st.exclusiveChannel, std::memory_order_relaxed);
+    midiBaseChannel.store (st.midiBaseChannel, std::memory_order_relaxed);
+    midiOmni.store (st.midiOmni, std::memory_order_relaxed);
+    if (st.masterTranspose != transposeBefore)
+        setMasterTranspose (st.masterTranspose);
+
+    if (mutated)
+    {
+        sendPatch();
+        ++editRevision;
+    }
+}
 
 void VirtualS950Processor::sendPatch()
 {
