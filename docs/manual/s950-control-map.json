@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "instrument": "Akai S950 MIDI Digital Sampler",
   "source": {
-    "primary_manual": "/Users/davidpalaitis/Developer/akai/atlantis/docs/manual/S950ownersmanual_djvu.txt",
+    "primary_manual": "docs/manual/S950ownersmanual_djvu.txt",
     "manual_title": "AKAI professional S950 MIDI DIGITAL SAMPLER Owner's Manual",
     "notes": [
       "All S950 mode names, page numbers, LCD strings, parameter names, defaults, and ranges are extracted directly from the official Akai S950 Owner's Manual OCR text.",

@@ -25,7 +25,7 @@ Read this before debugging silence, crackles, ISO parse failures, or Pedalboard 
 ## 3. Standalone CoreMIDI & Spotify Pedalboard
 
 - **JUCE macOS Standalone Does Not Auto-Open External Virtual MIDI Ports:** `juce_StandaloneFilterWindow.h` defaults `autoOpenMidiDevices = false` on macOS. Therefore `VirtualS950Processor::prepareToPlay` creates Atlantis's own CoreMIDI destination (`"Atlantis MIDI In"`) when `wrapperType == wrapperType_Standalone`. Always connect live MIDI scripts to `"Atlantis MIDI In"`.
-- **Launching Standalone Detached from Shell:** Never launch `Atlantis` with shell `&` (it dies when the command exits). Always use `open --env ATLANTIS_AUTOLOAD=<path> -a /Users/davidpalaitis/Developer/akai/atlantis/Plugin/build/VirtualS950_artefacts/Release/Standalone/Atlantis.app`.
+- **Launching Standalone Detached from Shell:** Never launch `Atlantis` with shell `&` (it dies when the command exits). Always use `open --env ATLANTIS_AUTOLOAD=<path> -a Plugin/build/VirtualS950_artefacts/Release/Standalone/Atlantis.app`.
 - **Pedalboard SysEx (AU vs VST3):** Spotify Pedalboard forwards raw `F0 47 ... F7` SysEx into **AU (`Atlantis.component`)** natively (6/6 PASS), but its **VST3** host layer drops inbound raw SysEx frames. Always use AU when testing SysEx through Pedalboard.
 - **Pedalboard Offline Timing:** Offline Pedalboard renders run faster than realtime in a few milliseconds before `timerCallback()` fires. Any SysEx parameter that must affect audio in the same render pass must be handled in `akai::sysex::inspectFastRealtimeEdit()` on the audio thread (zero allocations).
 
