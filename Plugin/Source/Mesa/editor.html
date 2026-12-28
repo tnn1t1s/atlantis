@@ -125,6 +125,7 @@ aside .top{display:flex;gap:8px;align-items:flex-start;justify-content:space-bet
 .nolog aside .top>div,.nolog #log,.nolog aside .bot{display:none}
 #unfold{display:none;writing-mode:vertical-rl;margin:6px auto;font:700 11px inherit;color:var(--ink);cursor:pointer;background:none;border:0}
 .nolog #unfold{display:block}
+.snaplbl{font-size:10px;font-weight:700;text-transform:uppercase;margin-left:10px}
 </style></head><body>
 <div id="app">
 <header>
@@ -155,7 +156,7 @@ aside .top{display:flex;gap:8px;align-items:flex-start;justify-content:space-bet
 <section class="screen" id="s-loop">
  <div class="card">
   <h3>Whole sample <span>drag the red edges. The blue line is loudness</span><div class="sp"></div>
-   <div class="seg" id="lmode"><button data-v="0">Off</button><button data-v="1">Forward</button><button data-v="2">Alternating</button></div></h3>
+   <span class="snaplbl">Snap</span><div class="seg" id="snap"><button data-v="zero" class="on">Zero crossing</button><button data-v="height">Wave height</button><button data-v="off">Off</button></div><span class="snaplbl">Loop</span><div class="seg" id="lmode"><button data-v="0">Off</button><button data-v="1">Forward</button><button data-v="2">Alternating</button></div></h3>
   <canvas id="c-over" height="132"></canvas>
  </div>
  <div class="card">
@@ -172,7 +173,7 @@ aside .top{display:flex;gap:8px;align-items:flex-start;justify-content:space-bet
    </div>
    <table style="margin-top:8px"><tr><th>Move</th><th>Start</th><th>End</th></tr>
     <tr><td>1 sample</td><td><button class="btn" data-n="s,-1">&larr;</button> <button class="btn" data-n="s,1">&rarr;</button></td><td><button class="btn" data-n="e,-1">&darr;</button> <button class="btn" data-n="e,1">&uarr;</button></td></tr>
-    <tr><td>Next zero crossing</td><td><button class="btn" data-z="s,-1">&#8679;&larr;</button> <button class="btn" data-z="s,1">&#8679;&rarr;</button></td><td><button class="btn" data-z="e,-1">&#8679;&darr;</button> <button class="btn" data-z="e,1">&#8679;&uarr;</button></td></tr>
+    <tr><td id="nextlbl">Next zero crossing</td><td><button class="btn" data-z="s,-1">&#8679;&larr;</button> <button class="btn" data-z="s,1">&#8679;&rarr;</button></td><td><button class="btn" data-z="e,-1">&#8679;&darr;</button> <button class="btn" data-z="e,1">&#8679;&uarr;</button></td></tr>
    </table>
    <div class="row" style="gap:8px;margin-top:10px"><button class="btn dark" data-hold>Space &nbsp;Play loop</button><button class="btn" id="back"></button></div>
   </div>
@@ -245,6 +246,20 @@ function search(){CANDS=[];const N=A.length;if(N<1000)return;const thin=ZC.filte
  all.sort((a,b)=>a.m-b.m);if(L.mode&&L.e>L.s)CANDS.push({s:L.s,e:L.e,m:mism(L.s,L.e),first:true});
  for(const c of all){if(CANDS.length>=5)break;if(CANDS.every(o=>Math.abs((c.e-c.s)-(o.e-o.s))>N*.04))CANDS.push(c)}}
 
+/* ---------- snapping ---------- */
+let snapMode='zero';
+const SIDE={s:'e',e:'s'};
+/* where the dragged edge (which) may land. 'height': where the wave is as high as at the other
+   edge and going the same way, so that the two ends of the loop meet. */
+function snapPoints(which){if(snapMode!=='height')return ZC;
+ const o=clamp(L[SIDE[which]],1,A.length-1),v=A[o],up=A[o]-A[o-1]>=0,out=[];
+ for(let i=1;i<A.length;i++){const a=A[i-1],b=A[i];if(up?(a<=v&&b>v):(a>=v&&b<v))out.push(Math.abs(a-v)<Math.abs(b-v)?i-1:i)}
+ return out}
+function snapped(which,f){if(snapMode==='off')return f;let best=f,bd=1e12;for(const z of snapPoints(which)){const d=Math.abs(z-f);if(d<bd){bd=d;best=z}}
+ /* the other edge sits higher than anything near here: take the closest height within a cycle */
+ if(snapMode==='height'&&bd>2000){const v=A[clamp(L[SIDE[which]],0,A.length-1)];let m=1e12;for(let i=Math.max(0,f-1000);i<Math.min(A.length,f+1000);i++){const d=Math.abs(A[i]-v);if(d<m){m=d;best=i}}}
+ return best}
+
 /* ---------- drawing ---------- */
 function cv(id){const c=$(id),r=2,w=c.clientWidth,h=+c.dataset.h||(c.dataset.h=c.getAttribute('height'),+c.dataset.h);if(!w)return null;c.width=w*r;c.height=h*r;c.style.height=h+'px';const g=c.getContext('2d');g.scale(r,r);return[g,w,h]}
 let PEAK=1;
@@ -257,6 +272,7 @@ function overview(id){const c=cv(id);if(!c||!A.length)return;const[g,w,h]=c,N=A.
  g.strokeStyle='#556b84';g.lineWidth=2;g.beginPath();ENV.forEach(([i,v],n)=>{const y=h/2-v*1.35*(h/2-6)/PEAK;n?g.lineTo(x(i),y):g.moveTo(x(i),y)});g.stroke();
  if(!L.mode)return;g.font='11px ui-monospace,Menlo';
  const hot=$(id).dataset.hot;
+ if(drag&&snapMode!=='off'){const X=x(snapped(drag,L[drag]));g.fillStyle='#1e2124';for(let y=0;y<h;y+=9)g.fillRect(X-1,y,2,5)}
  for(const[p,t,side,k] of [[L.s,'start',1,'s'],[L.e,'end',-1,'e']]){const X=x(p),on=hot===k;g.fillStyle=on?'#7d1a19':'#b52624';g.fillRect(X-(on?2.5:1.5),0,on?5:3,h);
   for(const top of[0,h-30]){const left=side>0?X-1:X-43;g.fillRect(left,top,44,30);
    g.fillStyle='#fff';if(top===0)g.fillText(t,left+(side>0?8:10),19);else for(const d of[-7,0,7])g.fillRect(left+21+d,top+8,2,14);g.fillStyle=on?'#7d1a19':'#b52624'}}}
@@ -265,7 +281,11 @@ function join(){const c=cv('#c-join');if(!c)return;const[g,w,h]=c,half=w/2,z=zoo
  g.fillStyle='rgba(181,38,36,.16)';g.fillRect(half,0,half,h);wave(g,half,h,L.e-z,L.e,'#1e2124',0);
  if(L.mode===1){g.globalAlpha=.25;wave(g,half,h,L.e,L.e+z,'#1e2124',half);g.globalAlpha=1;wave(g,half,h,L.s,L.s+z,'#b52624',half)}
  else{g.save();g.translate(w,0);g.scale(-1,1);wave(g,half,h,L.e-z,L.e,'#b52624',0);g.restore()}
- g.strokeStyle='#b52624';g.setLineDash([4,3]);g.beginPath();g.moveTo(half,0);g.lineTo(half,h);g.stroke();g.setLineDash([])}
+ g.strokeStyle='#b52624';g.setLineDash([4,3]);g.beginPath();g.moveTo(half,0);g.lineTo(half,h);g.stroke();g.setLineDash([]);
+ if(snapMode==='off'||z>900)return;const k=(h/2-6)/PEAK,per=z/half;g.fillStyle='#556b84';
+ const dot=(i,X)=>{g.beginPath();g.arc(X,h/2-A[i]*k,4,0,7);g.fill()};
+ for(const i of snapPoints('e'))if(i>L.e-z&&i<L.e)dot(i,(i-(L.e-z))/per);
+ if(L.mode===1)for(const i of snapPoints('s'))if(i>L.s&&i<L.s+z)dot(i,half+(i-L.s)/per)}
 function spec(){const c=cv('#c-spec');if(!c||!SPEC.length)return;const[g,w,h]=c,max=Math.max(...SPEC.map(x=>x[1])),fc=60*Math.pow(300,(ST.p.cutoff??99)/99),order=ST.model==='s950'?6:3;
  const x=b=>b/109*w,y=v=>clamp((max-v)/66*(h-16)+2,2,h-14);
  for(const cut of[false,true]){g.beginPath();g.moveTo(0,h-14);SPEC.forEach(([f,v],i)=>g.lineTo(x(i),y(v-(cut&&(ST.p.cutoff??99)<99?10*Math.log10(1+Math.pow(f/fc,2*order)):0))));g.lineTo(w,h-14);
@@ -318,6 +338,7 @@ function build(){
  $$('#zoom button').forEach(b=>b.onclick=()=>{zoom=+b.dataset.v;$$('#zoom button').forEach(x=>x.classList.toggle('on',x===b));join()});
  $$('[data-n]').forEach(b=>b.onclick=()=>{const[w,d]=b.dataset.n.split(',');nudge(w,+d,false)});
  $$('[data-z]').forEach(b=>b.onclick=()=>{const[w,d]=b.dataset.z.split(',');nudge(w,+d,true)});
+ $$('#snap button').forEach(b=>b.onclick=()=>{b.blur();snapMode=b.dataset.v;$$('#snap button').forEach(x=>x.classList.toggle('on',x===b));$('#nextlbl').textContent=snapMode==='height'?'Next same height':'Next zero crossing';render()});
  $('#back').onclick=()=>loaded&&setLoop(loaded);
  $('#ctab').onclick=e=>{const r=e.target.closest('tr.pick');if(r){const c=CANDS[+r.dataset.i];setLoop({s:c.s,e:c.e,mode:1})}};
  for(const id of['#c-main','#c-over']){const c=$(id);let grab=0;
@@ -330,11 +351,11 @@ function build(){
   c.onpointerdown=e=>{const k=hit(e);if(!k)return;drag=k;grab=frameX(L[k])-e.offsetX;c.setPointerCapture(e.pointerId);paint(k)};
   c.onpointermove=e=>{if(!drag){paint(hit(e));return}const f=clamp(Math.round((e.offsetX+grab)/c.clientWidth*A.length),0,A.length);
    setLoop({[drag]:f})};
-  /* follow the pointer while dragging, land on a zero crossing on release */
-  c.onpointerup=c.onpointercancel=()=>{if(drag){const f=L[drag];let best=f,bd=1e9;for(const z of ZC){const d=Math.abs(z-f);if(d<bd){bd=d;best=z}}setLoop({[drag]:best})}drag=null};
+  /* follow the pointer while dragging, snap on release */
+  c.onpointerup=c.onpointercancel=()=>{const which=drag;drag=null;if(which){setLoop({[which]:snapped(which,L[which])});render()}};
   c.onpointerleave=()=>{if(!drag)paint('')}}
 }
-function nudge(which,dir,cross){if(!L.mode)return;let p=L[which];if(cross){const z=dir>0?ZC.find(x=>x>p):[...ZC].reverse().find(x=>x<p);if(z===undefined)return;p=z}else p+=dir;setLoop({[which]:p})}
+function nudge(which,dir,cross){if(!L.mode)return;let p=L[which];if(cross){const P=snapPoints(which),z=dir>0?P.find(x=>x>p):[...P].reverse().find(x=>x<p);if(z===undefined)return;p=z}else p+=dir;setLoop({[which]:p})}
 function go(name){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===name));$$('.screen').forEach(s=>s.classList.toggle('on',s.id==='s-'+name));render()}
 addEventListener('keydown',e=>{if(e.metaKey&&e.code==='KeyZ'){e.preventDefault();undo();return}if(e.metaKey||e.ctrlKey||e.altKey)return;
  const arrow={ArrowLeft:['s',-1],ArrowRight:['s',1],ArrowDown:['e',-1],ArrowUp:['e',1]}[e.code];
