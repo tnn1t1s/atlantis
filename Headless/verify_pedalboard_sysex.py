@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end Spotify Pedalboard verification of Akai MIDI & SysEx (F0 47 ... F7)."""
+import os
 import math
 import numpy as np
 from pedalboard import load_plugin
@@ -119,7 +120,7 @@ def run_suite(plugin_path, label):
     return passed, total
 
 if __name__ == "__main__":
-    p1, t1 = run_suite("/Users/davidpalaitis/Library/Audio/Plug-Ins/Components/Atlantis.component", "AU (Atlantis.component)")
-    p2, t2 = run_suite("/Users/davidpalaitis/Library/Audio/Plug-Ins/VST3/Atlantis.vst3", "VST3 (Atlantis.vst3)")
+    p1, t1 = run_suite(os.path.expanduser("~/Library/Audio/Plug-Ins/Components/Atlantis.component"), "AU (Atlantis.component)")
+    p2, t2 = run_suite(os.path.expanduser("~/Library/Audio/Plug-Ins/VST3/Atlantis.vst3"), "VST3 (Atlantis.vst3)")
     print(f"\n=== PEDALBOARD END-TO-END MIDI & SYSEX TOTAL: {p1+p2}/{t1+t2} ({100.0*(p1+p2)/(t1+t2):.1f}%) ===")
     raise SystemExit(0 if (p1 == t1 and p2 == t2) else 1)

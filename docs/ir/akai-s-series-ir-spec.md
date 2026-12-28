@@ -1,6 +1,6 @@
 # Akai S-Series JSON IR v2 & Capability-Driven UI Specification
 
-**Companion Manifest:** `/Users/davidpalaitis/Developer/akai/atlantis/docs/ir/akai-s-series-capabilities.json`  
+**Companion Manifest:** `docs/ir/akai-s-series-capabilities.json`  
 **Authoritative Hardware Reference:** `docs/manual/s950-control-map.json`, `docs/manual/s950-manual-spec.md`  
 **Engine Sources Audited:** `Headless/S950Headless.cpp`, `Plugin/Source/PluginProcessor.cpp`, `Plugin/Source/S950/Patch.h`, `Plugin/Source/S950/Engine.h`, `AGENT_API.md`
 
