@@ -77,6 +77,7 @@ canvas{cursor:default;touch-action:none}
 .btn{padding:8px 13px}
 .seg button{padding:7px 14px}
 #kb .w:active,#kb .b:active{background:var(--loop)}
+#kb div{display:flex;align-items:flex-end;justify-content:center;font:600 10px var(--mono);padding-bottom:3px}#kb .b{color:#fff}#kb .root::after{content:none}#kb .root{box-shadow:inset 0 3px var(--loop)}
 </style></head><body>
 <div id="app">
 <header>
@@ -127,8 +128,8 @@ canvas{cursor:default;touch-action:none}
     <div><div class="lbl">Length</div><div class="num" id="v-l" style="color:var(--loop)"></div></div>
    </div>
    <table style="margin-top:8px"><tr><th>Move</th><th>Start</th><th>End</th></tr>
-    <tr><td>1 sample</td><td><button class="btn" data-n="s,-1">Z &minus;</button> <button class="btn" data-n="s,1">X +</button></td><td><button class="btn" data-n="e,-1">N &minus;</button> <button class="btn" data-n="e,1">M +</button></td></tr>
-    <tr><td>Next zero crossing</td><td><button class="btn" data-z="s,-1">A &larr;</button> <button class="btn" data-z="s,1">S &rarr;</button></td><td><button class="btn" data-z="e,-1">J &larr;</button> <button class="btn" data-z="e,1">K &rarr;</button></td></tr>
+    <tr><td>1 sample</td><td><button class="btn" data-n="s,-1">&larr;</button> <button class="btn" data-n="s,1">&rarr;</button></td><td><button class="btn" data-n="e,-1">&darr;</button> <button class="btn" data-n="e,1">&uarr;</button></td></tr>
+    <tr><td>Next zero crossing</td><td><button class="btn" data-z="s,-1">&#8679;&larr;</button> <button class="btn" data-z="s,1">&#8679;&rarr;</button></td><td><button class="btn" data-z="e,-1">&#8679;&darr;</button> <button class="btn" data-z="e,1">&#8679;&uarr;</button></td></tr>
    </table>
    <div class="row" style="gap:8px;margin-top:10px"><button class="btn dark" data-hold>Space &nbsp;Play loop</button><button class="btn" id="back"></button></div>
   </div>
@@ -144,7 +145,7 @@ canvas{cursor:default;touch-action:none}
  <div id="log"></div>
  <div class="bot"><span class="mid" style="font-size:11px">&#9679; you</span><button class="btn" id="undo">Undo &#8984;Z</button></div>
 </aside>
-<footer><div class="lcd" id="lcd"></div><div id="kb"></div><div style="font-size:11px;min-width:0"><span class="chip" id="conn">Not connected</span></div></footer>
+<footer><div class="lcd" id="lcd"></div><div id="kb"></div><div style="font-size:11px;min-width:0"><span class="chip" id="conn">Not connected</span><div class="mid" style="margin-top:4px">Z / X: octave</div></div></footer>
 </div>
 <script>
 "use strict";
@@ -177,10 +178,15 @@ function setLoop(n){if(!A.length)return;n=Object.assign({},L,n);if(!Number.isFin
 function undo(){const e=LOG.find(x=>!x.undone);if(!e)return;e.undo();e.undone=true;render()}
 
 /* ---------- notes ---------- */
-let held=null;
-function noteOn(n){if(held===n)return;noteOff();held=n;send('note',{note:n,on:true});keysLit()}
-function noteOff(){if(held===null)return;send('note',{note:held,on:false});held=null;keysLit()}
-function keysLit(){$$('#kb div').forEach(d=>d.classList.toggle('hit',+d.dataset.n===held));$$('[data-hold]').forEach(b=>b.classList.toggle('pc',held!==null))}
+/* The computer keys are the piano: A is the F below the root, so S is G and G is the root. */
+const KEYS={KeyA:0,KeyW:1,KeyS:2,KeyE:3,KeyD:4,KeyR:5,KeyF:6,KeyG:7,KeyY:8,KeyH:9,KeyU:10,KeyJ:11,KeyK:12,KeyO:13,KeyL:14,KeyP:15,Semicolon:16};
+let octave=0;const sounding=new Map(); /* source (a key, the mouse, the hold button) -> note */
+const playing=n=>[...sounding.values()].includes(n);
+function noteOn(src,n){if(sounding.get(src)===n)return;noteOff(src);if(n<0||n>127)return;const was=playing(n);sounding.set(src,n);if(!was)send('note',{note:n,on:true});keysLit()}
+function noteOff(src){const n=sounding.get(src);if(n===undefined)return;sounding.delete(src);if(!playing(n))send('note',{note:n,on:false});keysLit()}
+function allOff(){[...sounding.keys()].forEach(noteOff)}
+function keysLit(){$$('#kb div').forEach(d=>d.classList.toggle('hit',playing(+d.dataset.n)));$$('[data-hold]').forEach(b=>b.classList.toggle('pc',sounding.has('hold')))}
+function keyNames(){const low=ST.root-7+12*octave;$$('#kb div').forEach(d=>{const code=Object.keys(KEYS).find(c=>KEYS[c]===+d.dataset.n-low);d.textContent=code?(code==='Semicolon'?';':code.slice(3)):''})}
 
 /* ---------- analysis of the loaded sample ---------- */
 function analyse(){const N=A.length;ENV=[];const W=1600,hop=Math.max(100,Math.floor(N/600));
@@ -245,7 +251,7 @@ function draw(){
  $$('.faders .f').forEach(d=>{const k=d.id.slice(2),f=FD[k],v=ST.p[k]??0,p=(v-f[1])/(f[2]-f[1])*100;d.querySelector('.v').textContent=(f[1]<0&&v>0?'+':'')+v;d.querySelector('.fill').style.height=p+'%';d.querySelector('.cap').style.bottom=p+'%'});
  $('#log').innerHTML=LOG.length?LOG.slice(0,60).map(e=>'<div class="e'+(e.undone?' undone':'')+'"><i></i><div>'+e.label+'</div><span></span></div>').join(''):'<div class="mid" style="padding:8px 4px">No changes yet.</div>';
  $('#lcd').textContent=ST.model.toUpperCase()+'  '+(ST.program||'')+'\n'+(L.mode?'LP '+fmt(L.s)+'>'+fmt(L.e):'LOOP OFF')+'\nFILT '+(ST.p.cutoff??'-')+'  LOUD '+(ST.p.loud??'-');
- $$('#kb div').forEach(d=>d.classList.toggle('root',+d.dataset.n===ST.root));
+ $$('#kb div').forEach(d=>d.classList.toggle('root',+d.dataset.n===ST.root));keyNames();
  overview('#c-main');overview('#c-over');join();spec()}
 
 /* ---------- input ---------- */
@@ -258,12 +264,12 @@ function build(){
   d.onpointermove=e=>{if(dragParam===k)at(e.clientY)};
   d.onpointerup=d.onpointercancel=()=>{dragParam=null;d.classList.remove('drag')}}});
  const kb=$('#kb');let w=0;for(let n=41;n<=101&&w<36;n++){const black=[1,3,6,8,10].includes(n%12),d=document.createElement('div');d.className=black?'b':'w';d.dataset.n=n;d.style.left=(black?w*18-6:w*18)+'px';if(!black)w++;kb.appendChild(d);
-  d.onpointerdown=()=>noteOn(n);d.onpointerenter=e=>{if(e.buttons)noteOn(n)}}
- addEventListener('pointerup',()=>{if(!spaceHeld&&!latched)noteOff()});
+  d.onpointerdown=()=>noteOn('mouse',n);d.onpointerenter=e=>{if(e.buttons)noteOn('mouse',n)}}
+ addEventListener('pointerup',()=>noteOff('mouse'));addEventListener('blur',allOff);
  $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
- $$('[data-hold]').forEach(b=>b.onclick=()=>{if(latched){latched=false;noteOff()}else{latched=true;noteOn(ST.root)}});
- $('#classic').onclick=()=>{latched=false;noteOff();send('classic')};
- $('#samples').onchange=e=>{LOG=[];send('sample',{index:e.target.selectedIndex})};
+ $$('[data-hold]').forEach(b=>b.onclick=()=>{b.blur();sounding.has('hold')?noteOff('hold'):noteOn('hold',ST.root)});
+ $('#classic').onclick=()=>{allOff();send('classic')};
+ $('#samples').onchange=e=>{e.target.blur();LOG=[];send('sample',{index:e.target.selectedIndex})};
  $('#undo').onclick=undo;
  $$('#lmode button').forEach(b=>b.onclick=()=>setLoop({mode:+b.dataset.v}));
  $$('#zoom button').forEach(b=>b.onclick=()=>{zoom=+b.dataset.v;$$('#zoom button').forEach(x=>x.classList.toggle('on',x===b));join()});
@@ -288,11 +294,15 @@ function build(){
  $('#swapA').onclick=()=>{if(!snap)return;const now={p:Object.assign({},ST.p),l:Object.assign({},L)};for(const k in FD)if(snap.p[k]!==undefined&&snap.p[k]!==ST.p[k])setParam(k,snap.p[k]);setLoop(snap.l);snap=now;$('#diff').textContent='Switched. A now holds what you just had.'}}
 function nudge(which,dir,cross){if(!L.mode)return;let p=L[which];if(cross){const z=dir>0?ZC.find(x=>x>p):[...ZC].reverse().find(x=>x<p);if(z===undefined)return;p=z}else p+=dir;setLoop({[which]:p})}
 function go(name){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===name));$$('.screen').forEach(s=>s.classList.toggle('on',s.id==='s-'+name));render()}
-let spaceHeld=false, latched=false;
-addEventListener('keydown',e=>{if(e.metaKey&&e.key==='z'){e.preventDefault();undo();return}if(e.metaKey||e.ctrlKey)return;
- if(e.code==='Space'){e.preventDefault();if(!e.repeat){spaceHeld=true;noteOn(ST.root)}return}
- const k={z:['s',-1,false],x:['s',1,false],n:['e',-1,false],m:['e',1,false],a:['s',-1,true],s:['s',1,true],j:['e',-1,true],k:['e',1,true]}[e.key.toLowerCase()];if(k)nudge(...k)});
-addEventListener('keyup',e=>{if(e.code==='Space'){spaceHeld=false;latched=false;noteOff()}});
+addEventListener('keydown',e=>{if(e.metaKey&&e.code==='KeyZ'){e.preventDefault();undo();return}if(e.metaKey||e.ctrlKey||e.altKey)return;
+ const arrow={ArrowLeft:['s',-1],ArrowRight:['s',1],ArrowDown:['e',-1],ArrowUp:['e',1]}[e.code];
+ if(arrow){e.preventDefault();nudge(arrow[0],arrow[1],e.shiftKey);return}
+ if(e.code!=='Space'&&e.code!=='KeyZ'&&e.code!=='KeyX'&&!(e.code in KEYS))return;
+ e.preventDefault();if(e.repeat)return;
+ if(e.code==='Space')noteOn('Space',ST.root);
+ else if(e.code==='KeyZ'||e.code==='KeyX'){octave=clamp(octave+(e.code==='KeyX'?1:-1),-2,2);keyNames()}
+ else noteOn(e.code,ST.root-7+12*octave+KEYS[e.code])});
+addEventListener('keyup',e=>{if(e.code==='Space'){e.preventDefault();noteOff('hold')}noteOff(e.code)});
 function fit(){const s=Math.min(innerWidth/1440,innerHeight/900),a=$('#app');a.style.transform='scale('+s+')';a.style.left=Math.max(0,(innerWidth-1440*s)/2)+'px';a.style.top=Math.max(0,(innerHeight-900*s)/2)+'px'}
 addEventListener('resize',fit);
 

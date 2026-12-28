@@ -1,8 +1,10 @@
 #pragma once
 
 #include <juce_gui_extra/juce_gui_extra.h>
+#include <set>
 #include "MesaClient.h"
 #include "EditorUI.h"
+#include "WebFocus.h"
 
 namespace mesa::modern
 {
@@ -38,6 +40,15 @@ namespace mesa::modern
         void showLoop() { browser->emitEventIfBrowserIsVisible ("tab", "loop"); }
         void resized() override { browser->setBounds (getLocalBounds()); }
 
+        /** So the typing keys play without a click first. */
+        void takeKeys()
+        {
+           #if JUCE_MAC
+            if (auto* peer = getPeer())
+                focusWebView (peer->getNativeHandle());
+           #endif
+        }
+
     private:
         static std::optional<juce::WebBrowserComponent::Resource> page()
         {
@@ -49,8 +60,9 @@ namespace mesa::modern
 
         void release()
         {
-            if (held >= 0) client.sendNoteOff (channel(), held);
-            held = -1;
+            for (const int note : held)
+                client.sendNoteOff (channel(), note);
+            held.clear();
         }
 
         void apply (const juce::String& type, const juce::var& m)
@@ -87,14 +99,19 @@ namespace mesa::modern
                 lastPcm.clear();
                 revision = -2;
                 mesaStateChanged();
+                takeKeys();
             }
             else if (type == "note")
             {
-                release();
+                const int note = m["note"];
                 if (static_cast<bool> (m["on"]))
                 {
-                    held = m["note"];
-                    client.sendNoteOn (channel(), held, 110);
+                    held.insert (note);
+                    client.sendNoteOn (channel(), note, 110);
+                }
+                else if (held.erase (note) > 0)
+                {
+                    client.sendNoteOff (channel(), note);
                 }
             }
             else if (type == "sample")
@@ -184,7 +201,8 @@ namespace mesa::modern
         MesaClient& client;
         std::unique_ptr<juce::WebBrowserComponent> browser;
         juce::String lastState, lastPcm;
-        int sampleIndex = 0, revision = -2, held = -1;
+        std::set<int> held;
+        int sampleIndex = 0, revision = -2;
         bool ready = false, loopInFlight = false;
     };
 }

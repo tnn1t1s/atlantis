@@ -201,6 +201,7 @@ juce_add_gui_app(AtlantisMESA
     ${MZ950_ICONS})
 
 target_sources(AtlantisMESA PRIVATE
+    Source/Mesa/WebFocus.mm
     Source/Mesa/MesaMain.cpp
     Source/Mesa/MesaClient.cpp
     Source/Mesa/SamplerWindows.cpp

@@ -610,6 +610,12 @@ namespace mesa::app
                 setResizeLimits (960, 600, 2880, 1800);
             }
             void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+            void activeWindowStatusChanged() override
+            {
+                juce::DocumentWindow::activeWindowStatusChanged();
+                if (auto* view = dynamic_cast<mesa::modern::ModernView*> (getContentComponent()); view != nullptr && isActiveWindow())
+                    view->takeKeys();
+            }
         };
 
         mesa::modern::ModernView* modernView = nullptr;
