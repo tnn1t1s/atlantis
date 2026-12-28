@@ -9,6 +9,7 @@
 #include "S950/Recorder.h"
 #include "S1000/Disk.h"
 #include "Demo.h"
+#include "Mesa/MesaScsiProtocol.h"
 
 #include <atomic>
 #include <cstdint>
@@ -399,6 +400,10 @@ public:
     int   getMasterTranspose() const          { return masterTransposeSt.load (std::memory_order_relaxed); }
     void  setMasterTranspose (int semitones);
 
+    int   getMesaScsiPort() const             { return mesaScsiServer.getPort(); }
+    int   getMesaScsiId() const               { return mesaScsiServer.getScsiId(); }
+    void  launchMesaCompanion();
+
 private:
     /// The directory entry of the programme that is playing, or nullptr.
     const s950::Disk::Entry* selectedEntry() const;
@@ -702,6 +707,17 @@ private:
     std::atomic<int>     sysexWrite { 0 };
     std::atomic<int>     sysexRead  { 0 };
     void applyQueuedSysEx();
+
+    // MESA II Virtual SCSI server & in-memory resident program/sample bank (message thread only).
+    std::vector<s950::PatchPtr> residentPrograms;
+    std::vector<s950::SoundPtr> residentSamples;
+    int                         activeResidentProgram = 0;
+    int                         lastSyncedDiskGen     = -1;
+    const s950::Patch*          lastSyncedPatchPtr    = nullptr;
+    mesa::scsi::Server          mesaScsiServer;
+
+    void syncResidentBank();
+    void handleMesaScsiRequest (mesa::scsi::Opcode op, const uint8_t* data, size_t len, std::vector<uint8_t>& reply);
 
     // How the audio thread learns whether a message thread is there to hand SysEx to: the
     // timer counts its ticks, and processBlock counts the audio since it last saw one.

@@ -180,6 +180,63 @@ target_link_libraries(VirtualS950
         juce::juce_recommended_warning_flags)
 
 #
+# Native macOS MESA II companion editor (MESA.app), built in the same CMake + JUCE tree
+# with zero extra dependencies, sharing the Akai S1000/S950 disk parsers, SysEx codec,
+# and Akai S1000 v4.4 ROM timestretch.
+#
+juce_add_gui_app(AtlantisMESA
+    COMPANY_NAME                "tnn1t1s"
+    PRODUCT_NAME                "MESA"
+    BUNDLE_ID                   "com.tnn1t1s.atlantis.mesa"
+    VERSION                     "${PROJECT_VERSION}"
+    ${MZ950_ICONS})
+
+target_sources(AtlantisMESA PRIVATE
+    Source/Mesa/MesaMain.cpp
+    Source/Mesa/MesaClient.cpp
+    Source/Mesa/SamplerWindows.cpp
+    Source/Mesa/AudioEditorWindows.cpp
+    Source/S1000/Disk.cpp
+    Source/S950/Disk.cpp
+    Source/S950/Hfe.cpp)
+
+target_include_directories(AtlantisMESA PRIVATE Source "${CMAKE_CURRENT_SOURCE_DIR}/../Headless")
+
+target_compile_definitions(AtlantisMESA PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_DISPLAY_SPLASH_SCREEN=0)
+
+target_link_libraries(AtlantisMESA
+    PRIVATE
+        juce::juce_gui_extra
+        juce::juce_audio_devices
+        juce::juce_audio_formats
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
+
+if(APPLE)
+    add_custom_command(TARGET VirtualS950_Standalone POST_BUILD
+        COMMAND /usr/bin/codesign --force --deep --sign -
+                "${CMAKE_CURRENT_BINARY_DIR}/VirtualS950_artefacts/$<CONFIG>/Standalone/Atlantis.app"
+        VERBATIM)
+    add_custom_command(TARGET AtlantisMESA POST_BUILD
+        COMMAND /usr/bin/codesign --force --deep --sign -
+                "${CMAKE_CURRENT_BINARY_DIR}/AtlantisMESA_artefacts/$<CONFIG>/MESA.app"
+        VERBATIM)
+    if(ATLANTIS_INSTALL_AFTER_BUILD)
+        add_custom_command(TARGET AtlantisMESA POST_BUILD
+            COMMAND "${CMAKE_COMMAND}"
+                    "-DSRC=${CMAKE_CURRENT_BINARY_DIR}/AtlantisMESA_artefacts/$<CONFIG>/MESA.app"
+                    "-DDST=/Applications"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/install_vst3.cmake"
+            VERBATIM)
+    endif()
+endif()
+
+#
 # The conformance check, built by the same configure so it cannot be forgotten.
 #
 # It links no JUCE at all, which is the point: if the engine disagrees with the C# it came

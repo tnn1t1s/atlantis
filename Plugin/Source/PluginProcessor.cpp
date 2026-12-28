@@ -524,6 +524,7 @@ VirtualS950Processor::VirtualS950Processor()
 
 VirtualS950Processor::~VirtualS950Processor()
 {
+    mesaScsiServer.stop();
     if (virtualMidiInput != nullptr)
     {
         virtualMidiInput->stop();
@@ -549,6 +550,13 @@ void VirtualS950Processor::timerCallback()
         selectProgram (pc);
 
     applyQueuedSysEx();
+
+    if (! mesaScsiServer.isRunning())
+        mesaScsiServer.start (juce::AudioProcessor::getWrapperTypeDescription (wrapperType), this);
+    mesaScsiServer.poll ([this] (mesa::scsi::Opcode op, const uint8_t* d, size_t n, std::vector<uint8_t>& rep)
+    {
+        handleMesaScsiRequest (op, d, n, rep);
+    });
 
     if (patchOwed)
         sendPatch();
@@ -2653,16 +2661,25 @@ void VirtualS950Processor::applyQueuedSysEx()
     if (r == w)
         return;
 
+    syncResidentBank();
+
     akai::sysex::SamplerState st;
     st.patch            = &patch;
+    st.programs         = &residentPrograms;
+    st.activeProgramIdx = activeResidentProgram;
+    st.samples          = &residentSamples;
     st.exclusiveChannel = sysexExChannel.load (std::memory_order_relaxed);
     st.midiBaseChannel  = midiBaseChannel.load (std::memory_order_relaxed);
     st.midiOmni         = midiOmni.load (std::memory_order_relaxed);
+    st.masterTuneCents  = masterTuneCents.load (std::memory_order_relaxed);
     st.masterTranspose  = masterTransposeSt.load (std::memory_order_relaxed);
-    for (const auto& name : programNames)
-        st.programNames.push_back (name.toStdString());
+    st.bendRange        = bendRangeParameter != nullptr ? static_cast<int> (std::lround (bendRangeParameter->load())) : 2;
+    for (const auto& pr : residentPrograms)
+        if (pr != nullptr) st.programNames.push_back (pr->name);
 
+    const int tuneBefore      = st.masterTuneCents;
     const int transposeBefore = st.masterTranspose;
+    const int bendBefore      = st.bendRange;
     bool mutated = false;
     std::vector<uint8_t> reply;
 
@@ -2698,7 +2715,8 @@ void VirtualS950Processor::applyQueuedSysEx()
             continue;
         }
 
-        st.patchMutated = false;
+        st.patchMutated   = false;
+        st.programDeleted = false;
         if (akai::sysex::handleMessage (slot.data, slot.len, st, reply))
         {
             if (slot.standInSet)
@@ -2711,6 +2729,14 @@ void VirtualS950Processor::applyQueuedSysEx()
                 if (edit.hasPan && engine != nullptr)
                     engine->stereoPanBias.store (0.0f, std::memory_order_relaxed);
             }
+            if (st.programDeleted && residentPrograms.size() > 1
+                && st.deletedProgramIdx >= 0 && st.deletedProgramIdx < static_cast<int> (residentPrograms.size()))
+            {
+                residentPrograms.erase (residentPrograms.begin() + st.deletedProgramIdx);
+                activeResidentProgram = juce::jlimit (0, static_cast<int> (residentPrograms.size()) - 1, activeResidentProgram);
+                patch = residentPrograms[static_cast<size_t> (activeResidentProgram)];
+                st.patchMutated = true;
+            }
             mutated = mutated || st.patchMutated;
             if (! reply.empty() && virtualMidiOutput != nullptr)
                 virtualMidiOutput->sendMessageNow (juce::MidiMessage (reply.data(), static_cast<int> (reply.size())));
@@ -2721,11 +2747,19 @@ void VirtualS950Processor::applyQueuedSysEx()
     sysexExChannel.store (st.exclusiveChannel, std::memory_order_relaxed);
     midiBaseChannel.store (st.midiBaseChannel, std::memory_order_relaxed);
     midiOmni.store (st.midiOmni, std::memory_order_relaxed);
+    if (st.masterTuneCents != tuneBefore)
+        setMasterTuneCents (st.masterTuneCents);
     if (st.masterTranspose != transposeBefore)
         setMasterTranspose (st.masterTranspose);
+    if (st.bendRange != bendBefore && bendRangeParameter != nullptr)
+        if (auto* param = parameters.getParameter ("bend_range"))
+            param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (juce::jlimit (0, 12, st.bendRange))));
 
     if (mutated)
     {
+        lastSyncedPatchPtr = patch.get();
+        if (patch != nullptr)
+            s1000Polyphony.store (juce::jlimit (1, 16, patch->defaultPolyphony), std::memory_order_relaxed);
         sendPatch();
         ++editRevision;
     }
@@ -3271,6 +3305,838 @@ VirtualS950Processor::EnvelopeShape VirtualS950Processor::getEnvelope (bool filt
 juce::AudioProcessorEditor* VirtualS950Processor::createEditor()
 {
     return new VirtualS950Editor (*this);
+}
+
+// ------------------------------------------------------------ MESA II Virtual SCSI
+
+void VirtualS950Processor::syncResidentBank()
+{
+    const int gen = diskGeneration.load (std::memory_order_relaxed);
+    auto addUniqueSamples = [&] (const s950::PatchPtr& pat)
+    {
+        if (pat == nullptr) return;
+        for (const auto& kg : pat->keygroups)
+        {
+            if (kg.sound == nullptr) continue;
+            const std::string want = akai::sysex::trimUpper (kg.sound->name);
+            bool found = false;
+            for (auto& existing : residentSamples)
+            {
+                if (existing == kg.sound)
+                {
+                    found = true;
+                    break;
+                }
+                if (existing != nullptr && akai::sysex::trimUpper (existing->name) == want)
+                {
+                    existing = kg.sound; // reflect trimmed/looped/stretched SoundPtr replacement
+                    found = true;
+                    break;
+                }
+            }
+            if (! found)
+                residentSamples.push_back (kg.sound);
+        }
+    };
+
+    if (gen != lastSyncedDiskGen)
+    {
+        lastSyncedDiskGen = gen;
+        residentPrograms.clear();
+        residentSamples.clear();
+        activeResidentProgram = 0;
+
+        if (disk != nullptr)
+        {
+            for (const auto& e : disk->getEntries())
+            {
+                if (e.type != 'P') continue;
+                if (auto built = disk->buildPatch (e, patch.get()))
+                {
+                    addUniqueSamples (built);
+                    residentPrograms.push_back (built);
+                }
+            }
+            if (selectedProgram >= 0 && selectedProgram < static_cast<int> (residentPrograms.size()))
+            {
+                activeResidentProgram = selectedProgram;
+                if (patch != nullptr)
+                    residentPrograms[static_cast<size_t> (activeResidentProgram)] = patch;
+            }
+        }
+        else if (s1000Disk != nullptr && s1000PartIdx >= 0 && s1000PartIdx < static_cast<int> (s1000Disk->getPartitions().size()))
+        {
+            const auto& part = s1000Disk->getPartitions()[static_cast<size_t> (s1000PartIdx)];
+            if (s1000VolIdx >= 0 && s1000VolIdx < static_cast<int> (part.volumes.size()))
+            {
+                const auto& vol = part.volumes[static_cast<size_t> (s1000VolIdx)];
+                for (const auto& f : vol.files)
+                {
+                    if (f.type != 'p') continue;
+                    if (auto built = s1000Disk->buildPatch (s1000PartIdx, s1000VolIdx, f))
+                    {
+                        if (patch != nullptr && akai::sysex::trimUpper (built->name) == akai::sysex::trimUpper (patch->name))
+                        {
+                            activeResidentProgram = static_cast<int> (residentPrograms.size());
+                            residentPrograms.push_back (patch);
+                            addUniqueSamples (patch);
+                        }
+                        else
+                        {
+                            addUniqueSamples (built);
+                            residentPrograms.push_back (built);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (residentPrograms.empty() && patch != nullptr)
+        {
+            residentPrograms.push_back (patch);
+            activeResidentProgram = 0;
+            addUniqueSamples (patch);
+        }
+
+        for (const auto& t : takes)
+        {
+            if (t.sound == nullptr) continue;
+            bool seen = false;
+            for (const auto& s : residentSamples)
+                if (s == t.sound) { seen = true; break; }
+            if (! seen) residentSamples.push_back (t.sound);
+        }
+        lastSyncedPatchPtr = patch.get();
+        return;
+    }
+
+    if (patch.get() != lastSyncedPatchPtr)
+    {
+        if (residentPrograms.empty() && patch != nullptr)
+        {
+            residentPrograms.push_back (patch);
+            activeResidentProgram = 0;
+        }
+        else if (patch != nullptr && activeResidentProgram >= 0 && activeResidentProgram < static_cast<int> (residentPrograms.size()))
+        {
+            residentPrograms[static_cast<size_t> (activeResidentProgram)] = patch;
+        }
+        addUniqueSamples (patch);
+        for (const auto& t : takes)
+        {
+            if (t.sound == nullptr) continue;
+            bool seen = false;
+            for (const auto& s : residentSamples)
+                if (s == t.sound) { seen = true; break; }
+            if (! seen) residentSamples.push_back (t.sound);
+        }
+        lastSyncedPatchPtr = patch.get();
+    }
+}
+
+void VirtualS950Processor::handleMesaScsiRequest (mesa::scsi::Opcode op, const uint8_t* data, size_t len, std::vector<uint8_t>& reply)
+{
+    reply.clear();
+    syncResidentBank();
+
+    auto writeJsonReply = [&] (const juce::var& v)
+    {
+        const auto txt = juce::JSON::toString (v, true);
+        const auto* utf = txt.toRawUTF8();
+        const size_t n  = std::strlen (utf);
+        reply.assign (reinterpret_cast<const uint8_t*> (utf), reinterpret_cast<const uint8_t*> (utf) + n);
+    };
+
+    switch (op)
+    {
+        case mesa::scsi::Opcode::Ping:
+        {
+            juce::DynamicObject::Ptr obj = new juce::DynamicObject();
+            obj->setProperty ("scsiId",         mesaScsiServer.getScsiId());
+            obj->setProperty ("model",          activeModelName);
+            obj->setProperty ("wrapper",        juce::AudioProcessor::getWrapperTypeDescription (wrapperType));
+            obj->setProperty ("programName",    getPatchName());
+            obj->setProperty ("editRevision",   editRevision);
+            obj->setProperty ("diskGeneration", getDiskGeneration());
+            obj->setProperty ("activeVoices",   getActiveVoices());
+            writeJsonReply (juce::var (obj.get()));
+            return;
+        }
+
+        case mesa::scsi::Opcode::SysEx:
+        {
+            akai::sysex::SamplerState st;
+            st.patch            = &patch;
+            st.programs         = &residentPrograms;
+            st.activeProgramIdx = activeResidentProgram;
+            st.samples          = &residentSamples;
+            st.exclusiveChannel = sysexExChannel.load (std::memory_order_relaxed);
+            st.midiBaseChannel  = midiBaseChannel.load (std::memory_order_relaxed);
+            st.midiOmni         = midiOmni.load (std::memory_order_relaxed);
+            st.masterTuneCents  = masterTuneCents.load (std::memory_order_relaxed);
+            st.masterTranspose  = masterTransposeSt.load (std::memory_order_relaxed);
+            st.bendRange        = bendRangeParameter != nullptr ? static_cast<int> (std::lround (bendRangeParameter->load())) : 2;
+            for (const auto& pr : residentPrograms)
+                if (pr != nullptr) st.programNames.push_back (pr->name);
+
+            const int tuneBefore      = st.masterTuneCents;
+            const int transposeBefore = st.masterTranspose;
+            const int bendBefore      = st.bendRange;
+
+            akai::sysex::handleMessage (data, len, st, reply);
+
+            if (st.programDeleted && residentPrograms.size() > 1
+                && st.deletedProgramIdx >= 0 && st.deletedProgramIdx < static_cast<int> (residentPrograms.size()))
+            {
+                residentPrograms.erase (residentPrograms.begin() + st.deletedProgramIdx);
+                activeResidentProgram = juce::jlimit (0, static_cast<int> (residentPrograms.size()) - 1, activeResidentProgram);
+                patch = residentPrograms[static_cast<size_t> (activeResidentProgram)];
+                st.patchMutated = true;
+            }
+
+            sysexExChannel.store (st.exclusiveChannel, std::memory_order_relaxed);
+            midiBaseChannel.store (st.midiBaseChannel, std::memory_order_relaxed);
+            midiOmni.store (st.midiOmni, std::memory_order_relaxed);
+            if (st.masterTuneCents != tuneBefore)
+                setMasterTuneCents (st.masterTuneCents);
+            if (st.masterTranspose != transposeBefore)
+                setMasterTranspose (st.masterTranspose);
+            if (st.bendRange != bendBefore)
+                if (auto* param = parameters.getParameter ("bend_range"))
+                    param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (juce::jlimit (0, 12, st.bendRange))));
+
+            if (st.patchMutated)
+            {
+                lastSyncedPatchPtr = patch.get();
+                if (patch != nullptr)
+                    s1000Polyphony.store (juce::jlimit (1, 16, patch->defaultPolyphony), std::memory_order_relaxed);
+                sendPatch();
+                ++editRevision;
+            }
+            return;
+        }
+
+        case mesa::scsi::Opcode::ShortMidi:
+        {
+            if (len >= 1 && len <= 3 && data != nullptr)
+            {
+                const int w = extMidiWrite.load (std::memory_order_relaxed);
+                const int next = (w + 1) % ExtMidiQueueSize;
+                if (next != extMidiRead.load (std::memory_order_acquire))
+                {
+                    std::memcpy (extMidiQueue[w].data, data, len);
+                    extMidiQueue[w].len = static_cast<uint16_t> (len);
+                    extMidiWrite.store (next, std::memory_order_release);
+                }
+            }
+            reply = { 0x00 };
+            return;
+        }
+
+        case mesa::scsi::Opcode::GetSnapshot:
+        {
+            juce::DynamicObject::Ptr root = new juce::DynamicObject();
+            root->setProperty ("scsiId",         mesaScsiServer.getScsiId());
+            root->setProperty ("model",          activeModelName);
+            root->setProperty ("wrapper",        juce::AudioProcessor::getWrapperTypeDescription (wrapperType));
+            root->setProperty ("editRevision",   editRevision);
+            root->setProperty ("diskGeneration", getDiskGeneration());
+            root->setProperty ("activeVoices",   getActiveVoices());
+            root->setProperty ("activeProgram",  activeResidentProgram);
+            root->setProperty ("midiChannel",    midiBaseChannel.load (std::memory_order_relaxed));
+            root->setProperty ("midiOmni",       midiOmni.load (std::memory_order_relaxed));
+            root->setProperty ("masterTune",     masterTuneCents.load (std::memory_order_relaxed));
+            root->setProperty ("masterTranspose",masterTransposeSt.load (std::memory_order_relaxed));
+            root->setProperty ("bendRange",      bendRangeParameter != nullptr ? static_cast<int> (std::lround (bendRangeParameter->load())) : 2);
+            root->setProperty ("recordState",    static_cast<int> (getRecordState()));
+            root->setProperty ("recordProgress", static_cast<double> (getRecordProgress()));
+
+            uint64_t usedBytes = 0;
+            for (const auto& s : residentSamples)
+                if (s != nullptr) usedBytes += (s->audio.size() + s->audioR.size()) * 2ULL;
+            const int totalKb = (activeModelName == "s1000") ? 32768 : 2250;
+            const int usedKb  = static_cast<int> ((usedBytes + 1023ULL) / 1024ULL);
+            root->setProperty ("totalRamKb", totalKb);
+            root->setProperty ("freeRamKb",  std::max (0, totalKb - usedKb));
+
+            juce::Array<juce::var> progsArr;
+            for (size_t i = 0; i < residentPrograms.size(); ++i)
+            {
+                const auto& pr = residentPrograms[i];
+                if (pr == nullptr) continue;
+                juce::DynamicObject::Ptr po = new juce::DynamicObject();
+                po->setProperty ("name",      juce::String (pr->name));
+                po->setProperty ("progNum",   static_cast<int> (i + 1));
+                po->setProperty ("polyphony", pr->defaultPolyphony);
+                po->setProperty ("posXfade",  pr->positionalCrossfade);
+                po->setProperty ("keygroups", static_cast<int> (pr->keygroups.size()));
+                progsArr.add (juce::var (po.get()));
+            }
+            root->setProperty ("programs", progsArr);
+
+            juce::Array<juce::var> kgsArr;
+            if (patch != nullptr)
+            {
+                for (size_t i = 0; i < patch->keygroups.size(); ++i)
+                {
+                    const auto& kg = patch->keygroups[i];
+                    const auto act = getKeygroupActivity (static_cast<int> (i));
+                    const int semi = static_cast<int> (std::floor (kg.zoneTranspose));
+                    const int cent = static_cast<int> (std::lround ((kg.zoneTranspose - semi) * 100.0));
+                    juce::DynamicObject::Ptr ko = new juce::DynamicObject();
+                    ko->setProperty ("lowKey",       kg.lowKey);
+                    ko->setProperty ("highKey",      kg.highKey);
+                    ko->setProperty ("velLo",        kg.velocityFrom);
+                    ko->setProperty ("velHi",        kg.velocityTo);
+                    ko->setProperty ("sample",       kg.sound != nullptr ? juce::String (kg.sound->name) : juce::String());
+                    ko->setProperty ("semi",         semi);
+                    ko->setProperty ("cent",         cent);
+                    ko->setProperty ("tuneFrac256",  static_cast<int> (std::lround ((kg.zoneTranspose - semi) * 256.0)));
+                    ko->setProperty ("filter",       kg.zoneFilter);
+                    ko->setProperty ("keyToFilter",  kg.keyToFilter);
+                    ko->setProperty ("velToFilter",  kg.velToFilter);
+                    ko->setProperty ("vcfAmount",    kg.vcfAmount);
+                    ko->setProperty ("env2ToPitch",  kg.env2ToPitch);
+                    ko->setProperty ("vcaA",         kg.vcaAttack);
+                    ko->setProperty ("vcaD",         kg.vcaDecay);
+                    ko->setProperty ("vcaS",         kg.vcaSustain);
+                    ko->setProperty ("vcaR",         kg.vcaRelease);
+                    ko->setProperty ("velToA",       kg.velToAttack);
+                    ko->setProperty ("velToR",       kg.velToRelease);
+                    ko->setProperty ("velRelOn",     kg.velocityReleaseOn);
+                    ko->setProperty ("vcfA",         kg.vcfAttack);
+                    ko->setProperty ("vcfD",         kg.vcfDecay);
+                    ko->setProperty ("vcfS",         kg.vcfSustain);
+                    ko->setProperty ("vcfR",         kg.vcfRelease);
+                    ko->setProperty ("lfo1Rate",     kg.lfoRate);
+                    ko->setProperty ("lfo1Depth",    kg.lfoDepth);
+                    ko->setProperty ("lfo1Delay",    kg.lfoDelay);
+                    ko->setProperty ("lfo1Mw",       kg.lfoModwheelDepth);
+                    ko->setProperty ("lfo1Press",    kg.lfoAftertouchDepth);
+                    ko->setProperty ("lfo1Desync",   kg.lfoDesync);
+                    ko->setProperty ("lfo2Rate",     kg.panLfoRate);
+                    ko->setProperty ("lfo2Depth",    kg.panLfoDepth);
+                    ko->setProperty ("lfo2Delay",    kg.panLfoDelay);
+                    ko->setProperty ("loudness",     kg.zoneLoudness);
+                    ko->setProperty ("velToLoud",    kg.velToLoudness);
+                    ko->setProperty ("pan",          kg.usePan ? static_cast<int> (std::lround (kg.pan * 50.0f)) : 0);
+                    ko->setProperty ("oneShot",      kg.oneShot);
+                    ko->setProperty ("constPitch",   kg.constantPitch);
+                    ko->setProperty ("outputPort",   kg.outputPort);
+                    ko->setProperty ("velXfade",     kg.velocityCrossfade);
+                    ko->setProperty ("chokeGroup",   kg.chokeGroup);
+                    ko->setProperty ("sounding",     act.sounding);
+                    ko->setProperty ("lastNote",     act.lastNote);
+                    kgsArr.add (juce::var (ko.get()));
+                }
+            }
+            root->setProperty ("keygroups", kgsArr);
+
+            juce::Array<juce::var> sampsArr;
+            for (const auto& s : residentSamples)
+            {
+                if (s == nullptr) continue;
+                bool used = false;
+                if (patch != nullptr)
+                    for (const auto& kg : patch->keygroups)
+                        if (kg.sound == s || (kg.sound != nullptr && akai::sysex::trimUpper (kg.sound->name) == akai::sysex::trimUpper (s->name)))
+                        { used = true; break; }
+                juce::DynamicObject::Ptr so = new juce::DynamicObject();
+                so->setProperty ("name",       juce::String (s->name));
+                so->setProperty ("frames",     static_cast<int> (s->audio.size()));
+                so->setProperty ("channels",   s->audioR.empty() ? 1 : 2);
+                so->setProperty ("rate",       s->sourceRate);
+                so->setProperty ("rootPitch",  s->rootPitch);
+                so->setProperty ("playFrom",   s->playFrom);
+                so->setProperty ("playTo",     s->playEnd());
+                so->setProperty ("loops",      s->loops);
+                so->setProperty ("alternates", s->alternates);
+                so->setProperty ("loopFrom",   s->loopFrom);
+                so->setProperty ("loopTo",     s->loopTo);
+                so->setProperty ("used",       used);
+                sampsArr.add (juce::var (so.get()));
+            }
+            root->setProperty ("samples", sampsArr);
+
+            juce::DynamicObject::Ptr diskObj = new juce::DynamicObject();
+            diskObj->setProperty ("path", diskPath);
+            if (s1000Disk != nullptr)
+            {
+                diskObj->setProperty ("mounted",    true);
+                diskObj->setProperty ("kind",       s1000Disk->getMediaKind() == s1000::Disk::MediaKind::HardDiskOrIso ? "SCSI" : "FLOPPY");
+                diskObj->setProperty ("activePart", s1000PartIdx);
+                diskObj->setProperty ("activeVol",  s1000VolIdx);
+                juce::Array<juce::var> partsArr;
+                for (const auto& part : s1000Disk->getPartitions())
+                {
+                    juce::DynamicObject::Ptr pObj = new juce::DynamicObject();
+                    pObj->setProperty ("letter", juce::String::charToString (part.letter));
+                    pObj->setProperty ("blocks", part.blockCount);
+                    juce::Array<juce::var> volsArr;
+                    for (const auto& vol : part.volumes)
+                    {
+                        juce::DynamicObject::Ptr vObj = new juce::DynamicObject();
+                        vObj->setProperty ("name", juce::String (vol.name));
+                        juce::Array<juce::var> filesArr;
+                        for (const auto& f : vol.files)
+                        {
+                            juce::DynamicObject::Ptr fObj = new juce::DynamicObject();
+                            fObj->setProperty ("name",  juce::String (f.name));
+                            fObj->setProperty ("type",  juce::String::charToString (f.type));
+                            fObj->setProperty ("bytes", f.length);
+                            filesArr.add (juce::var (fObj.get()));
+                        }
+                        vObj->setProperty ("files", filesArr);
+                        volsArr.add (juce::var (vObj.get()));
+                    }
+                    pObj->setProperty ("volumes", volsArr);
+                    partsArr.add (juce::var (pObj.get()));
+                }
+                diskObj->setProperty ("partitions", partsArr);
+            }
+            else if (disk != nullptr)
+            {
+                diskObj->setProperty ("mounted",    true);
+                diskObj->setProperty ("kind",       "FLOPPY");
+                diskObj->setProperty ("activePart", 0);
+                diskObj->setProperty ("activeVol",  0);
+                juce::Array<juce::var> filesArr;
+                for (const auto& e : disk->getEntries())
+                {
+                    juce::DynamicObject::Ptr fObj = new juce::DynamicObject();
+                    fObj->setProperty ("name",  juce::String (e.name));
+                    fObj->setProperty ("type",  e.type == 'P' ? "p" : "s");
+                    fObj->setProperty ("bytes", e.length);
+                    filesArr.add (juce::var (fObj.get()));
+                }
+                juce::DynamicObject::Ptr vObj = new juce::DynamicObject();
+                vObj->setProperty ("name",  juce::String (disk->getName()));
+                vObj->setProperty ("files", filesArr);
+                juce::Array<juce::var> volsArr; volsArr.add (juce::var (vObj.get()));
+                juce::DynamicObject::Ptr pObj = new juce::DynamicObject();
+                pObj->setProperty ("letter",  "A");
+                pObj->setProperty ("blocks",  800);
+                pObj->setProperty ("volumes", volsArr);
+                juce::Array<juce::var> partsArr; partsArr.add (juce::var (pObj.get()));
+                diskObj->setProperty ("partitions", partsArr);
+            }
+            else
+            {
+                diskObj->setProperty ("mounted", false);
+            }
+            root->setProperty ("disk", juce::var (diskObj.get()));
+            writeJsonReply (juce::var (root.get()));
+            return;
+        }
+
+        case mesa::scsi::Opcode::GetSamplePcm:
+        {
+            if (len < 2 || data == nullptr) return;
+            const uint16_t idx = akai::sysex::rdLe16 (data);
+            if (idx >= residentSamples.size() || residentSamples[idx] == nullptr) return;
+            const auto& s = *residentSamples[idx];
+
+            const uint32_t frames   = static_cast<uint32_t> (s.audio.size());
+            const bool     stereo   = ! s.audioR.empty() && s.audioR.size() == s.audio.size();
+            const uint16_t channels = stereo ? 2u : 1u;
+            const uint32_t rate     = static_cast<uint32_t> (std::max (4000, s.sourceRate));
+            const double   rootP    = s.rootPitch;
+            const uint32_t pFrom    = static_cast<uint32_t> (std::max (0, s.playFrom));
+            const uint32_t pTo      = static_cast<uint32_t> (std::max (0, s.playEnd()));
+            const uint32_t lFrom    = static_cast<uint32_t> (std::max (0, s.loopFrom));
+            const uint32_t lTo      = static_cast<uint32_t> (std::max (0, s.loopTo));
+            const uint8_t  flags    = static_cast<uint8_t> ((s.loops ? 1u : 0u) | (s.alternates ? 2u : 0u));
+
+            // 56-byte fixed header + planar int16 LE channels
+            reply.assign (56u + static_cast<size_t> (frames) * channels * 2u, 0);
+            akai::sysex::wrLe32 (reply.data() + 0,  frames);
+            akai::sysex::wrLe16 (reply.data() + 4,  channels);
+            akai::sysex::wrLe16 (reply.data() + 6,  idx);
+            akai::sysex::wrLe32 (reply.data() + 8,  rate);
+            std::memcpy (reply.data() + 12, &rootP, 8);
+            akai::sysex::wrLe32 (reply.data() + 20, pFrom);
+            akai::sysex::wrLe32 (reply.data() + 24, pTo);
+            akai::sysex::wrLe32 (reply.data() + 28, lFrom);
+            akai::sysex::wrLe32 (reply.data() + 32, lTo);
+            reply[36] = flags;
+            std::memset (reply.data() + 40, 0, 16);
+            std::memcpy (reply.data() + 40, s.name.data(), std::min<size_t> (15, s.name.size()));
+
+            auto encodeCh = [&] (const std::vector<float>& ch, size_t byteOff)
+            {
+                for (uint32_t i = 0; i < frames; ++i)
+                {
+                    const float v = std::max (-1.0f, std::min (1.0f, ch[i]));
+                    const int16_t w = static_cast<int16_t> (std::lround (v * 32767.0f));
+                    akai::sysex::wrLe16 (reply.data() + byteOff + i * 2u, static_cast<uint16_t> (w));
+                }
+            };
+            encodeCh (s.audio, 56u);
+            if (stereo)
+                encodeCh (s.audioR, 56u + static_cast<size_t> (frames) * 2u);
+            return;
+        }
+
+        case mesa::scsi::Opcode::PutSamplePcm:
+        {
+            if (len < 56 || data == nullptr) { reply = { 1 }; return; }
+            const uint32_t frames   = akai::sysex::rdLe32 (data + 0);
+            const uint16_t channels = akai::sysex::rdLe16 (data + 4);
+            const uint16_t idx      = akai::sysex::rdLe16 (data + 6);
+            const uint32_t rate     = akai::sysex::rdLe32 (data + 8);
+            double rootP = 60.0;
+            std::memcpy (&rootP, data + 12, 8);
+            const uint32_t pFrom    = akai::sysex::rdLe32 (data + 20);
+            const uint32_t pTo      = akai::sysex::rdLe32 (data + 24);
+            const uint32_t lFrom    = akai::sysex::rdLe32 (data + 28);
+            const uint32_t lTo      = akai::sysex::rdLe32 (data + 32);
+            const uint8_t  flags    = data[36];
+            char rawName[17] {};
+            std::memcpy (rawName, data + 40, 16);
+
+            if (channels < 1 || channels > 2 || frames > 48000u * 120u
+                || len < 56u + static_cast<size_t> (frames) * channels * 2u)
+            {
+                reply = { 1 };
+                return;
+            }
+
+            auto snd = std::make_shared<s950::Sound>();
+            snd->name       = std::string (rawName);
+            if (snd->name.empty()) snd->name = "SAMPLE";
+            snd->sourceRate = static_cast<int> (std::max (4000u, std::min (96000u, rate)));
+            snd->rootPitch  = std::max (0.0, std::min (127.0, rootP));
+            snd->playFrom   = static_cast<int> (std::min (pFrom, frames));
+            snd->playTo     = (pTo == 0 || pTo >= frames) ? 0 : static_cast<int> (pTo);
+            snd->loopFrom   = static_cast<int> (std::min (lFrom, frames));
+            snd->loopTo     = static_cast<int> (std::min (lTo, frames));
+            snd->loops      = (flags & 1u) != 0u;
+            snd->alternates = (flags & 2u) != 0u;
+            snd->fingerprint = static_cast<unsigned long long> (juce::Time::getHighResolutionTicks());
+
+            snd->audio.resize (frames);
+            for (uint32_t i = 0; i < frames; ++i)
+                snd->audio[i] = static_cast<float> (static_cast<int16_t> (akai::sysex::rdLe16 (data + 56u + i * 2u))) / 32768.0f;
+            if (channels == 2)
+            {
+                const size_t rOff = 56u + static_cast<size_t> (frames) * 2u;
+                snd->audioR.resize (frames);
+                for (uint32_t i = 0; i < frames; ++i)
+                    snd->audioR[i] = static_cast<float> (static_cast<int16_t> (akai::sysex::rdLe16 (data + rOff + i * 2u))) / 32768.0f;
+            }
+
+            s950::SoundPtr oldSnd;
+            if (idx < residentSamples.size())
+            {
+                oldSnd = residentSamples[idx];
+                residentSamples[idx] = snd;
+            }
+            else
+            {
+                int match = -1;
+                for (size_t i = 0; i < residentSamples.size(); ++i)
+                    if (residentSamples[i] != nullptr && akai::sysex::trimUpper (residentSamples[i]->name) == akai::sysex::trimUpper (snd->name))
+                    { match = static_cast<int> (i); break; }
+                if (match >= 0)
+                {
+                    oldSnd = residentSamples[static_cast<size_t> (match)];
+                    residentSamples[static_cast<size_t> (match)] = snd;
+                }
+                else
+                {
+                    residentSamples.push_back (snd);
+                }
+            }
+
+            auto rebind = [&] (s950::PatchPtr& patPtr)
+            {
+                if (patPtr == nullptr) return;
+                bool hit = false;
+                for (const auto& kg : patPtr->keygroups)
+                    if (kg.sound == oldSnd || (kg.sound != nullptr && akai::sysex::trimUpper (kg.sound->name) == akai::sysex::trimUpper (snd->name)))
+                    { hit = true; break; }
+                if (! hit) return;
+                auto copy = std::make_shared<s950::Patch> (*patPtr);
+                for (auto& kg : copy->keygroups)
+                    if (kg.sound == oldSnd || (kg.sound != nullptr && akai::sysex::trimUpper (kg.sound->name) == akai::sysex::trimUpper (snd->name)))
+                        kg.sound = snd;
+                patPtr = copy;
+            };
+            for (auto& pr : residentPrograms) rebind (pr);
+            rebind (patch);
+            lastSyncedPatchPtr = patch.get();
+            sendPatch();
+            ++editRevision;
+            reply = { 0 };
+            return;
+        }
+
+        case mesa::scsi::Opcode::SamplerAction:
+        {
+            const auto cmdText = juce::String::fromUTF8 (reinterpret_cast<const char*> (data), static_cast<int> (len));
+            const auto parsed  = juce::JSON::parse (cmdText);
+            auto* obj          = parsed.getDynamicObject();
+            juce::DynamicObject::Ptr res = new juce::DynamicObject();
+            if (obj == nullptr)
+            {
+                res->setProperty ("ok", false);
+                writeJsonReply (juce::var (res.get()));
+                return;
+            }
+
+            const juce::String action = obj->getProperty ("action").toString();
+            bool ok = false;
+            juce::String err;
+
+            if (action == "select_program")
+            {
+                const int idx = static_cast<int> (obj->getProperty ("index"));
+                if (idx >= 0 && idx < static_cast<int> (residentPrograms.size()) && residentPrograms[static_cast<size_t> (idx)] != nullptr)
+                {
+                    activeResidentProgram = idx;
+                    if (disk != nullptr && idx < programNames.size())
+                        selectedProgram = idx;
+                    patch = residentPrograms[static_cast<size_t> (idx)];
+                    lastSyncedPatchPtr = patch.get();
+                    sendPatch();
+                    ++editRevision;
+                    ok = true;
+                }
+            }
+            else if (action == "new_program")
+            {
+                auto fresh = std::make_shared<s950::Patch>();
+                const juce::String nm = obj->getProperty ("name").toString().trim().toUpperCase().substring (0, 12);
+                fresh->name = nm.isEmpty() ? "NEW PROGRAM" : nm.toStdString();
+                fresh->defaultPolyphony = (activeModelName == "s1000") ? 16 : 8;
+                fresh->filterTopology   = (activeModelName == "s1000") ? s950::FilterTopology::Digital18dB : s950::FilterTopology::Analog36dB;
+                s950::KeygroupPatch kg;
+                kg.keygroupIndex = 0;
+                kg.lowKey        = 24;
+                kg.highKey       = 127;
+                kg.zoneFilter    = 99;
+                if (! residentSamples.empty())
+                    kg.sound = residentSamples[0];
+                fresh->keygroups.push_back (std::move (kg));
+                residentPrograms.push_back (fresh);
+                activeResidentProgram = static_cast<int> (residentPrograms.size()) - 1;
+                patch = fresh;
+                lastSyncedPatchPtr = patch.get();
+                sendPatch();
+                ++editRevision;
+                ok = true;
+            }
+            else if (action == "duplicate_program")
+            {
+                const int idx = juce::jlimit (0, std::max (0, static_cast<int> (residentPrograms.size()) - 1),
+                                              static_cast<int> (obj->getProperty ("index")));
+                if (idx < static_cast<int> (residentPrograms.size()) && residentPrograms[static_cast<size_t> (idx)] != nullptr)
+                {
+                    auto copy = std::make_shared<s950::Patch> (*residentPrograms[static_cast<size_t> (idx)]);
+                    const juce::String nm = obj->getProperty ("name").toString().trim().toUpperCase().substring (0, 12);
+                    copy->name = nm.isNotEmpty() ? nm.toStdString() : (copy->name.substr (0, 9) + " CP");
+                    residentPrograms.push_back (copy);
+                    activeResidentProgram = static_cast<int> (residentPrograms.size()) - 1;
+                    patch = copy;
+                    lastSyncedPatchPtr = patch.get();
+                    sendPatch();
+                    ++editRevision;
+                    ok = true;
+                }
+            }
+            else if (action == "rename_program")
+            {
+                const int idx = juce::jlimit (0, std::max (0, static_cast<int> (residentPrograms.size()) - 1),
+                                              static_cast<int> (obj->getProperty ("index")));
+                const juce::String nm = obj->getProperty ("name").toString().trim().toUpperCase().substring (0, 12);
+                if (! nm.isEmpty() && idx < static_cast<int> (residentPrograms.size()) && residentPrograms[static_cast<size_t> (idx)] != nullptr)
+                {
+                    auto copy = std::make_shared<s950::Patch> (*residentPrograms[static_cast<size_t> (idx)]);
+                    copy->name = nm.toStdString();
+                    residentPrograms[static_cast<size_t> (idx)] = copy;
+                    if (idx == activeResidentProgram)
+                    {
+                        patch = copy;
+                        lastSyncedPatchPtr = patch.get();
+                        sendPatch();
+                    }
+                    ++editRevision;
+                    ok = true;
+                }
+            }
+            else if (action == "duplicate_keygroup")
+            {
+                if (patch != nullptr && ! patch->keygroups.empty() && patch->keygroups.size() < 99)
+                {
+                    const int idx = juce::jlimit (0, static_cast<int> (patch->keygroups.size()) - 1,
+                                                  static_cast<int> (obj->getProperty ("index")));
+                    auto copy = std::make_shared<s950::Patch> (*patch);
+                    auto dup  = copy->keygroups[static_cast<size_t> (idx)];
+                    dup.keygroupIndex = static_cast<int> (copy->keygroups.size());
+                    copy->keygroups.push_back (std::move (dup));
+                    patch = copy;
+                    if (activeResidentProgram >= 0 && activeResidentProgram < static_cast<int> (residentPrograms.size()))
+                        residentPrograms[static_cast<size_t> (activeResidentProgram)] = patch;
+                    lastSyncedPatchPtr = patch.get();
+                    sendPatch();
+                    ++editRevision;
+                    ok = true;
+                }
+            }
+            else if (action == "load_disk_image")
+            {
+                const juce::File f (obj->getProperty ("path").toString());
+                if (f.existsAsFile())
+                {
+                    const auto ext = f.getFileExtension().toLowerCase();
+                    if (ext == ".json")     ok = loadJsonFile (f, err);
+                    else if (ext == ".wav") ok = importWavFile (f, err);
+                    else if (ext == ".iso" || ext == ".hda" || ext == ".bin")
+                        ok = loadS1000Disk (f, err);
+                    else
+                        ok = loadS1000Disk (f, err) || loadDisk (f, err);
+                    syncResidentBank();
+                }
+                else
+                {
+                    err = "File not found";
+                }
+            }
+            else if (action == "load_disk_item")
+            {
+                const int pIdx = static_cast<int> (obj->getProperty ("part"));
+                const int vIdx = static_cast<int> (obj->getProperty ("vol"));
+                const std::string itemName = akai::sysex::trimUpper (obj->getProperty ("name").toString().toStdString());
+                const juce::String itemType = obj->getProperty ("type").toString();
+
+                if (s1000Disk != nullptr && pIdx >= 0 && pIdx < static_cast<int> (s1000Disk->getPartitions().size()))
+                {
+                    const auto& part = s1000Disk->getPartitions()[static_cast<size_t> (pIdx)];
+                    if (vIdx >= 0 && vIdx < static_cast<int> (part.volumes.size()))
+                    {
+                        s1000PartIdx = pIdx;
+                        s1000VolIdx  = vIdx;
+                        const auto& vol = part.volumes[static_cast<size_t> (vIdx)];
+                        for (const auto& fe : vol.files)
+                        {
+                            if (akai::sysex::trimUpper (fe.name) != itemName) continue;
+                            if (itemType == "p" && fe.type == 'p')
+                            {
+                                if (auto built = s1000Disk->buildPatch (pIdx, vIdx, fe))
+                                {
+                                    for (const auto& kg : built->keygroups)
+                                    {
+                                        if (kg.sound == nullptr) continue;
+                                        bool seen = false;
+                                        for (const auto& s : residentSamples)
+                                            if (s != nullptr && akai::sysex::trimUpper (s->name) == akai::sysex::trimUpper (kg.sound->name))
+                                            { seen = true; break; }
+                                        if (! seen) residentSamples.push_back (kg.sound);
+                                    }
+                                    residentPrograms.push_back (built);
+                                    activeResidentProgram = static_cast<int> (residentPrograms.size()) - 1;
+                                    patch = built;
+                                    lastSyncedPatchPtr = patch.get();
+                                    sendPatch();
+                                    ++editRevision;
+                                    ok = true;
+                                    break;
+                                }
+                            }
+                            else if (itemType == "s" && fe.type == 's')
+                            {
+                                const auto words = s1000Disk->sampleWords16 (pIdx, fe);
+                                if (! words.empty())
+                                {
+                                    auto s = std::make_shared<s950::Sound>();
+                                    s->name       = fe.name;
+                                    s->sourceRate = fe.sampleHeader.valid ? fe.sampleHeader.sampleRate : 44100;
+                                    s->rootPitch  = fe.sampleHeader.valid ? static_cast<double> (fe.sampleHeader.rootPitch) : 60.0;
+                                    s->audio.resize (words.size());
+                                    for (size_t i = 0; i < words.size(); ++i)
+                                        s->audio[i] = static_cast<float> (words[i]) / 32768.0f;
+                                    if (fe.sampleHeader.valid && fe.sampleHeader.activeLoops > 0 && fe.sampleHeader.playType <= 1)
+                                    {
+                                        const auto& lp = fe.sampleHeader.loops[static_cast<size_t> (fe.sampleHeader.firstLoop)];
+                                        if (lp.length > 0 && lp.loopAt <= s->audio.size())
+                                        {
+                                            s->loops    = true;
+                                            s->loopTo   = static_cast<int> (lp.loopAt);
+                                            s->loopFrom = std::max (0, s->loopTo - static_cast<int> (lp.length));
+                                        }
+                                    }
+                                    residentSamples.push_back (s);
+                                    ++editRevision;
+                                    ok = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            else if (action == "save_program_json")
+            {
+                const juce::File f (obj->getProperty ("path").toString());
+                ok = saveJsonFile (f, err);
+            }
+            else if (action == "set_model")
+            {
+                setActiveModelName (obj->getProperty ("model").toString());
+                ok = true;
+            }
+            else if (action == "arm_record")
+            {
+                recordSetup.bandwidthHz = static_cast<int> (obj->getProperty ("rate")) >= 30000 ? 20000 : 10000;
+                recordSetup.stereo      = static_cast<bool> (obj->getProperty ("stereo"));
+                recordSetup.seconds     = juce::jlimit (0.25, kMaxRecordSeconds, static_cast<double> (obj->getProperty ("seconds")));
+                recordSetup.fromOutput  = static_cast<bool> (obj->getProperty ("resample"));
+                recordSetup.start       = s950::Recorder::AtOnce;
+                err = armRecording();
+                ok  = err.isEmpty();
+            }
+            else if (action == "stop_record")
+            {
+                stopRecording();
+                ok = true;
+            }
+
+            res->setProperty ("ok", ok);
+            if (err.isNotEmpty()) res->setProperty ("error", err);
+            writeJsonReply (juce::var (res.get()));
+            return;
+        }
+    }
+}
+
+void VirtualS950Processor::launchMesaCompanion()
+{
+    if (! mesaScsiServer.isRunning())
+        mesaScsiServer.start (juce::AudioProcessor::getWrapperTypeDescription (wrapperType), this);
+
+    const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+    // Walk up from Contents/MacOS/Atlantis to find sibling MESA.app in build tree or /Applications
+    const juce::File bundleDir = exe.getParentDirectory().getParentDirectory().getParentDirectory();
+    const juce::File candidates[] = {
+        bundleDir.getSiblingFile ("MESA.app"),
+        bundleDir.getParentDirectory().getSiblingFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("MESA.app"),
+        bundleDir.getParentDirectory().getSiblingFile ("AtlantisMESA_artefacts").getChildFile ("Debug").getChildFile ("MESA.app"),
+        bundleDir.getParentDirectory().getParentDirectory().getChildFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("MESA.app"),
+        juce::File ("/Applications/MESA.app")
+    };
+
+    for (const auto& app : candidates)
+    {
+        const auto bin = app.getChildFile ("Contents/MacOS/MESA");
+        if (bin.existsAsFile())
+        {
+            juce::ChildProcess proc;
+            juce::StringArray args { "/usr/bin/open", "-a", app.getFullPathName(), "--args",
+                                     "--scsi-port", juce::String (mesaScsiServer.getPort()) };
+            proc.start (args);
+            return;
+        }
+    }
 }
 
 // -------------------------------------------------------------------------- the hook

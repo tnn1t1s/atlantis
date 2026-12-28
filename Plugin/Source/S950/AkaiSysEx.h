@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -79,6 +80,45 @@ namespace akai::sysex
             out[i] = static_cast<uint8_t> (lo | (hi << 4));
         }
         return true;
+    }
+
+    inline void wrLe16 (uint8_t* dst, uint16_t v)
+    {
+        dst[0] = static_cast<uint8_t> (v & 0xFFu);
+        dst[1] = static_cast<uint8_t> ((v >> 8) & 0xFFu);
+    }
+
+    inline void wrLe32 (uint8_t* dst, uint32_t v)
+    {
+        dst[0] = static_cast<uint8_t> (v & 0xFFu);
+        dst[1] = static_cast<uint8_t> ((v >> 8) & 0xFFu);
+        dst[2] = static_cast<uint8_t> ((v >> 16) & 0xFFu);
+        dst[3] = static_cast<uint8_t> ((v >> 24) & 0xFFu);
+    }
+
+    inline uint16_t rdLe16 (const uint8_t* src)
+    {
+        return static_cast<uint16_t> (src[0])
+             | static_cast<uint16_t> (static_cast<uint16_t> (src[1]) << 8);
+    }
+
+    inline uint32_t rdLe32 (const uint8_t* src)
+    {
+        return static_cast<uint32_t> (src[0])
+             | (static_cast<uint32_t> (src[1]) << 8)
+             | (static_cast<uint32_t> (src[2]) << 16)
+             | (static_cast<uint32_t> (src[3]) << 24);
+    }
+
+    inline std::string trimUpper (const std::string& s)
+    {
+        std::string r;
+        r.reserve (s.size());
+        for (unsigned char c : s)
+            r.push_back (static_cast<char> (std::toupper (c)));
+        while (! r.empty() && r.back() == ' ')
+            r.pop_back();
+        return r;
     }
 
     /// Build a complete Akai SysEx frame: F0 47 cc ff model [payload...] F7
@@ -160,21 +200,160 @@ namespace akai::sysex
         return buildFrame (exCh, S950_KDATA, ModelS950, payload);
     }
 
+    /// Encode a 150-byte S1000 Program Header from an Atlantis Patch.
+    inline void encodeS1000ProgramHeader (const s950::Patch& pat, int progIdx, int midiBaseCh, bool midiOmni,
+                                          int bendRange, int softPedalVol, int masterTranspose,
+                                          std::array<uint8_t, 150>& hdr)
+    {
+        hdr.fill (0);
+        hdr[0] = 1; // PRIDENT
+        s1000::Disk::encodeAkaii (pat.name, hdr.data() + 3, 12);
+        hdr[15] = static_cast<uint8_t> (std::max (0, std::min (127, progIdx)));
+        hdr[16] = midiOmni ? 0xFFu : static_cast<uint8_t> (std::max (0, std::min (15, midiBaseCh - 1)));
+        const uint8_t polyMinus1 = static_cast<uint8_t> (std::max (0, std::min (15, pat.defaultPolyphony - 1)));
+        hdr[17] = polyMinus1;
+        hdr[18] = polyMinus1;
+        hdr[19] = 21;
+        hdr[20] = 127;
+        hdr[22] = 0xFFu; // Stereo L+R
+        hdr[23] = 99;    // Stereo level
+        hdr[27] = 80;    // Program loudness default
+        if (! pat.keygroups.empty())
+        {
+            const auto& kg0 = pat.keygroups[0];
+            if (kg0.outputPort >= 1 && kg0.outputPort <= 8)
+                hdr[22] = static_cast<uint8_t> (kg0.outputPort - 1);
+            const int8_t panVal = kg0.usePan
+                                    ? static_cast<int8_t> (std::max (-50L, std::min (50L, std::lround (kg0.pan * 50.0f))))
+                                    : 0;
+            hdr[24] = static_cast<uint8_t> (panVal);
+            hdr[26] = static_cast<uint8_t> (panVal);
+            hdr[25] = static_cast<uint8_t> (std::max (0, std::min (99, 50 + kg0.zoneLoudness)));
+            hdr[27] = hdr[25];
+            hdr[28] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50, std::min (50, kg0.velToLoudness))));
+            hdr[29] = static_cast<uint8_t> (std::max (0, std::min (99, kg0.lfoRate)));
+            hdr[30] = static_cast<uint8_t> (std::max (0, std::min (99, kg0.lfoDepth)));
+            hdr[31] = static_cast<uint8_t> (std::max (0, std::min (99, kg0.lfoDelay)));
+            hdr[33] = hdr[29];
+            hdr[34] = hdr[30];
+            hdr[35] = hdr[31];
+            hdr[36] = static_cast<uint8_t> (std::max (0, std::min (99, kg0.lfoModwheelDepth)));
+            hdr[37] = static_cast<uint8_t> (std::max (0, std::min (99, kg0.lfoAftertouchDepth)));
+            hdr[59] = kg0.lfoDesync ? 1u : 0u;
+            hdr[73] = static_cast<uint8_t> (std::max (0, std::min (99, kg0.panLfoRate)));
+            hdr[74] = static_cast<uint8_t> (std::max (0, std::min (99, kg0.panLfoDepth)));
+            hdr[75] = static_cast<uint8_t> (std::max (0, std::min (99, kg0.panLfoDelay)));
+        }
+        hdr[39] = static_cast<uint8_t> (std::max (0, std::min (24, bendRange)));
+        hdr[41] = pat.positionalCrossfade ? 1u : 0u;
+        hdr[42] = static_cast<uint8_t> (std::min<size_t> (99, pat.keygroups.size()));
+        hdr[56] = pat.positionalCrossfade ? 1u : 0u;
+        hdr[62] = static_cast<uint8_t> (std::max (0, std::min (99, softPedalVol)));
+        hdr[76] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50, std::min (50, masterTranspose))));
+    }
+
+    /// Encode a 150-byte S1000 Keygroup Header from a KeygroupPatch.
+    inline void encodeS1000KeygroupHeader (const s950::KeygroupPatch& kg, std::array<uint8_t, 150>& hdr)
+    {
+        hdr.fill (0);
+        hdr[0] = 2; // KIDENT
+        hdr[3] = static_cast<uint8_t> (std::max (0, std::min (127, kg.lowKey)));
+        hdr[4] = static_cast<uint8_t> (std::max (0, std::min (127, kg.highKey)));
+        {
+            const double whole = std::floor (kg.zoneTranspose);
+            hdr[5] = static_cast<uint8_t> (std::min (255L, std::max (0L, std::lround ((kg.zoneTranspose - whole) * 256.0))));
+            hdr[6] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50.0, std::min (50.0, whole))));
+        }
+        hdr[7]  = static_cast<uint8_t> (std::max (0, std::min (99, kg.zoneFilter)));
+        hdr[8]  = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50, std::min (50, kg.keyToFilter))));
+        hdr[9]  = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50, std::min (50, kg.velToFilter))));
+        hdr[11] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50, std::min (50, kg.vcfAmount))));
+        hdr[12] = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcaAttack)));
+        hdr[13] = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcaDecay)));
+        hdr[14] = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcaSustain)));
+        hdr[15] = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcaRelease)));
+        hdr[16] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50, std::min (50, kg.velToAttack))));
+        hdr[17] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50, std::min (50, kg.velToRelease))));
+        hdr[18] = kg.velocityReleaseOn ? 1u : 0u;
+        hdr[20] = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcfAttack)));
+        hdr[21] = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcfDecay)));
+        hdr[22] = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcfSustain)));
+        hdr[23] = static_cast<uint8_t> (std::max (0, std::min (99, kg.vcfRelease)));
+        hdr[28] = hdr[11];
+        hdr[29] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50, std::min (50, kg.env2ToPitch))));
+        hdr[30] = kg.velocityCrossfade ? 1u : 0u;
+        hdr[33] = hdr[29];
+
+        // Zone 1 (bytes 34..57) + mark inactive Zones 2..4 with empty AKAII spaces and 0..0 vel
+        for (int z = 0; z < 4; ++z)
+            s1000::Disk::encodeAkaii ("", hdr.data() + 34 + z * 24, 12);
+        if (kg.sound != nullptr)
+            s1000::Disk::encodeAkaii (kg.sound->name, hdr.data() + 34, 12);
+        hdr[46] = static_cast<uint8_t> (std::max (0, std::min (127, kg.velocityFrom)));
+        hdr[47] = static_cast<uint8_t> (std::max (0, std::min (127, kg.velocityTo)));
+        hdr[50] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50, std::min (50, kg.zoneLoudness))));
+        hdr[51] = hdr[50];
+        const int8_t panVal = kg.usePan
+                                ? static_cast<int8_t> (std::max (-50L, std::min (50L, std::lround (kg.pan * 50.0f))))
+                                : 0;
+        hdr[52] = static_cast<uint8_t> (panVal);
+        hdr[53] = static_cast<uint8_t> (panVal);
+        hdr[54] = kg.oneShot ? 3u : 0u;
+
+        hdr[132] = kg.constantPitch ? 1u : 0u;
+        hdr[136] = static_cast<uint8_t> (std::max (0, std::min (10, kg.outputPort)));
+        hdr[142] = kg.velocityCrossfade ? 1u : 0u;
+        hdr[146] = (kg.chokeGroup <= 0) ? 0xFFu : static_cast<uint8_t> (std::min (31, kg.chokeGroup - 1));
+    }
+
+    /// Encode a 150-byte S1000 Sample Header from an Atlantis Sound.
+    inline void encodeS1000SampleHeader (const s950::Sound& s, std::array<uint8_t, 150>& hdr)
+    {
+        hdr.fill (0);
+        hdr[0] = 3; // SHIDENT
+        hdr[1] = (s.sourceRate < 30000) ? 0u : 1u;
+        const int rootInt = std::max (0, std::min (127, static_cast<int> (std::lround (std::floor (s.rootPitch + 0.5)))));
+        const int cents   = std::max (-50, std::min (50, static_cast<int> (std::lround ((static_cast<double> (rootInt) - s.rootPitch) * 100.0))));
+        hdr[2] = static_cast<uint8_t> (rootInt);
+        s1000::Disk::encodeAkaii (s.name, hdr.data() + 3, 12);
+        hdr[15] = static_cast<uint8_t> (0x80u | (! s.audioR.empty() ? 0x01u : 0x00u));
+        hdr[16] = s.loops ? 1u : 0u;
+        hdr[19] = ! s.loops ? 2u : (s.alternates ? 1u : 0u);
+        hdr[20] = static_cast<uint8_t> (static_cast<int8_t> (cents));
+
+        const uint32_t total  = static_cast<uint32_t> (s.audio.size());
+        const uint32_t startF = static_cast<uint32_t> (std::max (0, std::min (static_cast<int> (total), s.playFrom)));
+        const uint32_t endF   = static_cast<uint32_t> (std::max (0, std::min (static_cast<int> (total), s.playEnd())));
+        const uint32_t lpTo   = static_cast<uint32_t> (std::max (0, std::min (static_cast<int> (total), s.loopTo > 0 ? s.loopTo : static_cast<int> (total))));
+        const uint32_t lpFrom = static_cast<uint32_t> (std::max (0, std::min (static_cast<int> (lpTo), s.loopFrom)));
+        wrLe32 (hdr.data() + 26, total);
+        wrLe32 (hdr.data() + 30, startF);
+        wrLe32 (hdr.data() + 34, endF);
+        wrLe32 (hdr.data() + 38, lpTo);
+        wrLe32 (hdr.data() + 44, lpTo >= lpFrom ? (lpTo - lpFrom) : 0u);
+        wrLe16 (hdr.data() + 138, static_cast<uint16_t> (std::max (4000, std::min (65535, s.sourceRate))));
+    }
+
     /// Mutable sampler state view that AkaiSysEx operates on (works in both Processor and headless tests).
     struct SamplerState
     {
-        s950::PatchPtr*           patch           = nullptr;
-        std::vector<std::string>  programNames;
-        std::vector<std::string>  sampleNames;
-        int                       exclusiveChannel = 0;
-        int                       midiBaseChannel  = 1;
-        bool                      midiOmni         = true;
-        int                       masterTuneCents  = 0;
-        int                       masterTranspose  = 0;
-        int                       softPedalVol     = 20;
-        int                       bendRange        = 2;
-        bool                      patchMutated     = false;
-        bool                      programDeleted   = false;
+        s950::PatchPtr*                  patch            = nullptr;
+        std::vector<s950::PatchPtr>*     programs         = nullptr; // optional resident bank
+        int                              activeProgramIdx = 0;
+        std::vector<s950::SoundPtr>*     samples          = nullptr; // optional resident sample pool
+        std::vector<std::string>         programNames;
+        std::vector<std::string>         sampleNames;
+        int                              exclusiveChannel = 0;
+        int                              midiBaseChannel  = 1;
+        bool                             midiOmni         = true;
+        int                              masterTuneCents  = 0;
+        int                              masterTranspose  = 0;
+        int                              softPedalVol     = 20;
+        int                              bendRange        = 2;
+        bool                             patchMutated     = false;
+        bool                             programDeleted   = false;
+        int                              deletedProgramIdx = -1;
+        int                              deletedSampleIdx  = -1;
     };
 
     /// Lightweight audio-thread fast-path parse result (zero heap allocations).
@@ -322,7 +501,6 @@ namespace akai::sysex
         // Universal Non-Realtime MIDI Sample Dump Standard (SDS): F0 7E cc 01 ... F7
         if (p[0] == UniversalNonRT && n >= 19 && p[2] == 0x01)
         {
-            // Valid SDS Sample Dump Header (sample#, bits, period, length, loop start/end, loop type)
             reply = { 0xF0, UniversalNonRT, p[1], 0x7F, 0x00, 0xF7 }; // SDS ACK
             return true;
         }
@@ -337,6 +515,92 @@ namespace akai::sysex
             reply = buildFrame (static_cast<uint8_t> (st.exclusiveChannel), REPLY, model, { code });
         };
 
+        auto resolveProgramPtr = [&] (int progIdx) -> s950::PatchPtr*
+        {
+            if (st.programs != nullptr && ! st.programs->empty()
+                && progIdx >= 0 && progIdx < static_cast<int> (st.programs->size()))
+                return &(*st.programs)[static_cast<size_t> (progIdx)];
+            return st.patch;
+        };
+
+        auto syncActivePatch = [&] (int progIdx, const s950::PatchPtr& updated)
+        {
+            if (st.programs != nullptr && progIdx >= 0 && progIdx < static_cast<int> (st.programs->size()))
+            {
+                (*st.programs)[static_cast<size_t> (progIdx)] = updated;
+                if (progIdx == st.activeProgramIdx && st.patch != nullptr)
+                    *st.patch = updated;
+            }
+            else if (st.patch != nullptr)
+            {
+                *st.patch = updated;
+            }
+        };
+
+        auto collectSamples = [&] () -> std::vector<s950::SoundPtr>
+        {
+            if (st.samples != nullptr && ! st.samples->empty())
+                return *st.samples;
+            std::vector<s950::SoundPtr> list;
+            auto addFromPatch = [&] (const s950::PatchPtr& pat)
+            {
+                if (pat == nullptr) return;
+                for (const auto& kg : pat->keygroups)
+                {
+                    if (kg.sound == nullptr) continue;
+                    bool seen = false;
+                    for (const auto& existing : list)
+                        if (existing == kg.sound || trimUpper (existing->name) == trimUpper (kg.sound->name))
+                        { seen = true; break; }
+                    if (! seen) list.push_back (kg.sound);
+                }
+            };
+            if (st.programs != nullptr)
+                for (const auto& pr : *st.programs) addFromPatch (pr);
+            if (st.patch != nullptr)
+                addFromPatch (*st.patch);
+            return list;
+        };
+
+        auto findSampleByName = [&] (const std::string& wantName) -> s950::SoundPtr
+        {
+            const std::string key = trimUpper (wantName);
+            if (key.empty()) return nullptr;
+            for (const auto& s : collectSamples())
+                if (s != nullptr && trimUpper (s->name) == key)
+                    return s;
+            return nullptr;
+        };
+
+        auto replaceSampleEverywhere = [&] (const s950::SoundPtr& oldSnd, int sampIdx, const s950::SoundPtr& newSnd)
+        {
+            if (st.samples != nullptr)
+            {
+                if (sampIdx >= 0 && sampIdx < static_cast<int> (st.samples->size()))
+                    (*st.samples)[static_cast<size_t> (sampIdx)] = newSnd;
+                else
+                    st.samples->push_back (newSnd);
+            }
+            auto updateInPatch = [&] (s950::PatchPtr& patPtr)
+            {
+                if (patPtr == nullptr) return;
+                bool hit = false;
+                for (const auto& kg : patPtr->keygroups)
+                    if (kg.sound == oldSnd || (oldSnd != nullptr && kg.sound != nullptr && trimUpper (kg.sound->name) == trimUpper (oldSnd->name)))
+                    { hit = true; break; }
+                if (! hit) return;
+                auto copy = std::make_shared<s950::Patch> (*patPtr);
+                for (auto& kg : copy->keygroups)
+                    if (kg.sound == oldSnd || (oldSnd != nullptr && kg.sound != nullptr && trimUpper (kg.sound->name) == trimUpper (oldSnd->name)))
+                        kg.sound = newSnd;
+                patPtr = copy;
+            };
+            if (st.programs != nullptr)
+                for (auto& pr : *st.programs) updateInPatch (pr);
+            if (st.patch != nullptr)
+                updateInPatch (*st.patch);
+        };
+
         // ---- Akai S1000 SysEx (Model 48h) ----
         if (model == ModelS1000)
         {
@@ -347,8 +611,20 @@ namespace akai::sysex
             {
                 case RSTAT:
                 {
-                    // STAT (01h): OS v2.00 (2, 0), maxBlocks (8192), freeBlocks (4096), exCh
-                    std::vector<uint8_t> info = { 0x02, 0x00, 0x00, 0x20, 0x00, 0x10, static_cast<uint8_t> (st.exclusiveChannel) };
+                    // STAT (01h): OS v2.00 (2, 0), maxBlocks (8192 = 32MB), freeBlocks, exCh
+                    uint32_t usedBytes = 0;
+                    for (const auto& s : collectSamples())
+                        if (s != nullptr)
+                            usedBytes += static_cast<uint32_t> ((s->audio.size() + s->audioR.size()) * 2u);
+                    const uint16_t maxBlocks  = 8192; // 4 KB blocks => 32 MB S1000 max RAM
+                    const uint16_t usedBlocks = static_cast<uint16_t> (std::min<uint32_t> (maxBlocks, (usedBytes + 4095u) / 4096u));
+                    const uint16_t freeBlocks = static_cast<uint16_t> (maxBlocks - usedBlocks);
+                    std::vector<uint8_t> info = {
+                        0x02, 0x00,
+                        static_cast<uint8_t> (maxBlocks & 0xFF),  static_cast<uint8_t> ((maxBlocks >> 8) & 0xFF),
+                        static_cast<uint8_t> (freeBlocks & 0xFF), static_cast<uint8_t> ((freeBlocks >> 8) & 0xFF),
+                        static_cast<uint8_t> (st.exclusiveChannel)
+                    };
                     std::vector<uint8_t> nib;
                     encodeNibbles (info.data(), info.size(), nib);
                     reply = buildFrame (exCh, STAT, ModelS1000, nib);
@@ -356,11 +632,18 @@ namespace akai::sysex
                 }
                 case RPLIST:
                 {
+                    std::vector<std::string> names = st.programNames;
+                    if (names.empty() && st.programs != nullptr)
+                        for (const auto& pr : *st.programs)
+                            if (pr != nullptr) names.push_back (pr->name);
+                    if (names.empty() && st.patch != nullptr && *st.patch != nullptr)
+                        names.push_back ((*st.patch)->name);
+
                     std::vector<uint8_t> rawList;
-                    const uint16_t cnt = static_cast<uint16_t> (st.programNames.size());
+                    const uint16_t cnt = static_cast<uint16_t> (names.size());
                     rawList.push_back (static_cast<uint8_t> (cnt & 0xFF));
                     rawList.push_back (static_cast<uint8_t> ((cnt >> 8) & 0xFF));
-                    for (const auto& nm : st.programNames)
+                    for (const auto& nm : names)
                     {
                         uint8_t ak[12];
                         s1000::Disk::encodeAkaii (nm, ak, 12);
@@ -373,11 +656,16 @@ namespace akai::sysex
                 }
                 case RSLIST:
                 {
+                    std::vector<std::string> names = st.sampleNames;
+                    if (names.empty())
+                        for (const auto& s : collectSamples())
+                            if (s != nullptr) names.push_back (s->name);
+
                     std::vector<uint8_t> rawList;
-                    const uint16_t cnt = static_cast<uint16_t> (st.sampleNames.size());
+                    const uint16_t cnt = static_cast<uint16_t> (names.size());
                     rawList.push_back (static_cast<uint8_t> (cnt & 0xFF));
                     rawList.push_back (static_cast<uint8_t> ((cnt >> 8) & 0xFF));
-                    for (const auto& nm : st.sampleNames)
+                    for (const auto& nm : names)
                     {
                         uint8_t ak[12];
                         s1000::Disk::encodeAkaii (nm, ak, 12);
@@ -390,16 +678,12 @@ namespace akai::sysex
                 }
                 case RPDATA:
                 {
-                    std::vector<uint8_t> hdr (150, 0);
-                    hdr[0] = 1; // PRIDENT
-                    if (st.patch != nullptr && *st.patch != nullptr)
-                    {
-                        const auto& pat = **st.patch;
-                        s1000::Disk::encodeAkaii (pat.name, hdr.data() + 3, 12);
-                        hdr[18] = static_cast<uint8_t> (std::max (0, pat.defaultPolyphony - 1));
-                        hdr[42] = static_cast<uint8_t> (pat.keygroups.size());
-                        hdr[56] = pat.positionalCrossfade ? 1 : 0;
-                    }
+                    const int progIdx = (n >= 6) ? (static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7)) : 0;
+                    std::array<uint8_t, 150> hdr {};
+                    hdr[0] = 1;
+                    if (auto* patPtr = resolveProgramPtr (progIdx); patPtr != nullptr && *patPtr != nullptr)
+                        encodeS1000ProgramHeader (**patPtr, progIdx, st.midiBaseChannel, st.midiOmni,
+                                                  st.bendRange, st.softPedalVol, st.masterTranspose, hdr);
                     std::vector<uint8_t> pl = { n > 4 ? p[4] : uint8_t (0), n > 5 ? p[5] : uint8_t (0), 0, 0 };
                     encodeNibbles (hdr.data(), hdr.size(), pl);
                     reply = buildFrame (exCh, PDATA, ModelS1000, pl);
@@ -408,37 +692,97 @@ namespace akai::sysex
                 case PDATA:
                 {
                     if (n < 10) return false;
-                    const int off = static_cast<int> (p[6]) | (static_cast<int> (p[7]) << 7);
+                    const int progIdx = static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7);
+                    const int off     = static_cast<int> (p[6]) | (static_cast<int> (p[7]) << 7);
                     std::vector<uint8_t> decoded;
                     if (! decodeNibbles (p + 8, n - 8, decoded)) return false;
-                    if (st.patch != nullptr && *st.patch != nullptr)
+
+                    // If progIdx == programs.size() and full 150B header sent, create a new program
+                    if (st.programs != nullptr && progIdx == static_cast<int> (st.programs->size())
+                        && off == 0 && decoded.size() >= 150)
                     {
-                        auto copy = std::make_shared<s950::Patch> (**st.patch);
+                        auto fresh = std::make_shared<s950::Patch>();
+                        fresh->name = "NEW PROGRAM";
+                        fresh->defaultPolyphony = 16;
+                        fresh->filterTopology = s950::FilterTopology::Digital18dB;
+                        s950::KeygroupPatch kg;
+                        kg.keygroupIndex = 0;
+                        kg.lowKey = 24;
+                        kg.highKey = 127;
+                        if (auto samples = collectSamples(); ! samples.empty())
+                            kg.sound = samples[0];
+                        fresh->keygroups.push_back (kg);
+                        st.programs->push_back (fresh);
+                    }
+
+                    if (auto* patPtr = resolveProgramPtr (progIdx); patPtr != nullptr && *patPtr != nullptr)
+                    {
+                        auto copy = std::make_shared<s950::Patch> (**patPtr);
+                        std::array<uint8_t, 150> merged {};
+                        encodeS1000ProgramHeader (*copy, progIdx, st.midiBaseChannel, st.midiOmni,
+                                                  st.bendRange, st.softPedalVol, st.masterTranspose, merged);
+                        for (size_t i = 0; i < decoded.size(); ++i)
+                        {
+                            const int f = off + static_cast<int> (i);
+                            if (f >= 0 && f < 150) merged[static_cast<size_t> (f)] = decoded[i];
+                        }
+
+                        // Apply name if any byte in 3..14 was written
+                        if (off <= 14 && off + static_cast<int> (decoded.size()) > 3)
+                        {
+                            const std::string nm = s1000::Disk::decodeAkaii (merged.data() + 3, 12);
+                            if (! nm.empty()) copy->name = nm;
+                        }
+
                         for (size_t i = 0; i < decoded.size(); ++i)
                         {
                             const int f = off + static_cast<int> (i);
                             const uint8_t b = decoded[i];
-                            if (f == 18) copy->defaultPolyphony = std::max (1, std::min (16, static_cast<int> (b) + 1));
-                            else if (f == 26)
+                            if (f == 16)
+                            {
+                                if (b == 0xFF) st.midiOmni = true;
+                                else { st.midiOmni = false; st.midiBaseChannel = std::max (1, std::min (16, static_cast<int> (b) + 1)); }
+                            }
+                            else if (f == 17 || f == 18)
+                            {
+                                copy->defaultPolyphony = std::max (1, std::min (16, static_cast<int> (b) + 1));
+                            }
+                            else if (f == 22)
+                            {
+                                const int port = (b >= 8) ? 0 : (static_cast<int> (b) + 1);
+                                for (auto& kg : copy->keygroups) kg.outputPort = port;
+                            }
+                            else if (f == 24 || f == 26)
                             {
                                 const float pan = static_cast<float> (std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))))) / 50.0f;
                                 for (auto& kg : copy->keygroups) { kg.usePan = true; kg.pan = pan; }
                             }
-                            else if (f == 27)
+                            else if (f == 25 || f == 27)
                             {
                                 const int ld = std::max (-50, std::min (50, static_cast<int> (b) - 50));
                                 for (auto& kg : copy->keygroups) kg.zoneLoudness = ld;
                             }
-                            else if (f == 29) { for (auto& kg : copy->keygroups) kg.lfoRate  = std::min (99, static_cast<int> (b)); }
-                            else if (f == 30) { for (auto& kg : copy->keygroups) kg.lfoDepth = std::min (99, static_cast<int> (b)); }
-                            else if (f == 31) { for (auto& kg : copy->keygroups) kg.lfoDelay = std::min (99, static_cast<int> (b)); }
-                            else if (f == 51) { st.bendRange = std::min (12, static_cast<int> (b)); }
-                            else if (f == 56) { copy->positionalCrossfade = (b != 0); }
+                            else if (f == 28)
+                            {
+                                const int vl = std::max (-50, std::min (99, static_cast<int> (static_cast<int8_t> (b))));
+                                for (auto& kg : copy->keygroups) kg.velToLoudness = vl;
+                            }
+                            else if (f == 29 || f == 33) { for (auto& kg : copy->keygroups) kg.lfoRate  = std::min (99, static_cast<int> (b)); }
+                            else if (f == 30 || f == 34) { for (auto& kg : copy->keygroups) kg.lfoDepth = std::min (99, static_cast<int> (b)); }
+                            else if (f == 31 || f == 35) { for (auto& kg : copy->keygroups) kg.lfoDelay = std::min (99, static_cast<int> (b)); }
+                            else if (f == 36) { for (auto& kg : copy->keygroups) kg.lfoModwheelDepth   = std::min (99, static_cast<int> (b)); }
+                            else if (f == 37) { for (auto& kg : copy->keygroups) kg.lfoAftertouchDepth = std::min (99, static_cast<int> (b)); }
+                            else if (f == 39) { st.bendRange = std::min (24, static_cast<int> (b)); }
+                            else if (f == 51 && decoded.size() == 1 && off == 51) { st.bendRange = std::min (24, static_cast<int> (b)); }
+                            else if (f == 41 || f == 56) { copy->positionalCrossfade = (b != 0); }
+                            else if (f == 59) { for (auto& kg : copy->keygroups) kg.lfoDesync = (b != 0); }
+                            else if (f == 62) { st.softPedalVol = std::min (99, static_cast<int> (b)); }
                             else if (f == 73) { for (auto& kg : copy->keygroups) kg.panLfoRate  = std::min (99, static_cast<int> (b)); }
                             else if (f == 74) { for (auto& kg : copy->keygroups) kg.panLfoDepth = std::min (99, static_cast<int> (b)); }
                             else if (f == 75) { for (auto& kg : copy->keygroups) kg.panLfoDelay = std::min (99, static_cast<int> (b)); }
+                            else if (f == 76) { st.masterTranspose = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b)))); }
                         }
-                        *st.patch = copy;
+                        syncActivePatch (progIdx, copy);
                         st.patchMutated = true;
                     }
                     makeReply (0x00);
@@ -446,34 +790,14 @@ namespace akai::sysex
                 }
                 case RKDATA:
                 {
-                    const int kgIdx = n > 6 ? static_cast<int> (p[6]) : 0;
-                    std::vector<uint8_t> hdr (150, 0);
+                    const int progIdx = (n >= 6) ? (static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7)) : 0;
+                    const int kgIdx   = n > 6 ? static_cast<int> (p[6]) : 0;
+                    std::array<uint8_t, 150> hdr {};
                     hdr[0] = 2; // KIDENT
-                    if (st.patch != nullptr && *st.patch != nullptr && ! (*st.patch)->keygroups.empty())
+                    if (auto* patPtr = resolveProgramPtr (progIdx); patPtr != nullptr && *patPtr != nullptr && ! (*patPtr)->keygroups.empty())
                     {
-                        const int clamped = std::max (0, std::min (static_cast<int> ((*st.patch)->keygroups.size()) - 1, kgIdx));
-                        const auto& kg = (*st.patch)->keygroups[static_cast<size_t> (clamped)];
-                        hdr[3]  = static_cast<uint8_t> (kg.lowKey);
-                        hdr[4]  = static_cast<uint8_t> (kg.highKey);
-                        {
-                            // KGTUNO: the fraction of a semitone in 256ths, then whole semitones, signed
-                            const double whole = std::floor (kg.zoneTranspose);
-                            hdr[5] = static_cast<uint8_t> (std::min (255L, std::lround ((kg.zoneTranspose - whole) * 256.0)));
-                            hdr[6] = static_cast<uint8_t> (static_cast<int8_t> (std::max (-50.0, std::min (50.0, whole))));
-                        }
-                        hdr[7]  = static_cast<uint8_t> (kg.zoneFilter);
-                        hdr[8]  = static_cast<uint8_t> (static_cast<int8_t> (kg.keyToFilter));
-                        hdr[9]  = static_cast<uint8_t> (static_cast<int8_t> (kg.velToFilter));
-                        hdr[12] = static_cast<uint8_t> (kg.vcaAttack);
-                        hdr[13] = static_cast<uint8_t> (kg.vcaDecay);
-                        hdr[14] = static_cast<uint8_t> (kg.vcaSustain);
-                        hdr[15] = static_cast<uint8_t> (kg.vcaRelease);
-                        hdr[20] = static_cast<uint8_t> (kg.vcfAttack);
-                        hdr[21] = static_cast<uint8_t> (kg.vcfDecay);
-                        hdr[22] = static_cast<uint8_t> (kg.vcfSustain);
-                        hdr[23] = static_cast<uint8_t> (kg.vcfRelease);
-                        hdr[29] = static_cast<uint8_t> (static_cast<int8_t> (kg.env2ToPitch));
-                        hdr[30] = kg.velocityCrossfade ? 1 : 0;
+                        const int clamped = std::max (0, std::min (static_cast<int> ((*patPtr)->keygroups.size()) - 1, kgIdx));
+                        encodeS1000KeygroupHeader ((*patPtr)->keygroups[static_cast<size_t> (clamped)], hdr);
                     }
                     std::vector<uint8_t> pl = { n > 4 ? p[4] : uint8_t (0), n > 5 ? p[5] : uint8_t (0), static_cast<uint8_t> (kgIdx), 0, 0 };
                     encodeNibbles (hdr.data(), hdr.size(), pl);
@@ -483,15 +807,48 @@ namespace akai::sysex
                 case KDATA:
                 {
                     if (n < 11) return false;
-                    const int kgIdx = static_cast<int> (p[6]);
-                    const int off   = static_cast<int> (p[7]) | (static_cast<int> (p[8]) << 7);
+                    const int progIdx = static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7);
+                    const int kgIdx   = static_cast<int> (p[6]);
+                    const int off     = static_cast<int> (p[7]) | (static_cast<int> (p[8]) << 7);
                     std::vector<uint8_t> decoded;
                     if (! decodeNibbles (p + 9, n - 9, decoded)) return false;
-                    if (st.patch != nullptr && *st.patch != nullptr && ! (*st.patch)->keygroups.empty())
+
+                    if (auto* patPtr = resolveProgramPtr (progIdx); patPtr != nullptr && *patPtr != nullptr)
                     {
-                        auto copy = std::make_shared<s950::Patch> (**st.patch);
+                        auto copy = std::make_shared<s950::Patch> (**patPtr);
+                        if (copy->keygroups.empty())
+                        {
+                            s950::KeygroupPatch base;
+                            base.keygroupIndex = 0;
+                            copy->keygroups.push_back (base);
+                        }
+                        // Appending a new keygroup when kgIdx == current count (up to 99)
+                        if (kgIdx == static_cast<int> (copy->keygroups.size()) && kgIdx < 99)
+                        {
+                            auto appended = copy->keygroups.back();
+                            appended.keygroupIndex = kgIdx;
+                            copy->keygroups.push_back (std::move (appended));
+                        }
+
                         const int clamped = std::max (0, std::min (static_cast<int> (copy->keygroups.size()) - 1, kgIdx));
                         auto& kg = copy->keygroups[static_cast<size_t> (clamped)];
+
+                        std::array<uint8_t, 150> merged {};
+                        encodeS1000KeygroupHeader (kg, merged);
+                        for (size_t i = 0; i < decoded.size(); ++i)
+                        {
+                            const int f = off + static_cast<int> (i);
+                            if (f >= 0 && f < 150) merged[static_cast<size_t> (f)] = decoded[i];
+                        }
+
+                        // Resolve Zone 1 sample assignment if SNAME1 (34..45) was touched
+                        if (off <= 45 && off + static_cast<int> (decoded.size()) > 34)
+                        {
+                            const std::string sname = s1000::Disk::decodeAkaii (merged.data() + 34, 12);
+                            if (auto found = findSampleByName (sname))
+                                kg.sound = found;
+                        }
+
                         for (size_t i = 0; i < decoded.size(); ++i)
                         {
                             const int f = off + static_cast<int> (i);
@@ -504,21 +861,31 @@ namespace akai::sysex
                             else if (f == 7)  kg.zoneFilter        = std::min (99, static_cast<int> (b));
                             else if (f == 8)  kg.keyToFilter       = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
                             else if (f == 9)  kg.velToFilter       = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
+                            else if (f == 11) { kg.vcfAmount       = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b)))); kg.vcfWritten = true; }
                             else if (f == 12) kg.vcaAttack         = std::min (99, static_cast<int> (b));
                             else if (f == 13) kg.vcaDecay          = std::min (99, static_cast<int> (b));
                             else if (f == 14) kg.vcaSustain        = std::min (99, static_cast<int> (b));
                             else if (f == 15) kg.vcaRelease        = std::min (99, static_cast<int> (b));
+                            else if (f == 16) kg.velToAttack       = std::max (-50, std::min (99, static_cast<int> (static_cast<int8_t> (b))));
+                            else if (f == 17) kg.velToRelease      = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
+                            else if (f == 18) kg.velocityReleaseOn = (b != 0);
                             else if (f == 20) { kg.vcfAttack  = std::min (99, static_cast<int> (b)); kg.vcfWritten = true; }
                             else if (f == 21) { kg.vcfDecay   = std::min (99, static_cast<int> (b)); kg.vcfWritten = true; }
                             else if (f == 22) { kg.vcfSustain = std::min (99, static_cast<int> (b)); kg.vcfWritten = true; }
                             else if (f == 23) { kg.vcfRelease = std::min (99, static_cast<int> (b)); kg.vcfWritten = true; }
                             else if (f == 28) { kg.vcfAmount  = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b)))); kg.vcfWritten = true; }
-                            else if (f == 29) kg.env2ToPitch       = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
-                            else if (f == 30) kg.velocityCrossfade = (b != 0);
-                            else if (f == 51) kg.zoneLoudness      = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
-                            else if (f == 53) { kg.usePan = true; kg.pan = static_cast<float> (std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))))) / 50.0f; }
+                            else if (f == 29 || f == 33) kg.env2ToPitch = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
+                            else if (f == 30 || f == 142) kg.velocityCrossfade = (b != 0);
+                            else if (f == 46) kg.velocityFrom      = std::min (127, static_cast<int> (b));
+                            else if (f == 47) kg.velocityTo        = std::min (127, static_cast<int> (b));
+                            else if (f == 50 || f == 51) kg.zoneLoudness = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
+                            else if (f == 52 || f == 53) { kg.usePan = true; kg.pan = static_cast<float> (std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))))) / 50.0f; }
+                            else if (f == 54) kg.oneShot           = (b == 3);
+                            else if (f == 132) kg.constantPitch    = (b != 0);
+                            else if (f == 136) kg.outputPort       = (b >= 11) ? 0 : static_cast<int> (b);
+                            else if (f == 146) kg.chokeGroup       = (b == 0xFF || b >= 32) ? 0 : (static_cast<int> (b) + 1);
                         }
-                        *st.patch = copy;
+                        syncActivePatch (progIdx, copy);
                         st.patchMutated = true;
                     }
                     makeReply (0x00);
@@ -526,15 +893,15 @@ namespace akai::sysex
                 }
                 case RSDATA:
                 {
-                    std::vector<uint8_t> hdr (150, 0);
+                    const int sampIdx = (n >= 6) ? (static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7)) : 0;
+                    std::array<uint8_t, 150> hdr {};
                     hdr[0] = 3; // SHIDENT
-                    if (st.patch != nullptr && *st.patch != nullptr && ! (*st.patch)->keygroups.empty()
-                        && (*st.patch)->keygroups[0].sound != nullptr)
+                    const auto list = collectSamples();
+                    if (! list.empty())
                     {
-                        const auto& s = *(*st.patch)->keygroups[0].sound;
-                        hdr[2]  = static_cast<uint8_t> (std::lround (s.rootPitch));
-                        s1000::Disk::encodeAkaii (s.name, hdr.data() + 3, 12);
-                        hdr[19] = s.loops ? 0 : 2;
+                        const int clamped = std::max (0, std::min (static_cast<int> (list.size()) - 1, sampIdx));
+                        if (list[static_cast<size_t> (clamped)] != nullptr)
+                            encodeS1000SampleHeader (*list[static_cast<size_t> (clamped)], hdr);
                     }
                     std::vector<uint8_t> pl = { n > 4 ? p[4] : uint8_t (0), n > 5 ? p[5] : uint8_t (0), 0, 0 };
                     encodeNibbles (hdr.data(), hdr.size(), pl);
@@ -544,22 +911,148 @@ namespace akai::sysex
                 case SDATA:
                 {
                     if (n < 10) return false;
-                    const int off = static_cast<int> (p[6]) | (static_cast<int> (p[7]) << 7);
+                    const int sampIdx = static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7);
+                    const int off     = static_cast<int> (p[6]) | (static_cast<int> (p[7]) << 7);
                     std::vector<uint8_t> decoded;
                     if (! decodeNibbles (p + 8, n - 8, decoded)) return false;
-                    if (st.patch != nullptr && *st.patch != nullptr && ! (*st.patch)->keygroups.empty()
-                        && (*st.patch)->keygroups[0].sound != nullptr)
+
+                    auto list = collectSamples();
+                    s950::SoundPtr oldSnd;
+                    if (sampIdx >= 0 && sampIdx < static_cast<int> (list.size()))
+                        oldSnd = list[static_cast<size_t> (sampIdx)];
+                    else if (! list.empty() && st.samples == nullptr)
+                        oldSnd = list[0];
+
+                    auto nextSnd = oldSnd != nullptr ? std::make_shared<s950::Sound> (*oldSnd)
+                                                     : std::make_shared<s950::Sound>();
+                    if (oldSnd == nullptr)
                     {
-                        auto copy = std::make_shared<s950::Patch> (**st.patch);
-                        auto nextSnd = std::make_shared<s950::Sound> (*copy->keygroups[0].sound);
-                        for (size_t i = 0; i < decoded.size(); ++i)
+                        nextSnd->name = "NEW SAMPLE";
+                        nextSnd->sourceRate = 44100;
+                        nextSnd->rootPitch = 60.0;
+                    }
+
+                    std::array<uint8_t, 150> merged {};
+                    encodeS1000SampleHeader (*nextSnd, merged);
+                    for (size_t i = 0; i < decoded.size(); ++i)
+                    {
+                        const int f = off + static_cast<int> (i);
+                        if (f >= 0 && f < 150) merged[static_cast<size_t> (f)] = decoded[i];
+                    }
+
+                    if (off <= 14 && off + static_cast<int> (decoded.size()) > 3)
+                    {
+                        const std::string nm = s1000::Disk::decodeAkaii (merged.data() + 3, 12);
+                        if (! nm.empty()) nextSnd->name = nm;
+                    }
+                    if (off <= 20 && off + static_cast<int> (decoded.size()) > 2)
+                    {
+                        const int rootInt = std::min (127, static_cast<int> (merged[2]));
+                        const int cents   = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (merged[20]))));
+                        nextSnd->rootPitch = static_cast<double> (rootInt) - static_cast<double> (cents) * 0.01;
+                    }
+                    if (off <= 19 && off + static_cast<int> (decoded.size()) > 19)
+                    {
+                        const uint8_t pt = merged[19];
+                        nextSnd->loops      = (pt <= 1);
+                        nextSnd->alternates = (pt == 1);
+                    }
+                    const int total = static_cast<int> (nextSnd->audio.size());
+                    if (off <= 33 && off + static_cast<int> (decoded.size()) > 30)
+                        nextSnd->playFrom = std::max (0, std::min (total, static_cast<int> (rdLe32 (merged.data() + 30))));
+                    if (off <= 37 && off + static_cast<int> (decoded.size()) > 34)
+                    {
+                        const int ef = std::max (0, std::min (total, static_cast<int> (rdLe32 (merged.data() + 34))));
+                        nextSnd->playTo = (ef >= total) ? 0 : ef;
+                    }
+                    if (off <= 47 && off + static_cast<int> (decoded.size()) > 38)
+                    {
+                        const int lpAt  = std::max (0, std::min (total, static_cast<int> (rdLe32 (merged.data() + 38))));
+                        const int lpLen = std::max (0, std::min (lpAt,  static_cast<int> (rdLe32 (merged.data() + 44))));
+                        if (lpAt > 0)
                         {
-                            const int f = off + static_cast<int> (i);
-                            if (f == 2)  nextSnd->rootPitch = static_cast<double> (std::min (127, static_cast<int> (decoded[i])));
-                            if (f == 19) nextSnd->loops     = (decoded[i] <= 1);
+                            nextSnd->loopTo   = lpAt;
+                            nextSnd->loopFrom = lpAt - lpLen;
                         }
-                        copy->keygroups[0].sound = nextSnd;
-                        *st.patch = copy;
+                    }
+                    if (off <= 139 && off + static_cast<int> (decoded.size()) > 138)
+                    {
+                        const int sr = static_cast<int> (rdLe16 (merged.data() + 138));
+                        if (sr >= 4000) nextSnd->sourceRate = sr;
+                    }
+                    if (oldSnd == nullptr && off <= 29 && off + static_cast<int> (decoded.size()) > 26)
+                    {
+                        const uint32_t reqLen = std::min<uint32_t> (44100u * 60u, rdLe32 (merged.data() + 26));
+                        nextSnd->audio.assign (reqLen, 0.0f);
+                    }
+
+                    nextSnd->fingerprint ^= 0x9e3779b97f4a7c15ULL;
+                    replaceSampleEverywhere (oldSnd, sampIdx, nextSnd);
+                    st.patchMutated = true;
+                    makeReply (0x00);
+                    return true;
+                }
+                case RSMP:
+                {
+                    // Request Sample Data: [sampLo, sampHi, off0..3 (7-bit), cnt0..3 (7-bit)]
+                    if (n < 14) return false;
+                    const int sampIdx = static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7);
+                    const uint32_t start = static_cast<uint32_t> (p[6])
+                                         | (static_cast<uint32_t> (p[7]) << 7)
+                                         | (static_cast<uint32_t> (p[8]) << 14)
+                                         | (static_cast<uint32_t> (p[9]) << 21);
+                    const uint32_t count = static_cast<uint32_t> (p[10])
+                                         | (static_cast<uint32_t> (p[11]) << 7)
+                                         | (static_cast<uint32_t> (p[12]) << 14)
+                                         | (static_cast<uint32_t> (p[13]) << 21);
+                    const auto list = collectSamples();
+                    std::vector<uint8_t> pl = { p[4], p[5], p[6], p[7], p[8], p[9] };
+                    if (sampIdx >= 0 && sampIdx < static_cast<int> (list.size()) && list[static_cast<size_t> (sampIdx)] != nullptr)
+                    {
+                        const auto& s = *list[static_cast<size_t> (sampIdx)];
+                        const uint32_t avail = start < s.audio.size() ? static_cast<uint32_t> (s.audio.size()) - start : 0u;
+                        const uint32_t take  = std::min (count, avail);
+                        std::vector<uint8_t> pcmBytes (take * 2u);
+                        for (uint32_t i = 0; i < take; ++i)
+                        {
+                            const float v = std::max (-1.0f, std::min (1.0f, s.audio[start + i]));
+                            const int16_t w = static_cast<int16_t> (std::lround (v * 32767.0f));
+                            pcmBytes[i * 2u]     = static_cast<uint8_t> (static_cast<uint16_t> (w) & 0xFFu);
+                            pcmBytes[i * 2u + 1] = static_cast<uint8_t> ((static_cast<uint16_t> (w) >> 8) & 0xFFu);
+                        }
+                        encodeNibbles (pcmBytes.data(), pcmBytes.size(), pl);
+                    }
+                    reply = buildFrame (exCh, ASMP, ModelS1000, pl);
+                    return true;
+                }
+                case ASMP:
+                {
+                    // Write Sample Data: [sampLo, sampHi, off0..3 (7-bit), nibbles of int16 LE...]
+                    if (n < 10) return false;
+                    const int sampIdx = static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7);
+                    const uint32_t start = static_cast<uint32_t> (p[6])
+                                         | (static_cast<uint32_t> (p[7]) << 7)
+                                         | (static_cast<uint32_t> (p[8]) << 14)
+                                         | (static_cast<uint32_t> (p[9]) << 21);
+                    std::vector<uint8_t> pcmBytes;
+                    if (! decodeNibbles (p + 10, n - 10, pcmBytes) || (pcmBytes.size() & 1u) != 0u)
+                        return false;
+
+                    auto list = collectSamples();
+                    if (sampIdx >= 0 && sampIdx < static_cast<int> (list.size()) && list[static_cast<size_t> (sampIdx)] != nullptr)
+                    {
+                        auto oldSnd  = list[static_cast<size_t> (sampIdx)];
+                        auto nextSnd = std::make_shared<s950::Sound> (*oldSnd);
+                        const size_t words = pcmBytes.size() / 2u;
+                        if (start + words > nextSnd->audio.size() && start + words <= 44100u * 60u)
+                            nextSnd->audio.resize (start + words, 0.0f);
+                        for (size_t i = 0; i < words && (start + i) < nextSnd->audio.size(); ++i)
+                        {
+                            const int16_t w = static_cast<int16_t> (rdLe16 (pcmBytes.data() + i * 2u));
+                            nextSnd->audio[start + i] = static_cast<float> (w) / 32768.0f;
+                        }
+                        nextSnd->fingerprint ^= 0x9e3779b97f4a7c15ULL;
+                        replaceSampleEverywhere (oldSnd, sampIdx, nextSnd);
                         st.patchMutated = true;
                     }
                     makeReply (0x00);
@@ -591,7 +1084,7 @@ namespace akai::sysex
                         if      (f == 0) st.midiBaseChannel = std::max (1, std::min (16, static_cast<int> (b) + 1));
                         else if (f == 1) st.midiOmni        = (b != 0);
                         else if (f == 2) st.masterTuneCents = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
-                        else if (f == 3) st.masterTranspose = std::max (-9,  std::min (9,  static_cast<int> (static_cast<int8_t> (b))));
+                        else if (f == 3) st.masterTranspose = std::max (-50, std::min (50, static_cast<int> (static_cast<int8_t> (b))));
                         else if (f == 4) st.softPedalVol    = std::min (99, static_cast<int> (b));
                     }
                     makeReply (0x00);
@@ -599,23 +1092,33 @@ namespace akai::sysex
                 }
                 case DELP:
                     st.programDeleted = true;
+                    st.deletedProgramIdx = (n >= 6) ? (static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7)) : 0;
                     makeReply (0x00);
                     return true;
                 case DELK:
-                    if (st.patch != nullptr && *st.patch != nullptr && (*st.patch)->keygroups.size() > 1 && n > 6)
+                {
+                    const int progIdx = (n >= 6) ? (static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7)) : 0;
+                    if (auto* patPtr = resolveProgramPtr (progIdx); patPtr != nullptr && *patPtr != nullptr && (*patPtr)->keygroups.size() > 1 && n > 6)
                     {
-                        auto copy = std::make_shared<s950::Patch> (**st.patch);
+                        auto copy = std::make_shared<s950::Patch> (**patPtr);
                         const int idx = std::max (0, std::min (static_cast<int> (copy->keygroups.size()) - 1, static_cast<int> (p[6])));
                         copy->keygroups.erase (copy->keygroups.begin() + idx);
-                        *st.patch = copy;
+                        syncActivePatch (progIdx, copy);
                         st.patchMutated = true;
                     }
                     makeReply (0x00);
                     return true;
+                }
                 case DELS:
+                {
+                    const int sampIdx = (n >= 6) ? (static_cast<int> (p[4]) | (static_cast<int> (p[5]) << 7)) : 0;
+                    st.deletedSampleIdx = sampIdx;
                     if (! st.sampleNames.empty()) st.sampleNames.pop_back();
+                    if (st.samples != nullptr && sampIdx >= 0 && sampIdx < static_cast<int> (st.samples->size()))
+                        st.samples->erase (st.samples->begin() + sampIdx);
                     makeReply (0x00);
                     return true;
+                }
                 case SETEX:
                     if (n > 4) st.exclusiveChannel = static_cast<int> (p[4] & 0x7F);
                     makeReply (0x00);
