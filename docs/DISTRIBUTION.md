@@ -61,7 +61,7 @@ Until Apple Developer ID signing and notarization are enabled, macOS Gatekeeper 
    - `APPLE_TEAM_ID` — 10-character Apple Team ID
    - `APPLE_APP_PASSWORD` — App-specific password for `notarytool`
 2. In `.github/workflows/release.yml`:
-   - Import both `.p12` certificates into a temporary keychain on `macos-14` (`security create-keychain` / `security import`).
+   - Import both `.p12` certificates into a temporary keychain on `macos-15` (`security create-keychain` / `security import`).
    - Pass `CODESIGN_IDENTITY` and `INSTALLER_IDENTITY` into `atlantis/scripts/build_macos_pkg.sh`.
    - Submit and staple the `.pkg` after packaging:
      ```bash
@@ -84,7 +84,7 @@ Until Apple Developer ID signing and notarization are enabled, macOS Gatekeeper 
    git tag vX.Y.Z
    git push origin main --tags
    ```
-3. `.github/workflows/release.yml` runs on `macos-14` (arm64):
+3. `.github/workflows/release.yml` runs on `macos-15` (arm64):
    - Checks out Atlantis + JUCE `8.0.15`
    - Runs `make -C Headless all test`
    - Builds Release `VirtualS950_Standalone`, `VirtualS950_AU`, and `VirtualS950_VST3`
