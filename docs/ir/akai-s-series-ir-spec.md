@@ -9,7 +9,7 @@
 ## 1. Audit of Current v1 JSON IR Legibility & Capability Gaps
 
 ### 1.1 What Works Cleanly Today
-- **Plain UTF-8 JSON state transport:** Both `Headless/S950Headless.cpp` and `PluginProcessor::setStateInformation` (`raw_state`) accept plain UTF-8 JSON, eliminating opaque binary chunks for Spotify Pedalboard and agent workflows.
+- **Plain UTF-8 JSON state transport:** Both `Headless/S950Headless.cpp` and `PluginProcessor::setStateInformation` accept plain UTF-8 JSON, eliminating opaque binary chunks for Spotify Pedalboard and agent workflows. Through Pedalboard the JSON must sit inside the host's state envelope; `set_program` in `Headless/s950_pedalboard.py` does that (issue #21).
 - **Core S950 DSP fidelity:** The C++ engine (`Patch.h`, `Engine.h`) accurately models measured S950 envelopes (`0..99`), 36 dB/oct MF6 Butterworth lowpass (`0..99`), variable-rate 12-bit ADC (`input_stage`), ZOH staircase DAC (`dac_mode: "zoh"` + `dac_oversample`), MF6 filter saturation, analog output drive, alternating (`2N`-period) loops, and cyclic/intelligent timestretch.
 - **WAV read caching:** Disk WAVs are cached per load so slicing a breakbeat across multiple keygroups does not re-read the file from disk.
 
