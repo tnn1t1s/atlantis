@@ -78,7 +78,6 @@ namespace mesa::app
 
             // 4. The default window
             modernView = new mesa::modern::ModernView (client);
-            modernView->onClassic = [this] { menuItemSelected (301, 0); };
             modernView->onChangesShown = [this] { menuItemsChanged(); };
             modernWin = std::make_unique<ModernWindow>();
             modernWin->setContentOwned (modernView, true);
@@ -126,11 +125,13 @@ namespace mesa::app
 
         juce::StringArray getMenuBarNames() override
         {
+            if (! classicMode)
+                return { "File", "Edit", "View", "Sampler" };
             if (activeContext == EditorContext::AudioEditor)
                 return { "File", "Edit", "Editors", "View", "DSP" };
             if (activeContext == EditorContext::MidiKeyboard)
-                return { "File", "Editors", "View" };
-            return { "File", "Edit", "Editors", "View", "Sampler", "Windows" };
+                return { "File", "Editors" };
+            return { "File", "Edit", "Editors", "Sampler", "Windows" };
         }
 
         juce::PopupMenu getMenuForIndex (int menuIndex, const juce::String& menuName) override
@@ -138,21 +139,13 @@ namespace mesa::app
             juce::ignoreUnused (menuIndex);
             juce::PopupMenu m;
 
-            auto changesItem = [this] (juce::PopupMenu& menu)
-            {
-                menu.addItem (700, modernView != nullptr && modernView->changesShown() ? "Hide Changes" : "Show Changes",
-                              modernView != nullptr);
-            };
-
-            if (menuName == "View" && activeContext != EditorContext::AudioEditor)
-            {
-                changesItem (m);
-                return m;
-            }
+            if (! classicMode)
+                return getEditorMenu (menuName);
 
             if (menuName == "Editors")
             {
-                m.addItem (300, "Atlantis View");
+                m.addItem (300, "Back to Atlantis Editor");
+                m.addSeparator();
                 m.addItem (301, "Sampler Editor", true, activeContext == EditorContext::SamplerEditor);
                 m.addItem (302, "Audio Editor",   true, activeContext == EditorContext::AudioEditor);
                 m.addItem (303, "MIDI Keyboard",  true, activeContext == EditorContext::MidiKeyboard);
@@ -253,8 +246,6 @@ namespace mesa::app
                 m.addItem (805, "mS",            true, audioEditorView->getRulerUnit() == RulerUnit::Milliseconds);
                 m.addSeparator();
                 m.addItem (806, "Fit");
-                m.addSeparator();
-                changesItem (m);
                 return m;
             }
 
@@ -279,6 +270,60 @@ namespace mesa::app
             return m;
         }
 
+        juce::PopupMenu getEditorMenu (const juce::String& menuName)
+        {
+            juce::PopupMenu m;
+            if (menuName == "File")
+            {
+                m.addItem (101, "New Program...");
+                m.addItem (102, "Mount Disk / ISO / WAV...");
+                m.addItem (103, "Save Active Program (.json)...");
+                m.addSeparator();
+                m.addItem (104, "Import Sample (WAV / AIFF)...");
+                m.addSeparator();
+                m.addItem (199, "Quit Atlantis Editor");
+            }
+            else if (menuName == "Edit")
+            {
+                m.addItem (720, "Undo");
+            }
+            else if (menuName == "View")
+            {
+                m.addItem (710, "Sound");
+                m.addItem (711, "Loop");
+                m.addItem (700, modernView->changesShown() ? "Hide Changes" : "Show Changes");
+                m.addSeparator();
+                m.addItem (301, "MESA (Classic, for Purists)");
+            }
+            else if (menuName == "Sampler")
+            {
+                const bool usingScsi = (client.getTransportMode() == TransportMode::Scsi);
+                m.addItem (601, usingScsi ? "Use MIDI (Akai 48h SysEx)" : "Use SCSI (Atlantis Virtual SCSI)");
+                m.addItem (603, "Find Sampler...");
+                m.addItem (604, "Refresh from Sampler");
+            }
+            return m;
+        }
+
+        /** The classic windows and the editor are never on screen together. */
+        void setClassicMode (bool classic)
+        {
+            classicMode = classic;
+            if (classic)
+                modernWin->setVisible (false);
+            else
+            {
+                for (auto* w : { controlCenterWin.get(), keySpanWin.get(), memoryWin.get(), diskWin.get(), quickAccessWin.get(),
+                                 muteGroupsWin.get(), audioEditorWin.get(), audioToolWin.get(), audioInfoWin.get(),
+                                 recordWin.get(), keyboardWin.get() })
+                    w->setVisible (false);
+                modernWin->setVisible (true);
+                modernWin->toFront (true);
+                modernView->takeKeys();
+            }
+            menuItemsChanged();
+        }
+
         void menuItemSelected (int id, int) override
         {
             switch (id)
@@ -287,8 +332,12 @@ namespace mesa::app
 
                 // Editors switcher
                 case 700: modernView->setChangesShown (! modernView->changesShown()); break;
-                case 300: modernWin->setVisible (true); modernWin->toFront (true); break;
+                case 300: setClassicMode (false); break;
+                case 710: modernView->showTab ("sound"); break;
+                case 711: modernView->showTab ("loop"); break;
+                case 720: modernView->undo(); break;
                 case 301:
+                    setClassicMode (true);
                     setContext (EditorContext::SamplerEditor);
                     showAndFront (*controlCenterWin);
                     showAndFront (*memoryWin);
@@ -635,6 +684,7 @@ namespace mesa::app
         };
 
         mesa::modern::ModernView* modernView = nullptr;
+        bool classicMode = false;
         std::unique_ptr<ModernWindow> modernWin;
 
         MesaLookAndFeel lookAndFeel;

@@ -129,7 +129,6 @@ aside .top{display:flex;gap:8px;align-items:flex-start;justify-content:space-bet
 <div id="app">
 <header>
  <div class="logo">ATLANTIS<small>SAMPLE EDITOR</small></div>
- <div class="seg"><button id="classic">Classic view</button><button class="on">Atlantis</button></div>
  <div class="prog"><small id="pno">PROGRAM 01</small><span id="pname">-</span></div>
  <nav><button data-go="sound" class="on">Sound</button><button data-go="loop">Loop</button></nav>
  <div class="sp"></div>
@@ -313,7 +312,6 @@ function build(){
  addEventListener('pointerup',()=>noteOff('mouse'));addEventListener('blur',allOff);
  $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
  $$('[data-hold]').forEach(b=>b.onclick=()=>{b.blur();sounding.has('hold')?noteOff('hold'):noteOn('hold',ST.root)});
- $('#classic').onclick=()=>{allOff();send('classic')};
  $('#samples').onchange=e=>{e.target.blur();LOG=[];send('sample',{index:e.target.selectedIndex})};
  $('#undo').onclick=undo;
  $$('#lmode button').forEach(b=>b.onclick=()=>setLoop({mode:+b.dataset.v}));
@@ -362,5 +360,5 @@ function onAudio(m){const mine=drag||Date.now()-loopSent<500;
  if(!mine||!same)L=next;if(!same){loaded=next.mode?next:null;analyse()}render()}
 build();fit();
 $('#fold').onclick=()=>showChanges($('#app').classList.contains('nolog'),true);$('#unfold').onclick=()=>showChanges(true,true);
-if(juce){juce.addEventListener('state',onState);juce.addEventListener('audio',onAudio);juce.addEventListener('tab',go);juce.addEventListener('done',done);juce.addEventListener('changes',on=>showChanges(on,false));send('ready')}
+if(juce){juce.addEventListener('state',onState);juce.addEventListener('audio',onAudio);juce.addEventListener('tab',go);juce.addEventListener('done',done);juce.addEventListener('undo',()=>undo());juce.addEventListener('changes',on=>showChanges(on,false));send('ready')}
 </script></body></html>

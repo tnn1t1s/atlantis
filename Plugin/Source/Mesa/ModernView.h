@@ -16,7 +16,7 @@ namespace mesa::modern
                        private juce::Timer
     {
     public:
-        std::function<void()> onClassic, onChangesShown;
+        std::function<void()> onChangesShown;
 
         bool changesShown() const { return showChanges; }
         void setChangesShown (bool shown)
@@ -41,13 +41,17 @@ namespace mesa::modern
             startTimer (500);
         }
 
+        /** A hidden editor must not leave a note sounding. */
+        void visibilityChanged() override { if (! isVisible()) release(); }
+
         ~ModernView() override
         {
             release();
             client.removeListener (this);
         }
 
-        void showLoop() { browser->emitEventIfBrowserIsVisible ("tab", "loop"); }
+        void showTab (const juce::String& name) { browser->emitEventIfBrowserIsVisible ("tab", name); }
+        void undo() { browser->emitEventIfBrowserIsVisible ("undo", true); }
         void resized() override { browser->setBounds (getLocalBounds()); }
 
         /** So the typing keys play without a click first. */
@@ -147,10 +151,6 @@ namespace mesa::modern
                 sampleIndex = m["index"];
                 revision = -2;
                 mesaStateChanged();
-            }
-            else if (type == "classic" && onClassic)
-            {
-                onClassic();
             }
         }
 
