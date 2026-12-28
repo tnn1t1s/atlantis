@@ -144,9 +144,6 @@ th{color:var(--mid)}tr.pick:hover{background:var(--cap)}tr.sel{background:var(--
  </div>
  <div class="row" style="flex:1">
   <div class="card" style="flex:1"><h3>Response <span>estimate: the sample's spectrum through a simple model of the filter</span></h3><canvas id="c-spec" height="120"></canvas></div>
-  <div class="card" style="width:300px"><h3>Compare</h3>
-   <div class="row" style="gap:8px;margin-bottom:10px"><button class="btn" id="snapA">Keep as A</button><button class="btn" id="swapA">Switch A / now</button></div>
-   <div class="mid" id="diff">No snapshot yet. Keep one before you experiment.</div></div>
  </div>
 </section>
 <section class="screen" id="s-loop">
@@ -197,7 +194,7 @@ const send=(t,o={})=>juce&&juce.emitEvent('ui',Object.assign({t},o));
 const FD={cutoff:['Cutoff',0,99,7],velf:['Velocity',-50,50,9],keyf:['Keys',-50,50,8],a:['Attack',0,99,12],d:['Decay',0,99,13],s:['Sustain',0,99,14],r:['Release',0,99,15],
  fa:['Attack',0,99,20],fd:['Decay',0,99,21],fs:['Sustain',0,99,22],fr:['Release',0,99,23],famt:['Amount',-50,50,28],loud:['Level',-50,50,51],semi:['Tune',-50,50,6]};
 let ST={connected:false,samples:[],p:{},sample:0,root:60,model:'s950',program:''};
-let A=new Float32Array(0), SR=44100, L={s:0,e:0,mode:0}, loaded=null, ENV=[], SPEC=[], CANDS=[], ZC=[], zoom=900, snap=null, LOG=[], drag=null, dragParam=null;
+let A=new Float32Array(0), SR=44100, L={s:0,e:0,mode:0}, loaded=null, ENV=[], SPEC=[], CANDS=[], ZC=[], zoom=900, LOG=[], drag=null, dragParam=null;
 const recent={};
 
 /* ---------- edits: one path, logged and undoable ---------- */
@@ -330,8 +327,7 @@ function build(){
   /* follow the pointer while dragging, land on a zero crossing on release */
   c.onpointerup=c.onpointercancel=()=>{if(drag){const f=L[drag];let best=f,bd=1e9;for(const z of ZC){const d=Math.abs(z-f);if(d<bd){bd=d;best=z}}setLoop({[drag]:best})}drag=null};
   c.onpointerleave=()=>{if(!drag)paint('')}}
- $('#snapA').onclick=()=>{snap={p:Object.assign({},ST.p),l:Object.assign({},L)};$('#diff').textContent='A kept. Change something, then switch.'};
- $('#swapA').onclick=()=>{if(!snap)return;const now={p:Object.assign({},ST.p),l:Object.assign({},L)};for(const k in FD)if(snap.p[k]!==undefined&&snap.p[k]!==ST.p[k])setParam(k,snap.p[k]);setLoop(snap.l);snap=now;$('#diff').textContent='Switched. A now holds what you just had.'}}
+}
 function nudge(which,dir,cross){if(!L.mode)return;let p=L[which];if(cross){const z=dir>0?ZC.find(x=>x>p):[...ZC].reverse().find(x=>x<p);if(z===undefined)return;p=z}else p+=dir;setLoop({[which]:p})}
 function go(name){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===name));$$('.screen').forEach(s=>s.classList.toggle('on',s.id==='s-'+name));render()}
 addEventListener('keydown',e=>{if(e.metaKey&&e.code==='KeyZ'){e.preventDefault();undo();return}if(e.metaKey||e.ctrlKey||e.altKey)return;
