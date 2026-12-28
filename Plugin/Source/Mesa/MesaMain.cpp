@@ -19,8 +19,8 @@ namespace mesa::app
                                 private juce::Timer
     {
     public:
-        explicit MesaWorkspace (int initialScsiPort, juce::String screenshotOutPath, juce::String screenshotTab)
-            : screenshotPath (std::move (screenshotOutPath)), tab (std::move (screenshotTab))
+        explicit MesaWorkspace (int initialScsiPort, juce::String screenshotOutPath)
+            : screenshotPath (std::move (screenshotOutPath))
         {
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
 
@@ -81,7 +81,13 @@ namespace mesa::app
             modernView->onClassic = [this] { menuItemSelected (301, 0); };
             modernWin = std::make_unique<ModernWindow>();
             modernWin->setContentOwned (modernView, true);
-            modernWin->centreWithSize (modernWin->getWidth(), modernWin->getHeight());
+            if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            {
+                // The page is drawn at 1440 x 900 and scales: fit it on the screen.
+                const auto area = display->userArea;
+                const double k = juce::jmin (1.0, (area.getWidth() - 40) / 1440.0, (area.getHeight() - 60) / 900.0);
+                modernWin->centreWithSize (juce::roundToInt (1440 * k), juce::roundToInt (900 * k));
+            }
             modernWin->setVisible (true);
 
            #if JUCE_MAC
@@ -91,7 +97,7 @@ namespace mesa::app
             client.autoConnect (initialScsiPort);
 
             if (screenshotPath.isNotEmpty())
-                startTimer (1500);
+                startTimer (650);
         }
 
         ~MesaWorkspace() override
@@ -395,16 +401,6 @@ namespace mesa::app
             const juce::File out (screenshotPath);
             out.getParentDirectory().createDirectory();
 
-            if (tab != "classic")
-            {
-                if (tab == "loop") modernView->showLoop();
-                juce::PNGImageFormat modernPng;
-                out.deleteFile();
-                if (auto stream = out.createOutputStream())
-                    modernPng.writeImageToStream (modernView->createComponentSnapshot (modernView->getLocalBounds()), *stream);
-                juce::JUCEApplication::getInstance()->systemRequestedQuit();
-                return;
-            }
 
             // Render a crisp 1500x980 composite desktop canvas showing MESA II's full window suite
             juce::Image desktop (juce::Image::ARGB, 1500, 980, true);
@@ -607,18 +603,17 @@ namespace mesa::app
 
         struct ModernWindow : public juce::DocumentWindow
         {
-            ModernWindow() : juce::DocumentWindow ("Atlantis Editor", mesa::modern::colour::bg, juce::DocumentWindow::allButtons)
+            ModernWindow() : juce::DocumentWindow ("Atlantis Editor", mesa::modern::kBackground, juce::DocumentWindow::allButtons)
             {
                 setUsingNativeTitleBar (true);
                 setResizable (true, false);
-                setResizeLimits (900, 620, 2400, 1600);
+                setResizeLimits (960, 600, 2880, 1800);
             }
             void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
         };
 
         mesa::modern::ModernView* modernView = nullptr;
         std::unique_ptr<ModernWindow> modernWin;
-        juce::String tab;
 
         MesaLookAndFeel lookAndFeel;
         MesaClient      client;
@@ -662,7 +657,7 @@ namespace mesa::app
         void initialise (const juce::String& commandLine) override
         {
             int scsiPort = 0;
-            juce::String screenshotOut, screenshotTab;
+            juce::String screenshotOut;
 
             const auto args = juce::StringArray::fromTokens (commandLine, true);
             for (int i = 0; i < args.size(); ++i)
@@ -671,11 +666,9 @@ namespace mesa::app
                     scsiPort = args[i + 1].unquoted().getIntValue();
                 else if (args[i] == "--screenshot" && i + 1 < args.size())
                     screenshotOut = args[i + 1].unquoted();
-                else if (args[i] == "--tab" && i + 1 < args.size())
-                    screenshotTab = args[i + 1].unquoted();
             }
 
-            workspace = std::make_unique<MesaWorkspace> (scsiPort, screenshotOut, screenshotTab);
+            workspace = std::make_unique<MesaWorkspace> (scsiPort, screenshotOut);
         }
 
         void shutdown() override

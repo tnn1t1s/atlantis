@@ -188,6 +188,11 @@ target_link_libraries(VirtualS950
 # with zero extra dependencies, sharing the Akai S1000/S950 disk parsers, SysEx codec,
 # and Akai S1000 v4.4 ROM timestretch.
 #
+juce_add_binary_data(AtlantisEditorUI
+    HEADER_NAME EditorUI.h
+    NAMESPACE   EditorUI
+    SOURCES     Source/Mesa/editor.html)
+
 juce_add_gui_app(AtlantisMESA
     COMPANY_NAME                "tnn1t1s"
     PRODUCT_NAME                "Atlantis Editor"
@@ -207,12 +212,13 @@ target_sources(AtlantisMESA PRIVATE
 target_include_directories(AtlantisMESA PRIVATE Source "${CMAKE_CURRENT_SOURCE_DIR}/../Headless")
 
 target_compile_definitions(AtlantisMESA PUBLIC
-    JUCE_WEB_BROWSER=0
+    JUCE_WEB_BROWSER=1
     JUCE_USE_CURL=0
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 
 target_link_libraries(AtlantisMESA
     PRIVATE
+        AtlantisEditorUI
         juce::juce_gui_extra
         juce::juce_audio_devices
         juce::juce_audio_formats
