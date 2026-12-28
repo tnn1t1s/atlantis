@@ -231,6 +231,10 @@ namespace mesa::ui
             syncing = true;
             const auto& snap = client.getSnapshot();
             const bool cont  = client.getSendContinuousData();
+
+            // The filter's slope belongs to the machine: 36 dB/oct on the S950, 18 on the S1000.
+            headerBox.changeItemText (SecFilter1, snap.model == "s950" ? "Filter 1 (36 dB LPF)" : "Filter 1 (18 dB LPF)");
+            headerBox.setSelectedId (section, juce::dontSendNotification);
             for (auto* k : knobs) k->setContinuousStreaming (cont);
             if (envCanvas != nullptr) envCanvas->setContinuousStreaming (cont);
 
