@@ -46,7 +46,7 @@ button:disabled{opacity:.5;cursor:default}button:hover,.file:hover{border-color:
 <p>Buy the lossless file, then drop it here. The page finds the first bass note and cuts it at the points used in this article. Your file stays in your browser.</p>
 <div class="row"><a class="buy file" href="https://www.beatport.com/track/just-want-another-chance/5348318">Buy it on Beatport</a><label class="file"><input type="file" id="rec" accept="audio/*,.flac,.aif,.aiff,.wav,.mp3">Drop or choose your file</label></div>
 <!-- Add the video link here: <p><a href="VIDEO">Watch it made with the real record</a></p> -->
-<p id="recMsg" role="status">Until then, you're hearing a stand-in: two detuned saws we made for this page.</p></div>
+<p id="recMsg" role="status">Until then, you're hearing our own Reese: two voices of Casio CZ-style synthesis, a little out of tune.</p></div>
 <svg viewBox="0 0 200 200" aria-hidden="true"><g id="disc"><circle cx="100" cy="100" r="98" fill="#15171a"/><g fill="none" stroke="#3a3f43"><circle cx="100" cy="100" r="88"/><circle cx="100" cy="100" r="78"/><circle cx="100" cy="100" r="68"/><circle cx="100" cy="100" r="58"/><circle cx="100" cy="100" r="48"/></g><circle cx="100" cy="100" r="36" fill="#a9bbb0"/><path d="M76 100h8l3-13 6 26 6-26 6 26 6-26 3 13h10" fill="none" stroke="#1d2a24" stroke-width="3"/><circle cx="100" cy="120" r="3" fill="#15171a"/></g></svg></section>
 <p>The first occurrence of a Reese bass is attributed to Kevin Saunderson's 'Just Want Another Chance', released on Incognito in 1988 and reissued on KMS in 2014. The A3 version, often nicknamed the <a href="https://mixmag.net/feature/kevin-saunderson-reese-bassline-transformed-uk-dance-music-jungle-speed-garage-drum-n-bass">"bass-a-pella"</a>, leaves the bassline exposed enough to sample cleanly. Six years later, Ray Keith most likely took less than a second of it. Working with Nookie, who engineered the track and <a href="https://djmag.com/longreads/how-renegades-terrorist-created-blueprint-jungle">owned the Akai S950</a> they used, he flipped it into a monster Amen roller, Renegade's 'Terrorist', that shook club bins with its wobbly dual-oscillator movement at around 165 BPM.</p>
 <p>In this article, we'll recreate Ray's technique, with GPT 6.3 Astra driving Atlantis, an emulation of the S950, to build an authentic jungle sampler program. The Atlantis engine is running inside this page, so everything below is played by the sampler itself.</p>
@@ -56,7 +56,7 @@ button:disabled{opacity:.5;cursor:default}button:hover,.file:hover{border-color:
 <div class="top"><div class="brand">ATLANTIS<b>S9500 engine</b></div><div class="lcd"><pre id="lcd0">>PLAY  01:REESE
 LOADING ENGINE...</pre></div></div>
 <canvas id="roll" height="190" role="img" aria-label="Two bars of the bassline: F for two beats, G for three, C for three"></canvas>
-<div class="row"><button class="go" id="play0" disabled>Play it</button><small><span id="hearing">Playing the stand-in bass and stand-in drums.</span> Headphones help.</small></div>
+<div class="row"><button class="go" id="play0" disabled>Play it</button><small><span id="hearing">Playing our own Reese and drums.</span> Headphones help.</small></div>
 </section>
 
 <section><h2>Step 1: Use GPT 6.3 Astra to automate the S950 program build</h2>
@@ -95,7 +95,7 @@ LOADING ENGINE...</pre></div></div>
 
 <section><h2>Step 3: Layer the drums</h2>
 <p>For the drums, we took one bar of the Amen and cut it into seven slices, chosen by ear. We repitched it to fit the tempo and turned it down 3 dB, just for the demo.</p>
-<div class="plate" aria-label="Bass and drums"><div class="row" style="margin-top:0"><button class="go" id="play3" disabled>Play</button><button data-s="bass">Bass</button><button data-s="amen">Drums</button><small>Switch parts on and off while it plays.</small></div><div class="row"><label class="file"><input type="file" id="brk" accept="audio/*">Add your own break</label><small id="brkMsg" role="status">These drums are a stand-in we made. For the real thing, trim one bar from your copy of 'Amen, Brother' by The Winstons and add it here. It plays whole, without the slices.</small></div></div></section>
+<div class="plate" aria-label="Bass and drums"><div class="row" style="margin-top:0"><button class="go" id="play3" disabled>Play</button><button data-s="bass">Bass</button><button data-s="amen">Drums</button><small>Switch parts on and off while it plays.</small></div><div class="row"><label class="file"><input type="file" id="brk" accept="audio/*">Add your own break</label><small id="brkMsg" role="status">We played this bar with public domain recordings of a real kit. For the Amen itself, trim one bar from your copy of 'Amen, Brother' by The Winstons and add it here. It plays whole, without the slices.</small></div></div></section>
 
 <section><h2>Step 4: Adapt the sub-bass for modern playback</h2>
 <p>'Terrorist' was built for sound system bins that could shake a room at 60 Hz. On a phone or laptop you can barely hear those frequencies, and even on good headphones they don't carry a modern track.</p>
@@ -112,6 +112,7 @@ Take the WAV I attached and build an S950 program that spreads it across the key
 Find 40 forward loops that start and end on rising zero crossings. Render each one held for four seconds, then narrow them to the four that sound most different from each other. Match their levels, and send me the four WAVs with their loop points and no ranking. I'll pick by ear.</pre>
 <button id="copy">Copy prompt</button>
 <footer><p class="note">Played by the open-source <a href="https://github.com/tnn1t1s/atlantis">Atlantis</a> headless engine (AGPLv3). Atlantis is an independent project and is not affiliated with Akai Professional.</p>
+<p class="note">Drums made with <a href="https://github.com/sfzinstruments/virtuosity_drums">Virtuosity Drums</a>, played by Austin McMahon and released as CC0.</p>
 <p class="note">No commercial recordings are included in this page. Owning a record lets you follow along. If you release music with a sample in it, you still need permission from the owners of the recording and the song.</p></footer></section>
 </main>
 <script src="../engine.js"></script>
@@ -182,7 +183,7 @@ let raf=0;function loop(){cancelAnimationFrame(raf);const f=()=>{if(!now)return;
 /* panels */
 const keysDown=new Map();
 function lit(){let k=[...keysDown.keys()];if(now?.kind==='line'){const p=((pos()/Q)%8+8)%8,n=LINE.find(([,b,l])=>p>=b&&p<b+l);if(n&&pos()>=0)k.push(n[0])}document.querySelectorAll('#keys button').forEach(b=>b.classList.toggle('on',k.includes(+b.dataset.k)));const t='>PLAY  01:REESE\nVOICES:'+k.length+'/8   KEYGROUPS:01';if($('lcd2').textContent!==t)$('lcd2').textContent=t}
-const NAME=()=>S.own?'YOUR SOUND':S.rec?'REESE':'STAND-IN';
+const NAME=()=>S.own?'YOUR SOUND':S.rec?'REESE':'CZ REESE';
 const PRE=()=>S.own?[]:[['Too short',13536],['Full cycle',30592],["Closer to Ray's",RAY]];
 function ui(){const L=S.to-FROM;$('lcd1').textContent='>08 LOOP  At:'+S.to+'  Len:'+L+'\n    SAMPLE: '+NAME();$('lcd0').textContent='>PLAY  01:'+NAME()+'\nLOOP:'+L+'  TEMPO:165';$('fLen').textContent=fmt(L);$('fPct').textContent=S.own?'n/a':Math.round(L/FULL*100)+'%';$('fHz').textContent=(SR/L).toFixed(1);$('loopTo').value=S.to;
   $('presets').innerHTML=PRE().map(([n,v])=>`<button data-v="${v}" aria-pressed="${v===S.to}">${n}</button>`).join('');$('lMine').setAttribute('aria-pressed',S.to===30592);$('lRay').setAttribute('aria-pressed',S.to===RAY);$('lMine').hidden=$('lRay').hidden=S.own;
@@ -203,14 +204,9 @@ el.addEventListener('pointerdown',e=>{e.preventDefault();const k=hit(e);if(k){pt
 el.addEventListener('keydown',e=>{const k=+e.target.dataset.k;if(k&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!e.repeat)down(k)}});el.addEventListener('keyup',e=>{const k=+e.target.dataset.k;if(k&&(e.key==='Enter'||e.key===' '))up(k)});
 const map='awsedftgyhujk';addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const i=map.indexOf(e.key.toLowerCase());if(i>=0&&e.key.length===1)down(60+i)});addEventListener('keyup',e=>{const i=map.indexOf(e.key.toLowerCase());if(i>=0&&e.key.length===1)up(60+i)});addEventListener('blur',()=>[...keysDown.keys()].forEach(up))}
 
-/* stand-ins, made here: two saws that finish 27 and 28 whole cycles in the loop, and a plain drum bar */
+/* the page's own sounds, made by Web/make_sounds.py: a CZ-style Reese and a bar of drums */
 const nearUp=(x,v)=>{for(let d=0;d<1500;d++)for(const i of[v-d,v+d])if(x[i-1]<0&&x[i]>=0)return i;return v};
 function norm(x){let m=0;for(const v of x)m=Math.max(m,Math.abs(v));for(let i=0;i<x.length;i++)x[i]*=.891/m;return x}
-function standIn(){const x=new Float32Array(31700);for(let i=0;i<x.length;i++){let v=0;for(let h=1;h<9;h++)for(const c of[27,28])v+=Math.sin(2*Math.PI*h*c*(i-FROM0)/FULL)/h;x[i]=v*Math.min(1,i/300)}return norm(x)}
-function drumBar(){const n=76853,x=new Float32Array(n),st=n/16;let r=7;const ns=()=>(r=(r*16807)%2147483647)/1073741824-1;const hit=(s,len,f)=>{const o=Math.round(s*st);for(let i=0;i<len&&o+i<n;i++)x[o+i]+=f(i/SR,1-i/len)};
-  for(const s of[0,2,10,11])hit(s,9000,(t,e)=>Math.sin(2*Math.PI*(52*t+3.2*(1-Math.exp(-t*32))))*e*e*.95);
-  for(const[s,g]of[[4,.8],[7,.22],[9,.25],[12,.8],[15,.3]])hit(s,7000,(t,e)=>(ns()*.7+Math.sin(2*Math.PI*190*t)*.5)*e**3*g);
-  for(let s=0;s<16;s+=2)hit(s,2200,(t,e)=>{const a=ns();return(a-ns())*e**4*.16});return norm(x)}
 
 /* reading a file: mono at 44.1 kHz, so the article's sample numbers apply */
 function aiff(u,max){const v=new DataView(u),id=o=>String.fromCharCode(...new Uint8Array(u,o,4));if(u.byteLength<54||id(0)!=='FORM'||!/^AIF[FC]$/.test(id(8)))return null;let o=12,ch,bits,rate,at=0,little=false;while(o+8<=u.byteLength){const k=id(o),n=v.getUint32(o+4);if(k==='COMM'){ch=v.getUint16(o+8);bits=v.getUint16(o+14);rate=v.getUint32(o+18)*2**(v.getUint16(o+16)-16383-31);if(id(8)==='AIFC'){const c=id(o+26);if(c==='sowt')little=true;else if(c!=='NONE')return null}}if(k==='SSND')at=o+16+v.getUint32(o+8);o+=8+n+(n&1)}
@@ -227,7 +223,7 @@ function locate(x){const t=ups(x),med=a=>a.sort((p,q)=>p-q)[a.length>>1];let bes
 function firstNote(x){let m=0;for(const v of x)m=Math.max(m,Math.abs(v));let i=0;while(i<x.length&&Math.abs(x[i])<m*.12)i++;return Math.max(0,i-40)}
 function bestJoin(x){const n=x.length,W=700,z=[];for(let i=1;i<n-W;i++)if(x[i-1]<0&&x[i]>=0)z.push(i);let b=[1e9,Math.round(n*.3),Math.round(n*.9)];const A=z.filter(i=>i>n*.12&&i<n*.45),B=z.filter(i=>i>n*.6);for(const f of A)for(const t of B){let d=0,e=1e-9;for(let k=0;k<W;k+=7){d+=(x[f+k]-x[t+k])**2;e+=x[f+k]**2}if(d/e<b[0])b=[d/e,f,t]}return b}
 function use(x,kind,from,to){stop();note=x;gen++;cache.clear();S.own=kind==='own';S.rec=kind==='rec';FROM=from;M.FS.writeFile('reese.wav',wav(x));$('loopTo').max=x.length;RAY=kind==='rec'?24707:kind==='stand'?nearUp(x,24707):0;$('blind').hidden=S.own;S.to=0;setLoop(to,true);hear();lit();draw()}
-const DR={own:false},hear=()=>$('hearing').textContent='Playing '+(S.rec?'your copy of the record':S.own?'your own sound':'the stand-in bass')+' with '+(DR.own?'your break.':'stand-in drums.');
+const DR={own:false},hear=()=>$('hearing').textContent='Playing '+(S.rec?'your copy of the record':S.own?'your own sound':'our own Reese')+' with '+(DR.own?'your break.':'our drums.');
 const say=(t,done)=>{$('recMsg').textContent=t;$('need').classList.toggle('done',!!done)};
 async function record(f){if(!f||!M)return;say('Looking for the note in '+f.name+'...');await new Promise(r=>setTimeout(r,60));
   try{const x=await mono(f,90);if(x.length<SR)throw 0;const h=locate(x),o=Math.round(h.o);
@@ -241,7 +237,7 @@ $('brk').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=a
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt').textContent);$('copy').textContent='Copied'}catch(_){getSelection().selectAllChildren($('prompt'));$('copy').textContent='Selected. Press copy.'}setTimeout(()=>$('copy').textContent='Copy prompt',2500)};
 
 /* boot */
-async function boot(d){try{M=await Atlantis();note=standIn();RAY=nearUp(note,24707);M.FS.writeFile('reese.wav',wav(note));M.FS.writeFile('amen.wav',wav(drumBar()));for(const k of['bass','amen','oct','phone'])if(typeof d?.[k]==='boolean')S[k]=d[k];ui();lit();draw();for(const i of['hold',...Object.keys(PARTS)])$(i).disabled=false;bOn(true);bSet('A');new ResizeObserver(draw).observe($('wave'));document.fonts?.ready.then(draw);window.__atl={get note(){return note},B,pair,render,reese,line,S,LEN,held}}catch(e){$('err').style.display='block';$('err').textContent="The sampler didn't start: "+e.message+' The article still reads fine without it.';$('lcd0').textContent='>PLAY\nENGINE NOT LOADED'}}
+async function boot(d){try{M=await Atlantis();const[a,b]=await Promise.all(['reese','drums'].map(async n=>{const r=await fetch('../sounds/'+n+'.wav');if(!r.ok)throw Error('its sounds did not load.');return new Uint8Array(await r.arrayBuffer())}));note=read(a);RAY=nearUp(note,24707);M.FS.writeFile('reese.wav',wav(note));M.FS.writeFile('amen.wav',b);for(const k of['bass','amen','oct','phone'])if(typeof d?.[k]==='boolean')S[k]=d[k];ui();lit();draw();for(const i of['hold',...Object.keys(PARTS)])$(i).disabled=false;bOn(true);bSet('A');new ResizeObserver(draw).observe($('wave'));document.fonts?.ready.then(draw);window.__atl={get note(){return note},B,pair,render,reese,line,S,LEN,held}}catch(e){$('err').style.display='block';$('err').textContent="The sampler didn't start: "+e.message+' The article still reads fine without it.';$('lcd0').textContent='>PLAY\nENGINE NOT LOADED'}}
 boot({});
 }
 </script></body></html>
