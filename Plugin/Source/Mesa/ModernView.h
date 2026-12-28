@@ -12,7 +12,8 @@ namespace mesa::modern
 
     /** The default window: editor.html in a web view, fed from the sampler. */
     class ModernView : public juce::Component,
-                       private MesaClient::Listener
+                       private MesaClient::Listener,
+                       private juce::Timer
     {
     public:
         std::function<void()> onClassic;
@@ -29,6 +30,7 @@ namespace mesa::modern
             client.addListener (this);
             browser->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
             setSize (1440, 900);
+            startTimer (500);
         }
 
         ~ModernView() override
@@ -54,6 +56,18 @@ namespace mesa::modern
         {
             const auto* data = reinterpret_cast<const std::byte*> (EditorUI::editor_html);
             return juce::WebBrowserComponent::Resource { { data, data + EditorUI::editor_htmlSize }, "text/html" };
+        }
+
+        /** The editor goes when its sampler does: after a connection to Atlantis
+            is lost and none comes back. Hardware over MIDI is left alone. */
+        void timerCallback() override
+        {
+            if (client.getTransportMode() != TransportMode::Scsi)
+                lostFor = -1;
+            else if (client.getSnapshot().connected)
+                lostFor = 0;
+            else if (lostFor >= 0 && ++lostFor >= 4)
+                juce::JUCEApplication::getInstance()->systemRequestedQuit();
         }
 
         int channel() const { return juce::jmax (1, client.getSnapshot().midiChannel); }
@@ -204,5 +218,6 @@ namespace mesa::modern
         std::set<int> held;
         int sampleIndex = 0, revision = -2;
         bool ready = false, loopInFlight = false;
+        int lostFor = -1;   // half seconds since the sampler went; -1 until there has been one
     };
 }
