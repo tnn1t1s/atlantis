@@ -1,0 +1,57 @@
+# Atlantis
+
+> Open-source emulation of the Akai S950 (called S9500 here) and S1000 (called S10000). It runs as a macOS app and plugin, and as a headless engine on macOS or Linux. This is the plain-text version of https://tnn1t1s.github.io/atlantis/agents.html
+
+## First render
+
+Needs Git, Make, a C++17 compiler and Python 3. No plugin, DAW or Mac.
+
+```
+git clone https://github.com/tnn1t1s/atlantis
+make -C atlantis/Headless s950_render
+curl -O https://tnn1t1s.github.io/atlantis/first_render.py
+python3 first_render.py
+```
+
+The script makes its own sound, loops it, and plays three notes with the filter at 99 and then 50. It writes out99.wav and out50.wav. The second should print a much lower brightness. The same program and notes give the same file every time on the same build.
+
+Read the script for a complete minimal program: https://tnn1t1s.github.io/atlantis/first_render.py
+
+## Three ways to drive it
+
+- Engine only (macOS, Linux): `Headless/s950_render --program prog.json --midi notes.json --out out.wav --frames N`. Start here.
+- Plugin in Python (macOS): Spotify Pedalboard. Load programs with `set_program` from `Headless/s950_pedalboard.py`.
+- Live app (macOS): with Atlantis.app open, send notes and Akai SysEx to the MIDI port `Atlantis MIDI In`. The person sees each change on the front panel. Example: `Headless/live_midi_player.py`.
+
+## The program (JSON)
+
+Always include `"schema_version": 2`.
+
+- `model`: `s950` (12-bit) or `s1000` (16-bit)
+- `samples[].loops` true, with `samples[].loop.from_frame` and `.to_frame`, in samples
+- `samples[].nominal_pitch`: MIDI note that plays the sample at its recorded pitch (default 60)
+- `program.keygroups[].low_key`, `.high_key`, `.choke_group`
+- `program.keygroups[].zones[].sample_id`, `.filter` (0 to 99, 99 open), `.transpose_semitones`
+
+## Working with a person
+
+- Change one thing at a time and say what it was: "filter 99 to 62", not "made it warmer".
+- Keep the last version so "go back" takes one step.
+- Report what you measured as a measurement. A loop can join perfectly and still be the wrong loop. The person decides how it sounds.
+- Leave them the controls they are using.
+- Don't invent history. If you say how a record was made, link to where you learned it, or say that it is a guess.
+
+## Traps
+
+- Bare JSON assigned to Pedalboard's `raw_state` is ignored without an error. Use `set_program`.
+- Pedalboard drops SysEx sent to a VST3. Load the Audio Unit instead.
+- The S9500 filter closes to about 311 Hz and no lower, so it cannot remove a bass note.
+- Relative sample paths are read from the program file's folder, or from the working directory when the program is passed as text.
+
+## Read next
+
+- [Agent API](https://raw.githubusercontent.com/tnn1t1s/atlantis/main/AGENT_API.md): programs, recording and resampling through Pedalboard. It shows the older program format, where some fields have other names.
+- [Program specification](https://raw.githubusercontent.com/tnn1t1s/atlantis/main/docs/ir/akai-s-series-ir-spec.md)
+- [MIDI and SysEx](https://raw.githubusercontent.com/tnn1t1s/atlantis/main/docs/midi/akai-midi-sysex-spec-and-test-plan.md)
+- [Engineering guide](https://raw.githubusercontent.com/tnn1t1s/atlantis/main/docs/agents/README.md): read first if you are changing Atlantis itself
+- [Tutorials](https://tnn1t1s.github.io/atlantis/tutorials.html)
