@@ -26,6 +26,7 @@ Visualizer/sample-trace.json
 # Audio & OS files (allow committed example WAVs)
 *.wav
 !examples/**/*.wav
+!site/play/sounds/*.wav
 *.aif
 *.aiff
 docs/manual/*.pdf

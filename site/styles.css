@@ -955,3 +955,46 @@ main {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Playable demos (tutorials.html) and the link to them on the home page */
+.play-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(2rem, 4vw, 3.5rem);
+}
+
+.play-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.play-shot {
+  display: block;
+  width: 100%;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--rule-strong);
+}
+
+.play-shot img {
+  width: 100%;
+}
+
+.play-card .step-desc {
+  margin-top: 0.625rem;
+  max-width: 52ch;
+}
+
+.play-card .btn-primary {
+  margin-top: auto;
+}
+
+.hero-play {
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 760px) {
+  .play-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

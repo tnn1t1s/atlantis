@@ -57,6 +57,7 @@ The build copies the VST3 and AU into `~/Library/Audio/Plug-Ins/` when it finish
 - `Visualizer/` is a separate Electron app that shows the front and back panels with a waveform and FFT display. It doesn't run inside a DAW.
 - `docs/` has the user guide, the S950 and S1000 manual specifications, the MIDI and SysEx specification, and notes for agents working on the code (`docs/agents/`).
 - `site/` is the project web page, deployed to GitHub Pages.
+- `Web/` builds the engine for the playable demos in `site/play/`, with Emscripten.
 
 ## Licence and attribution
 

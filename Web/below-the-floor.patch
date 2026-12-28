@@ -1,0 +1,28 @@
+--- a/Plugin/Source/S950/Cal.h
++++ b/Plugin/Source/S950/Cal.h
+@@ -62,7 +62,7 @@
+     }
+ 
+     /// Measured: the cutoff will not close below this.
+-    inline constexpr double FloorHz = 311.0;
++    inline double FloorHz = 311.0;   // a variable in the web build only: see deepFilter
+ 
+     /// Measured: keyToFilter 50 is 1:1 tracking.
+     inline constexpr double KeyFull = 50.0;
+@@ -876,6 +876,16 @@
+         const double floor   = std::min (FloorHz, ceiling);
+         const double v       = clamp (stored, 0.0, 99.0);
+ 
++        // Web build, off by default and NOT the hardware: below 25 the curve carries on at
++        // about its usual 0.12 octaves a step instead of stopping at the measured floor.
++        if (FloorHz < 311.0 && v < 25.0)
++        {
++            const double keep = FloorHz; FloorHz = 311.0;
++            const double c25 = cutoffHz (25.0, rate);
++            FloorHz = keep;
++            return clamp (c25 * std::pow (2.0, -0.12 * (25.0 - v)), FloorHz, ceiling);
++        }
++
+         double hz = curveAt (CurveCount - 1, ceiling);
+ 
+         for (int i = 1; i < CurveCount; ++i)
