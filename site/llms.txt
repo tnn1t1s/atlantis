@@ -4,22 +4,24 @@
 
 ## First render
 
-Needs Git, Make, a C++17 compiler and Python 3. No plugin, DAW or Mac.
+Needs Python 3. No plugin or DAW. These commands are for a Mac with Apple silicon.
 
 ```
-git clone https://github.com/tnn1t1s/atlantis
-make -C atlantis/Headless s950_render
+curl -LO https://github.com/tnn1t1s/atlantis/releases/latest/download/Atlantis-cli-macOS-arm64.tar.gz
+tar -xzf Atlantis-cli-macOS-arm64.tar.gz
 curl -O https://tnn1t1s.github.io/atlantis/first_render.py
 python3 first_render.py
 ```
 
 The script makes its own sound, loops it, and plays three notes with the filter at 99 and then 50. It writes out99.wav and out50.wav. The second should print a much lower brightness. The same program and notes give the same file every time on the same build.
 
+On Linux, download Atlantis-linux-x86_64.tar.gz or Atlantis-linux-aarch64.tar.gz instead. To build from source: git clone https://github.com/tnn1t1s/atlantis, then make -C atlantis/Headless s950_render.
+
 Read the script for a complete minimal program: https://tnn1t1s.github.io/atlantis/first_render.py
 
 ## Three ways to drive it
 
-- Engine only (macOS, Linux): `Headless/s950_render --program prog.json --midi notes.json --out out.wav --frames N`. Start here.
+- Engine only (macOS, Linux): `s950_render --program prog.json --midi notes.json --out out.wav --frames N`. Start here.
 - Plugin in Python (macOS): Spotify Pedalboard. Load programs with `set_program` from `Headless/s950_pedalboard.py`.
 - Live app (macOS): with Atlantis.app open, send notes and Akai SysEx to the MIDI port `Atlantis MIDI In`. The person sees each change on the front panel. Example: `Headless/live_midi_player.py`.
 

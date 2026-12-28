@@ -1,6 +1,13 @@
-import array, json, struct, subprocess, wave
+import array, glob, json, os, struct, subprocess, sys, wave
 
 RATE = 44100
+
+# The renderer: from a release download, or built from source.
+found = (glob.glob("Atlantis-cli-*/s950_render") + glob.glob("Atlantis-linux-*/bin/s950_render")
+         + [p for p in ["atlantis/Headless/s950_render"] if os.path.exists(p)])
+if not found:
+    sys.exit("s950_render not found. Download it, or build it, in this folder first.")
+RENDER = found[0]
 
 # 1. A sound to sample: two saws, 56 Hz and 58 Hz, one second.
 def saw(hz, n):
@@ -42,7 +49,7 @@ def brightness(path):
 # 5. Render the same notes with the filter open and half closed.
 for cutoff in (99, 50):
     json.dump(program(cutoff), open(f"prog{cutoff}.json", "w"))
-    subprocess.run(["atlantis/Headless/s950_render", "--program", f"prog{cutoff}.json",
+    subprocess.run([RENDER, "--program", f"prog{cutoff}.json",
                     "--midi", "notes.json", "--out", f"out{cutoff}.wav",
                     "--frames", str(6 * RATE), "--mono", "--pcm16"], check=True)
     print(f"filter {cutoff}: brightness {brightness(f'out{cutoff}.wav'):.3f}")

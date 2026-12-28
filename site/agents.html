@@ -50,16 +50,24 @@
       <div class="container guide-grid">
         <h2 class="section-title">First render</h2>
         <div class="guide-body">
-<p>The sampler engine builds on its own, without the plugin, a DAW or a Mac. You need Git, Make, a C++17 compiler and Python 3.</p>
-<pre class="code-block" tabindex="0" aria-label="Commands for the first render"><code>git clone https://github.com/tnn1t1s/atlantis
-make -C atlantis/Headless s950_render
+<p>The latest release has the renderer ready to run, with no plugin or DAW. You need Python 3. These commands are for a Mac with Apple silicon.</p>
+<pre class="code-block" tabindex="0" aria-label="Commands for the first render"><code>curl -LO https://github.com/tnn1t1s/atlantis/releases/latest/download/Atlantis-cli-macOS-arm64.tar.gz
+tar -xzf Atlantis-cli-macOS-arm64.tar.gz
 curl -O https://tnn1t1s.github.io/atlantis/first_render.py
 python3 first_render.py</code></pre>
+<p>On Linux, download <code>Atlantis-linux-x86_64.tar.gz</code> or <code>Atlantis-linux-aarch64.tar.gz</code> in place of the Mac file. To build from source instead, run <code>git clone https://github.com/tnn1t1s/atlantis</code> and then <code>make -C atlantis/Headless s950_render</code>, which needs a C++17 compiler.</p>
 <p>The script makes its own sound to sample, two saws a couple of hertz apart, loops it, and plays three notes with the filter open and then half closed. You should get <code>out99.wav</code> and <code>out50.wav</code>, and the second should print a much lower brightness. The same program and notes give the same file every time on the same build, so you can change one thing and know that it caused the difference.</p>
 <details><summary>Read first_render.py</summary>
-<pre class="code-block" tabindex="0" aria-label="Source of first_render.py"><code>import array, json, struct, subprocess, wave
+<pre class="code-block" tabindex="0" aria-label="Source of first_render.py"><code>import array, glob, json, os, struct, subprocess, sys, wave
 
 RATE = 44100
+
+# The renderer: from a release download, or built from source.
+found = (glob.glob(&quot;Atlantis-cli-*/s950_render&quot;) + glob.glob(&quot;Atlantis-linux-*/bin/s950_render&quot;)
+         + [p for p in [&quot;atlantis/Headless/s950_render&quot;] if os.path.exists(p)])
+if not found:
+    sys.exit(&quot;s950_render not found. Download it, or build it, in this folder first.&quot;)
+RENDER = found[0]
 
 # 1. A sound to sample: two saws, 56 Hz and 58 Hz, one second.
 def saw(hz, n):
@@ -101,7 +109,7 @@ def brightness(path):
 # 5. Render the same notes with the filter open and half closed.
 for cutoff in (99, 50):
     json.dump(program(cutoff), open(f&quot;prog{cutoff}.json&quot;, &quot;w&quot;))
-    subprocess.run([&quot;atlantis/Headless/s950_render&quot;, &quot;--program&quot;, f&quot;prog{cutoff}.json&quot;,
+    subprocess.run([RENDER, &quot;--program&quot;, f&quot;prog{cutoff}.json&quot;,
                     &quot;--midi&quot;, &quot;notes.json&quot;, &quot;--out&quot;, f&quot;out{cutoff}.wav&quot;,
                     &quot;--frames&quot;, str(6 * RATE), &quot;--mono&quot;, &quot;--pcm16&quot;], check=True)
     print(f&quot;filter {cutoff}: brightness {brightness(f&#x27;out{cutoff}.wav&#x27;):.3f}&quot;)</code></pre>
@@ -115,7 +123,7 @@ for cutoff in (99, 50):
         <h2 class="section-title">Three ways to drive it</h2>
         <div class="guide-body">
 <table class="spec-table"><tbody>
-<tr><th scope="row">Engine only</th><td><code>Headless/s950_render</code> takes a program and a list of notes and writes a WAV. macOS or Linux. Start here.</td></tr>
+<tr><th scope="row">Engine only</th><td><code>s950_render</code> takes a program and a list of notes and writes a WAV. macOS or Linux. Start here.</td></tr>
 <tr><th scope="row">Plugin in Python</th><td>The installed plugin, hosted by Spotify&rsquo;s Pedalboard. macOS. Load programs with <code>set_program</code> from <code>Headless/s950_pedalboard.py</code>.</td></tr>
 <tr><th scope="row">Live app</th><td>With <code>Atlantis.app</code> open, send notes and Akai SysEx to the MIDI port <code>Atlantis MIDI In</code>. The person sees each change on the front panel. macOS. <code>Headless/live_midi_player.py</code> is a working example.</td></tr>
 </tbody></table>
