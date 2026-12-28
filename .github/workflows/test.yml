@@ -11,7 +11,11 @@ permissions:
 jobs:
   headless:
     name: Headless C++ tests
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-22.04]
     steps:
       - uses: actions/checkout@v4
-      - run: make -C Headless all test
+      - run: make -C Headless CXX=c++ all test
