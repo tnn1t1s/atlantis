@@ -1497,12 +1497,26 @@ void VirtualS950Editor::showSettingsMenu()
     menu.addSeparator();
     menu.addItem (3, showingBack ? "Flip to Front Faceplate" : "Flip to Rear Parameter Panel");
     menu.addItem (4, "Open Atlantis Editor...");
+   #if JucePlugin_Build_Standalone
+    if (juce::StandalonePluginHolder::getInstance() != nullptr)
+    {
+        menu.addSeparator();
+        menu.addItem (5, "Allow audio input for sampling (reopen Atlantis to apply)",
+                      true, VirtualS950Processor::audioInputFlag().existsAsFile());
+    }
+   #endif
 
     menu.showMenuAsync (juce::PopupMenu::Options {}.withTargetComponent (this),
         [safe = juce::Component::SafePointer<VirtualS950Editor> (this)] (int result)
         {
             if (safe == nullptr || result == 0) return;
-            if (result == 1)
+            if (result == 5)
+            {
+                const auto flag = VirtualS950Processor::audioInputFlag();
+                if (flag.existsAsFile()) flag.deleteFile();
+                else                     flag.create();
+            }
+            else if (result == 1)
             {
                 safe->processor.setActiveModelName ("s950");
                 safe->rebuildPageParams();

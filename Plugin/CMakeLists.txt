@@ -190,7 +190,7 @@ target_link_libraries(VirtualS950
 #
 juce_add_gui_app(AtlantisMESA
     COMPANY_NAME                "tnn1t1s"
-    PRODUCT_NAME                "MESA"
+    PRODUCT_NAME                "Atlantis Editor"
     BUNDLE_ID                   "com.tnn1t1s.atlantis.mesa"
     VERSION                     "${PROJECT_VERSION}"
     ${MZ950_ICONS})
@@ -228,12 +228,12 @@ if(APPLE)
         VERBATIM)
     add_custom_command(TARGET AtlantisMESA POST_BUILD
         COMMAND /usr/bin/codesign --force --deep --sign -
-                "${CMAKE_CURRENT_BINARY_DIR}/AtlantisMESA_artefacts/$<CONFIG>/MESA.app"
+                "${CMAKE_CURRENT_BINARY_DIR}/AtlantisMESA_artefacts/$<CONFIG>/Atlantis Editor.app"
         VERBATIM)
     if(ATLANTIS_INSTALL_AFTER_BUILD)
         add_custom_command(TARGET AtlantisMESA POST_BUILD
             COMMAND "${CMAKE_COMMAND}"
-                    "-DSRC=${CMAKE_CURRENT_BINARY_DIR}/AtlantisMESA_artefacts/$<CONFIG>/MESA.app"
+                    "-DSRC=${CMAKE_CURRENT_BINARY_DIR}/AtlantisMESA_artefacts/$<CONFIG>/Atlantis Editor.app"
                     "-DDST=/Applications"
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/install_vst3.cmake"
             VERBATIM)

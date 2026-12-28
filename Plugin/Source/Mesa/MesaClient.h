@@ -221,6 +221,9 @@ namespace mesa
         void deleteKeygroup (int index);
         void assignKeygroupSample (int kgIdx, const juce::String& sampleName);
 
+        /** Loop points in frames, `to` exclusive. */
+        void setSampleLoop (int sampleIdx, int from, int to, bool loops, bool alternates);
+
         void deleteSample (int sampleIdx);
 
         // ---- Sample Audio Transfer & Local File Import/Export ----

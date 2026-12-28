@@ -421,7 +421,8 @@ VirtualS950Processor::VirtualS950Processor()
                                        .withInput ("Input",
                                                    juce::AudioChannelSet::stereo(),
                                                    juce::PluginHostType::getPluginLoadedAs()
-                                                       == juce::AudioProcessor::wrapperType_Standalone)),
+                                                           == juce::AudioProcessor::wrapperType_Standalone
+                                                       && audioInputFlag().existsAsFile())),
       parameters (*this, nullptr, "state", describeParameters())
 {
     gainParameter = parameters.getRawParameterValue ("gain");
@@ -3081,12 +3082,18 @@ bool VirtualS950Processor::handleRecordCommand (const std::string& jsonText)
     return true;
 }
 
+juce::File VirtualS950Processor::audioInputFlag()
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+        .getChildFile ("Application Support/Atlantis/audio-input-on");
+}
+
 juce::String VirtualS950Processor::armRecording()
 {
     if (engine == nullptr || engine->getSampleRate() <= 0.0)
         return "Audio is not running";
     if (! recordSetup.fromOutput && getTotalNumInputChannels() <= 0)
-        return "Input is off: enable an input in the audio settings";
+        return "Input is off: right-click, allow audio input, reopen";
     if (recorder.getState() != s950::Recorder::Idle)
         return "Already recording";
 
@@ -4024,6 +4031,38 @@ void VirtualS950Processor::handleMesaScsiRequest (mesa::scsi::Opcode op, const u
                     ok = true;
                 }
             }
+            else if (action == "set_loop")
+            {
+                const int idx = static_cast<int> (obj->getProperty ("sample"));
+                if (idx >= 0 && idx < static_cast<int> (residentSamples.size()) && residentSamples[static_cast<size_t> (idx)] != nullptr)
+                {
+                    const auto old = residentSamples[static_cast<size_t> (idx)];
+                    auto snd = std::make_shared<s950::Sound> (*old);
+                    const int total = static_cast<int> (snd->audio.size());
+                    snd->loopFrom   = juce::jlimit (0, total, static_cast<int> (obj->getProperty ("from")));
+                    snd->loopTo     = juce::jlimit (snd->loopFrom, total, static_cast<int> (obj->getProperty ("to")));
+                    snd->loops      = static_cast<bool> (obj->getProperty ("loops"));
+                    snd->alternates = static_cast<bool> (obj->getProperty ("alternates"));
+                    snd->fingerprint = static_cast<unsigned long long> (juce::Time::getHighResolutionTicks());
+                    residentSamples[static_cast<size_t> (idx)] = snd;
+
+                    auto rebind = [&] (s950::PatchPtr& target)
+                    {
+                        if (target == nullptr) return;
+                        auto copy = std::make_shared<s950::Patch> (*target);
+                        bool hit = false;
+                        for (auto& kg : copy->keygroups)
+                            if (kg.sound == old) { kg.sound = snd; hit = true; }
+                        if (hit) target = copy;
+                    };
+                    for (auto& pr : residentPrograms) rebind (pr);
+                    rebind (patch);
+                    lastSyncedPatchPtr = patch.get();
+                    sendPatch();
+                    ++editRevision;
+                    ok = true;
+                }
+            }
             else if (action == "duplicate_keygroup")
             {
                 if (patch != nullptr && ! patch->keygroups.empty() && patch->keygroups.size() < 99)
@@ -4178,19 +4217,19 @@ void VirtualS950Processor::launchMesaCompanion()
     // Walk up from Contents/MacOS/Atlantis to find sibling MESA.app in build tree or /Applications
     const juce::File bundleDir = exe.getParentDirectory().getParentDirectory().getParentDirectory();
     const juce::File candidates[] = {
-        bundleDir.getSiblingFile ("MESA.app"),
-        bundleDir.getParentDirectory().getSiblingFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("MESA.app"),
-        bundleDir.getParentDirectory().getSiblingFile ("AtlantisMESA_artefacts").getChildFile ("Debug").getChildFile ("MESA.app"),
-        bundleDir.getParentDirectory().getParentDirectory().getChildFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("MESA.app"),
+        bundleDir.getSiblingFile ("Atlantis Editor.app"),
+        bundleDir.getParentDirectory().getSiblingFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("Atlantis Editor.app"),
+        bundleDir.getParentDirectory().getSiblingFile ("AtlantisMESA_artefacts").getChildFile ("Debug").getChildFile ("Atlantis Editor.app"),
+        bundleDir.getParentDirectory().getParentDirectory().getChildFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("Atlantis Editor.app"),
         // The build tree: build/VirtualS950_artefacts/<config>/Standalone/Atlantis.app
         bundleDir.getParentDirectory().getParentDirectory().getParentDirectory().getParentDirectory()
-                 .getChildFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("MESA.app"),
-        juce::File ("/Applications/MESA.app")
+                 .getChildFile ("AtlantisMESA_artefacts").getChildFile ("Release").getChildFile ("Atlantis Editor.app"),
+        juce::File ("/Applications/Atlantis Editor.app")
     };
 
     for (const auto& app : candidates)
     {
-        const auto bin = app.getChildFile ("Contents/MacOS/MESA");
+        const auto bin = app.getChildFile ("Contents/MacOS/Atlantis Editor");
         if (bin.existsAsFile())
         {
             juce::ChildProcess proc;

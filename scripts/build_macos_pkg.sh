@@ -91,7 +91,7 @@ fi
 APP_SRC="${ARTIFACTS_DIR}/Standalone/Atlantis.app"
 AU_SRC="${ARTIFACTS_DIR}/AU/Atlantis.component"
 VST3_SRC="${ARTIFACTS_DIR}/VST3/Atlantis.vst3"
-MESA_SRC="${ARTIFACTS_DIR}/../../AtlantisMESA_artefacts/Release/MESA.app"
+MESA_SRC="${ARTIFACTS_DIR}/../../AtlantisMESA_artefacts/Release/Atlantis Editor.app"
 
 for bundle in "${APP_SRC}" "${AU_SRC}" "${VST3_SRC}"; do
     if [[ ! -d "${bundle}" ]]; then
@@ -224,7 +224,7 @@ MESA_CHOICE=""
 MESA_REF=""
 if [[ "${HAS_MESA}" -eq 1 ]]; then
     MESA_LINE='        <line choice="choice.mesa"/>'
-    MESA_CHOICE='    <choice id="choice.mesa" title="Atlantis MESA II Editor App" description="Installs MESA.app companion editor into /Applications." selected="true"><pkg-ref id="com.tnn1t1s.atlantis.mesa.pkg"/></choice>'
+    MESA_CHOICE='    <choice id="choice.mesa" title="Atlantis Editor" description="Installs Atlantis Editor.app companion editor into /Applications." selected="true"><pkg-ref id="com.tnn1t1s.atlantis.mesa.pkg"/></choice>'
     MESA_REF="    <pkg-ref id=\"com.tnn1t1s.atlantis.mesa.pkg\" version=\"${VERSION}\" onConclusion=\"none\">Atlantis-MESA.pkg</pkg-ref>"
 fi
 
@@ -279,7 +279,7 @@ ditto "${WORK_DIR}/root_standalone/Atlantis.app" "${ZIP_STAGE}/Atlantis.app"
 ditto "${WORK_DIR}/root_au/Atlantis.component" "${ZIP_STAGE}/Atlantis.component"
 ditto "${WORK_DIR}/root_vst3/Atlantis.vst3" "${ZIP_STAGE}/Atlantis.vst3"
 if [[ "${HAS_MESA}" -eq 1 ]]; then
-    ditto "${WORK_DIR}/root_mesa/MESA.app" "${ZIP_STAGE}/MESA.app"
+    ditto "${WORK_DIR}/root_mesa/Atlantis Editor.app" "${ZIP_STAGE}/Atlantis Editor.app"
 fi
 cp "${REPO_ROOT}/LICENSE" "${ZIP_STAGE}/LICENSE.txt"
 

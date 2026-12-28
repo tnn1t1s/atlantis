@@ -709,6 +709,29 @@ namespace mesa
         notifyListeners();
     }
 
+    void MesaClient::setSampleLoop (int sampleIdx, int from, int to, bool loops, bool alternates)
+    {
+        if (sampleIdx < 0 || to <= from) return;
+        if (transportMode == TransportMode::Scsi)
+        {
+            juce::DynamicObject::Ptr obj = new juce::DynamicObject();
+            obj->setProperty ("action",     "set_loop");
+            obj->setProperty ("sample",     sampleIdx);
+            obj->setProperty ("from",       from);
+            obj->setProperty ("to",         to);
+            obj->setProperty ("loops",      loops);
+            obj->setProperty ("alternates", alternates);
+            sendScsiAction (obj);
+            return;
+        }
+        // S1000 sample header: playback type at 19, loop end at 38, loop length at 44.
+        auto le32 = [] (int v) { return std::vector<uint8_t> { static_cast<uint8_t> (v & 0xFF), static_cast<uint8_t> ((v >> 8) & 0xFF),
+                                                               static_cast<uint8_t> ((v >> 16) & 0xFF), static_cast<uint8_t> ((v >> 24) & 0xFF) }; };
+        writeSampleParam (sampleIdx, 38, le32 (to));
+        writeSampleParam (sampleIdx, 44, le32 (to - from));
+        writeSampleParam (sampleIdx, 19, { static_cast<uint8_t> (! loops ? 2 : (alternates ? 1 : 0)) });
+    }
+
     void MesaClient::writeMasterParam (uint16_t byteOffset, const std::vector<uint8_t>& rawBytes)
     {
         std::vector<uint8_t> rep;

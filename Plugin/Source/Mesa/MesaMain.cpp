@@ -4,6 +4,7 @@
 #include "MesaClient.h"
 #include "SamplerWindows.h"
 #include "AudioEditorWindows.h"
+#include "ModernView.h"
 
 namespace mesa::app
 {
@@ -18,27 +19,27 @@ namespace mesa::app
                                 private juce::Timer
     {
     public:
-        explicit MesaWorkspace (int initialScsiPort, juce::String screenshotOutPath)
-            : screenshotPath (std::move (screenshotOutPath))
+        explicit MesaWorkspace (int initialScsiPort, juce::String screenshotOutPath, juce::String screenshotTab)
+            : screenshotPath (std::move (screenshotOutPath)), tab (std::move (screenshotTab))
         {
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
 
             // 1. Sampler Editor Windows
             controlCenterView = new ControlCenterContent (client);
-            controlCenterWin  = makeWindow ("Control Center", EditorContext::SamplerEditor, controlCenterView, 22, 48);
+            controlCenterWin  = makeWindow ("Control Center", EditorContext::SamplerEditor, controlCenterView, 22, 48, false);
 
             keySpanView = new SampleAssignKeySpanContent (client);
-            keySpanWin  = makeWindow ("Sample Assign & Key Span", EditorContext::SamplerEditor, keySpanView, 22, 524);
+            keySpanWin  = makeWindow ("Sample Assign & Key Span", EditorContext::SamplerEditor, keySpanView, 22, 524, false);
 
             memoryView = new MemoryContent (client);
             memoryView->onOpenSampleInAudioEditor = [this] (int sampleIdx)
             {
                 openSampleInAudioEditor (sampleIdx);
             };
-            memoryWin = makeWindow ("Memory", EditorContext::SamplerEditor, memoryView, 814, 48);
+            memoryWin = makeWindow ("Memory", EditorContext::SamplerEditor, memoryView, 814, 48, false);
 
             diskView = new DiskContent (client);
-            diskWin  = makeWindow ("Disk", EditorContext::SamplerEditor, diskView, 814, 418);
+            diskWin  = makeWindow ("Disk", EditorContext::SamplerEditor, diskView, 814, 418, false);
 
             quickAccessView = new QuickAccessContent (client);
             quickAccessWin  = makeWindow ("Quick Access", EditorContext::SamplerEditor, quickAccessView, 120, 140, false);
@@ -73,7 +74,15 @@ namespace mesa::app
 
             // 3. MIDI Keyboard Window
             keyboardView = new MidiKeyboardContent (client);
-            keyboardWin  = makeWindow ("MIDI Keyboard", EditorContext::MidiKeyboard, keyboardView, 814, 640, true);
+            keyboardWin  = makeWindow ("MIDI Keyboard", EditorContext::MidiKeyboard, keyboardView, 814, 640, false);
+
+            // 4. The default window
+            modernView = new mesa::modern::ModernView (client);
+            modernView->onClassic = [this] { menuItemSelected (301, 0); };
+            modernWin = std::make_unique<ModernWindow>();
+            modernWin->setContentOwned (modernView, true);
+            modernWin->centreWithSize (modernWin->getWidth(), modernWin->getHeight());
+            modernWin->setVisible (true);
 
            #if JUCE_MAC
             juce::MenuBarModel::setMacMainMenu (this);
@@ -82,7 +91,7 @@ namespace mesa::app
             client.autoConnect (initialScsiPort);
 
             if (screenshotPath.isNotEmpty())
-                startTimer (650);
+                startTimer (1500);
         }
 
         ~MesaWorkspace() override
@@ -91,6 +100,7 @@ namespace mesa::app
            #if JUCE_MAC
             juce::MenuBarModel::setMacMainMenu (nullptr);
            #endif
+            modernWin.reset();
             recordWin.reset();
             audioInfoWin.reset();
             audioToolWin.reset();
@@ -123,6 +133,7 @@ namespace mesa::app
 
             if (menuName == "Editors")
             {
+                m.addItem (300, "Atlantis View");
                 m.addItem (301, "Sampler Editor", true, activeContext == EditorContext::SamplerEditor);
                 m.addItem (302, "Audio Editor",   true, activeContext == EditorContext::AudioEditor);
                 m.addItem (303, "MIDI Keyboard",  true, activeContext == EditorContext::MidiKeyboard);
@@ -150,7 +161,7 @@ namespace mesa::app
                     m.addItem (105, "Export Selected Sample...");
                 }
                 m.addSeparator();
-                m.addItem (199, "Quit MESA");
+                m.addItem (199, "Quit Atlantis Editor");
                 return m;
             }
 
@@ -254,6 +265,7 @@ namespace mesa::app
                 case 199: juce::JUCEApplication::getInstance()->systemRequestedQuit(); break;
 
                 // Editors switcher
+                case 300: modernWin->setVisible (true); modernWin->toFront (true); break;
                 case 301:
                     setContext (EditorContext::SamplerEditor);
                     showAndFront (*controlCenterWin);
@@ -382,6 +394,17 @@ namespace mesa::app
 
             const juce::File out (screenshotPath);
             out.getParentDirectory().createDirectory();
+
+            if (tab != "classic")
+            {
+                if (tab == "loop") modernView->showLoop();
+                juce::PNGImageFormat modernPng;
+                out.deleteFile();
+                if (auto stream = out.createOutputStream())
+                    modernPng.writeImageToStream (modernView->createComponentSnapshot (modernView->getLocalBounds()), *stream);
+                juce::JUCEApplication::getInstance()->systemRequestedQuit();
+                return;
+            }
 
             // Render a crisp 1500x980 composite desktop canvas showing MESA II's full window suite
             juce::Image desktop (juce::Image::ARGB, 1500, 980, true);
@@ -582,6 +605,21 @@ namespace mesa::app
                 });
         }
 
+        struct ModernWindow : public juce::DocumentWindow
+        {
+            ModernWindow() : juce::DocumentWindow ("Atlantis Editor", mesa::modern::colour::bg, juce::DocumentWindow::allButtons)
+            {
+                setUsingNativeTitleBar (true);
+                setResizable (true, false);
+                setResizeLimits (900, 620, 2400, 1600);
+            }
+            void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+        };
+
+        mesa::modern::ModernView* modernView = nullptr;
+        std::unique_ptr<ModernWindow> modernWin;
+        juce::String tab;
+
         MesaLookAndFeel lookAndFeel;
         MesaClient      client;
         EditorContext   activeContext = EditorContext::SamplerEditor;
@@ -617,14 +655,14 @@ namespace mesa::app
     class MesaApplication final : public juce::JUCEApplication
     {
     public:
-        const juce::String getApplicationName() override    { return "MESA"; }
+        const juce::String getApplicationName() override    { return "Atlantis Editor"; }
         const juce::String getApplicationVersion() override { return "2.0.0"; }
         bool moreThanOneInstanceAllowed() override          { return true; }
 
         void initialise (const juce::String& commandLine) override
         {
             int scsiPort = 0;
-            juce::String screenshotOut;
+            juce::String screenshotOut, screenshotTab;
 
             const auto args = juce::StringArray::fromTokens (commandLine, true);
             for (int i = 0; i < args.size(); ++i)
@@ -633,9 +671,11 @@ namespace mesa::app
                     scsiPort = args[i + 1].unquoted().getIntValue();
                 else if (args[i] == "--screenshot" && i + 1 < args.size())
                     screenshotOut = args[i + 1].unquoted();
+                else if (args[i] == "--tab" && i + 1 < args.size())
+                    screenshotTab = args[i + 1].unquoted();
             }
 
-            workspace = std::make_unique<MesaWorkspace> (scsiPort, screenshotOut);
+            workspace = std::make_unique<MesaWorkspace> (scsiPort, screenshotOut, screenshotTab);
         }
 
         void shutdown() override

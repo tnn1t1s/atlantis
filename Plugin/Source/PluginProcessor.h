@@ -402,6 +402,9 @@ public:
 
     int   getMesaScsiPort() const             { return mesaScsiServer.getPort(); }
     int   getMesaScsiId() const               { return mesaScsiServer.getScsiId(); }
+    /** The standalone app opens an audio input, and so asks for the microphone, only if this file exists. */
+    static juce::File audioInputFlag();
+
     void  launchMesaCompanion();
 
 private:
