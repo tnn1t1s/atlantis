@@ -8,7 +8,7 @@
 
 namespace mesa::modern
 {
-    const juce::Colour kBackground { 0xffd9dcd8 };
+    const juce::Colour kBackground { 0xffd7d9d4 };
 
     /** The default window: editor.html in a web view, fed from the sampler. */
     class ModernView : public juce::Component,

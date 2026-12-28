@@ -78,10 +78,50 @@ canvas{cursor:default;touch-action:none}
 .seg button{padding:7px 14px}
 #kb .w:active,#kb .b:active{background:var(--loop)}
 #kb div{display:flex;align-items:flex-end;justify-content:center;font:600 10px var(--mono);padding-bottom:3px}#kb .b{color:#fff}#kb .root::after{content:none}#kb .root{box-shadow:inset 0 3px var(--loop)}
+
+/* The sampler faceplate's palette and flat hardware look (PluginEditor.cpp, the V1 theme). */
+:root{--bg:#d7d9d4;--paper:#d7d9d4;--panel:#d7d9d4;--ink:#1e2124;--mid:#565c62;--faint:#565c62;--line:#7e8287;--loop:#b52624;--loopbg:#c9bdb8;--ok:#1f2d2b;--warn:#b52624;--cap:#e8e9e5;--head:#7e8287;--num:#556b84;--nav:#494d52;--bezel:#121518;--field:#9fb6ad;--lcd:#1f2d2b;--knob:#282c30;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+body{background:var(--bg);font-family:"Lucida Grande",-apple-system,sans-serif}
+*{border-radius:0!important}
+header{background:var(--paper);color:var(--ink);border-bottom:2px solid var(--ink)}
+.logo{font:700 21px "Lucida Grande",sans-serif;letter-spacing:0;color:var(--loop)}
+.logo small{font:700 9.5px "Lucida Grande",sans-serif;color:var(--ink);margin-left:12px}
+.prog{background:var(--field);color:var(--lcd);border:4px solid var(--bezel)}.prog small{color:var(--lcd)}
+nav{gap:10px}
+nav button{color:var(--ink);font-weight:700;font-size:11px;text-transform:uppercase;background:var(--cap);border:1.5px solid var(--ink);padding:5px 16px 7px;position:relative}
+nav button::before{content:"";display:block;width:26px;height:5px;margin:0 auto 3px;background:#26292d}
+nav button.on{background:var(--cap);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}nav button.on::before{background:#cf302a}
+header .lbl{color:var(--ink);font-weight:700}
+select{background:var(--cap);color:var(--ink);border:1.5px solid var(--ink)}
+.card{border:1.5px solid var(--ink);padding:0 12px 12px}
+.card h3{margin:0 -12px 10px;padding:6px 12px;background:var(--head);color:#fff;font-weight:700}
+.card h3 span{color:#fff}
+.card:not(:has(h3)){padding-top:12px}
+.btn,.seg button{background:var(--cap);color:var(--ink);font-family:inherit}
+.btn{border:1.5px solid var(--ink)}.btn.dark,.btn.pc{background:var(--nav);color:#fff;border-color:var(--ink)}
+.seg{border:1.5px solid var(--ink);background:var(--cap)}.seg button+button{border-left:1.5px solid var(--ink)}
+.seg button.on,header .seg button.on{background:var(--num);color:#fff}
+header .seg{border-color:var(--ink);background:var(--cap)}header .seg button{color:var(--ink)}
+canvas{background:var(--cap);border:1px solid var(--ink)}
+#c-main,#c-over{background:var(--field);border:4px solid var(--bezel)}
+.f:hover,.f.drag{background:#cfd2cc}
+.f .t{background:var(--bezel)}.f .fill{background:var(--num)}
+.f .cap{background:var(--knob)!important;border:1.5px solid var(--ink);box-shadow:none}
+.f .cap::after{content:"";position:absolute;left:6px;right:6px;top:8px;height:3px;background:#e6e3d8}
+.f:hover .cap,.f.drag .cap{border-color:var(--ink)}.f:hover .cap::after,.f.drag .cap::after{background:#c5322c}
+aside{background:var(--paper);border-left:2px solid var(--ink)}
+aside .top{background:var(--head);color:#fff}aside .top .mid{color:#fff}
+.e i{background:var(--ink)}
+footer{background:var(--paper);border-top:2px solid var(--ink)}
+.lcd{background:var(--field);color:var(--lcd);border:5px solid var(--bezel)}
+#kb .w{background:var(--cap);border-color:var(--ink)}#kb .b{background:var(--knob);border-color:var(--ink)}
+.chip{background:var(--cap);border:1px solid var(--ink);color:var(--ink)}.chip.ok{background:var(--field);color:var(--lcd)}.chip.warn{background:var(--cap);color:var(--loop)}
+.num{color:var(--ink)}
+th{color:var(--mid)}tr.pick:hover{background:var(--cap)}tr.sel{background:var(--loopbg)}
 </style></head><body>
 <div id="app">
 <header>
- <div class="logo">ATLANTIS</div>
+ <div class="logo">ATLANTIS<small>SAMPLE EDITOR</small></div>
  <div class="seg"><button id="classic">Classic view</button><button class="on">Atlantis</button></div>
  <div class="prog"><small id="pno">PROGRAM 01</small><span id="pname">-</span></div>
  <nav><button data-go="sound" class="on">Sound</button><button data-go="loop">Loop</button></nav>
@@ -111,7 +151,7 @@ canvas{cursor:default;touch-action:none}
 </section>
 <section class="screen" id="s-loop">
  <div class="card">
-  <h3>Whole sample <span>drag the orange edges. The grey line is loudness</span><div class="sp"></div>
+  <h3>Whole sample <span>drag the red edges. The blue line is loudness</span><div class="sp"></div>
    <div class="seg" id="lmode"><button data-v="0">Off</button><button data-v="1">Forward</button><button data-v="2">Alternating</button></div></h3>
   <canvas id="c-over" height="132"></canvas>
  </div>
@@ -208,25 +248,25 @@ function wave(g,w,h,from,to,color,x0=0){const N=A.length,mid=h/2,k=(h/2-6)/PEAK;
  if(per>2){for(let x=0;x<w;x++){let lo=1e9,hi=-1e9;for(let i=Math.floor(from+x*per);i<from+(x+1)*per&&i<N;i++){if(i<0)continue;lo=Math.min(lo,A[i]);hi=Math.max(hi,A[i])}if(hi>=lo)g.fillRect(x0+x,mid-hi*k,1,Math.max(1,(hi-lo)*k))}}
  else{g.strokeStyle=color;g.lineWidth=1.4;g.beginPath();let first=true;for(let i=from;i<=to;i++){if(i<0||i>=N)continue;const x=x0+(i-from)/per,y=mid-A[i]*k;first?g.moveTo(x,y):g.lineTo(x,y);first=false}g.stroke()}}
 function overview(id){const c=cv(id);if(!c||!A.length)return;const[g,w,h]=c,N=A.length,x=i=>i/N*w;
- if(L.mode){g.fillStyle='#fdeee6';g.fillRect(x(L.s),0,x(L.e)-x(L.s),h)}
- wave(g,w,h,0,N,'#2b3235');
- g.strokeStyle='#8f9896';g.lineWidth=2;g.beginPath();ENV.forEach(([i,v],n)=>{const y=h/2-v*1.35*(h/2-6)/PEAK;n?g.lineTo(x(i),y):g.moveTo(x(i),y)});g.stroke();
+ if(L.mode){g.fillStyle='rgba(181,38,36,.16)';g.fillRect(x(L.s),0,x(L.e)-x(L.s),h)}
+ wave(g,w,h,0,N,'#1f2d2b');
+ g.strokeStyle='#556b84';g.lineWidth=2;g.beginPath();ENV.forEach(([i,v],n)=>{const y=h/2-v*1.35*(h/2-6)/PEAK;n?g.lineTo(x(i),y):g.moveTo(x(i),y)});g.stroke();
  if(!L.mode)return;g.font='11px ui-monospace,Menlo';
  const hot=$(id).dataset.hot;
- for(const[p,t,side,k] of [[L.s,'start',1,'s'],[L.e,'end',-1,'e']]){const X=x(p),on=hot===k;g.fillStyle=on?'#a8350a':'#d9480f';g.fillRect(X-(on?2.5:1.5),0,on?5:3,h);
-  for(const top of[0,h-30]){const left=side>0?X-1:X-43;g.beginPath();g.roundRect(left,top,44,30,6);g.fill();
-   g.fillStyle='#fff';if(top===0)g.fillText(t,left+(side>0?8:10),19);else for(const d of[-7,0,7])g.fillRect(left+21+d,top+8,2,14);g.fillStyle=on?'#a8350a':'#d9480f'}}}
+ for(const[p,t,side,k] of [[L.s,'start',1,'s'],[L.e,'end',-1,'e']]){const X=x(p),on=hot===k;g.fillStyle=on?'#7d1a19':'#b52624';g.fillRect(X-(on?2.5:1.5),0,on?5:3,h);
+  for(const top of[0,h-30]){const left=side>0?X-1:X-43;g.fillRect(left,top,44,30);
+   g.fillStyle='#fff';if(top===0)g.fillText(t,left+(side>0?8:10),19);else for(const d of[-7,0,7])g.fillRect(left+21+d,top+8,2,14);g.fillStyle=on?'#7d1a19':'#b52624'}}}
 function join(){const c=cv('#c-join');if(!c)return;const[g,w,h]=c,half=w/2,z=zoom;
- g.strokeStyle='#dfe2dd';g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();if(!A.length||!L.mode)return;
- g.fillStyle='#fdeee6';g.fillRect(half,0,half,h);wave(g,half,h,L.e-z,L.e,'#14181a',0);
- if(L.mode===1){g.globalAlpha=.25;wave(g,half,h,L.e,L.e+z,'#14181a',half);g.globalAlpha=1;wave(g,half,h,L.s,L.s+z,'#d9480f',half)}
- else{g.save();g.translate(w,0);g.scale(-1,1);wave(g,half,h,L.e-z,L.e,'#d9480f',0);g.restore()}
- g.strokeStyle='#d9480f';g.setLineDash([4,3]);g.beginPath();g.moveTo(half,0);g.lineTo(half,h);g.stroke();g.setLineDash([])}
+ g.strokeStyle='#7e8287';g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();if(!A.length||!L.mode)return;
+ g.fillStyle='rgba(181,38,36,.16)';g.fillRect(half,0,half,h);wave(g,half,h,L.e-z,L.e,'#1e2124',0);
+ if(L.mode===1){g.globalAlpha=.25;wave(g,half,h,L.e,L.e+z,'#1e2124',half);g.globalAlpha=1;wave(g,half,h,L.s,L.s+z,'#b52624',half)}
+ else{g.save();g.translate(w,0);g.scale(-1,1);wave(g,half,h,L.e-z,L.e,'#b52624',0);g.restore()}
+ g.strokeStyle='#b52624';g.setLineDash([4,3]);g.beginPath();g.moveTo(half,0);g.lineTo(half,h);g.stroke();g.setLineDash([])}
 function spec(){const c=cv('#c-spec');if(!c||!SPEC.length)return;const[g,w,h]=c,max=Math.max(...SPEC.map(x=>x[1])),fc=60*Math.pow(300,(ST.p.cutoff??99)/99),order=ST.model==='s950'?6:3;
  const x=b=>b/109*w,y=v=>clamp((max-v)/66*(h-16)+2,2,h-14);
  for(const cut of[false,true]){g.beginPath();g.moveTo(0,h-14);SPEC.forEach(([f,v],i)=>g.lineTo(x(i),y(v-(cut&&(ST.p.cutoff??99)<99?10*Math.log10(1+Math.pow(f/fc,2*order)):0))));g.lineTo(w,h-14);
-  if(cut){g.fillStyle='#2b323588';g.fill()}else{g.strokeStyle='#c3c9c5';g.stroke()}}
- g.fillStyle='#98a09f';g.font='10px ui-monospace,Menlo';for(const f of[50,100,500,1000,5000])g.fillText(f<1000?f+' Hz':f/1000+' kHz',Math.log(f/30)/Math.log(400)*w,h-2)}
+  if(cut){g.fillStyle='#556b84';g.fill()}else{g.strokeStyle='#7e8287';g.stroke()}}
+ g.fillStyle='#565c62';g.font='10px ui-monospace,Menlo';for(const f of[50,100,500,1000,5000])g.fillText(f<1000?f+' Hz':f/1000+' kHz',Math.log(f/30)/Math.log(400)*w,h-2)}
 
 /* ---------- render ---------- */
 const NOTE=n=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][n%12]+(Math.floor(n/12)-2);

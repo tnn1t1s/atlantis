@@ -226,6 +226,27 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
      */
     if (auto* holder = juce::StandalonePluginHolder::getInstance())
         holder->getMuteInputValue().setValue (false);
+
+   #if JUCE_MAC
+    if (juce::StandalonePluginHolder::getInstance() != nullptr)
+    {
+        struct FileMenu : public juce::MenuBarModel
+        {
+            explicit FileMenu (VirtualS950Processor& p) : owner (p) {}
+            juce::StringArray getMenuBarNames() override { return { "File" }; }
+            juce::PopupMenu getMenuForIndex (int, const juce::String&) override
+            {
+                juce::PopupMenu m;
+                m.addItem (1, "Open Atlantis Editor");
+                return m;
+            }
+            void menuItemSelected (int id, int) override { if (id == 1) owner.launchMesaCompanion(); }
+            VirtualS950Processor& owner;
+        };
+        fileMenu = std::make_unique<FileMenu> (processor);
+        juce::MenuBarModel::setMacMainMenu (fileMenu.get());
+    }
+   #endif
    #endif
     modeKeys = {{
         { Mode::Play,        "PLAY",   "",       true,  false, {} },
@@ -296,6 +317,10 @@ VirtualS950Editor::VirtualS950Editor (VirtualS950Processor& p)
 
 VirtualS950Editor::~VirtualS950Editor()
 {
+   #if JUCE_MAC && JucePlugin_Build_Standalone
+    if (fileMenu != nullptr)
+        juce::MenuBarModel::setMacMainMenu (nullptr);
+   #endif
     stopTimer();
     if (previewNote >= 0)
         processor.releasePreviewNote (previewNote);
