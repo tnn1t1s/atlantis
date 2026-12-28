@@ -2698,6 +2698,25 @@ void VirtualS950Processor::applyQueuedSysEx()
             continue;
         }
 
+        /*
+         * Loop points over MIDI, for the first keygroup's sound. Atlantis's own message, like SAVE:
+         *
+         *     F0 7D 41 54 4C 02 <mode> <end: 3 x 7 bits, low first> <length: the same> F7
+         *
+         * mode 1 loops forward, 2 alternates. Answered with F0 7D 41 54 4C 42 01 <00 done | 01 failed> F7.
+         */
+        if (slot.len == 14 && slot.data[0] == 0xF0 && slot.data[1] == 0x7D
+            && slot.data[2] == 'A' && slot.data[3] == 'T' && slot.data[4] == 'L' && slot.data[5] == 0x02)
+        {
+            auto read21 = [&] (int at) { return slot.data[at] | (slot.data[at + 1] << 7) | (slot.data[at + 2] << 14); };
+            setSampleReplayMode (0, slot.data[6] == 2 ? 2 : 1);
+            const bool ok = setSampleLoopRange (0, read21 (7), read21 (10), false);
+            const uint8_t ack[] = { 0xF0, 0x7D, 'A', 'T', 'L', 0x42, 0x01, static_cast<uint8_t> (ok ? 0 : 1), 0xF7 };
+            if (virtualMidiOutput != nullptr)
+                virtualMidiOutput->sendMessageNow (juce::MidiMessage (ack, sizeof (ack)));
+            continue;
+        }
+
         st.patchMutated = false;
         if (akai::sysex::handleMessage (slot.data, slot.len, st, reply))
         {
