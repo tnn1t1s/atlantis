@@ -283,12 +283,18 @@ int main()
         check (s1kCat, "X09-X10", "RSDATA (0Ah) & SDATA (0Bh) read/write sample nominal pitch",
                ok && okW && std::abs (pat->keygroups[0].sound->rootPitch - 48.0) < 0.01);
 
+        // The numbers themselves, from Akai's S1000 exclusive table: a real machine reads these,
+        // so the emulator agreeing with the editor proves nothing.
+        static_assert (akai::sysex::RMDATA == 0x10 && akai::sysex::MDATA == 0x11, "misc data codes");
+        static_assert (akai::sysex::DELP == 0x12 && akai::sysex::DELK == 0x13 && akai::sysex::DELS == 0x14, "delete codes");
+        static_assert (akai::sysex::SETEX == 0x15 && akai::sysex::REPLY == 0x16, "exclusive channel and reply codes");
+
         // X11 & X12: RMDATA / MDATA
         f = akai::sysex::buildS1000MdataOffsetWrite (0, 0, { 4, 0, static_cast<uint8_t> (static_cast<int8_t> (-15)) });
         ok = akai::sysex::handleMessage (f.data(), f.size(), st, reply);
         auto fRm = akai::sysex::buildFrame (0, akai::sysex::RMDATA, akai::sysex::ModelS1000);
         bool okR = akai::sysex::handleMessage (fRm.data(), fRm.size(), st, reply);
-        check (s1kCat, "X11-X12", "RMDATA (0Eh) & MDATA (0Fh) update Basic Ch=5, Omni=OFF, Tune=-15c",
+        check (s1kCat, "X11-X12", "RMDATA (10h) & MDATA (11h) update Basic Ch=5, Omni=OFF, Tune=-15c",
                ok && okR && st.midiBaseChannel == 5 && ! st.midiOmni && st.masterTuneCents == -15);
 
         // X13, X14, X15: DELP, DELK, DELS
@@ -298,13 +304,13 @@ int main()
         ok = akai::sysex::handleMessage (fDp.data(), fDp.size(), st, reply)
           && akai::sysex::handleMessage (fDk.data(), fDk.size(), st, reply)
           && akai::sysex::handleMessage (fDs.data(), fDs.size(), st, reply);
-        check (s1kCat, "X13-X15", "DELP (10h), DELK (11h), DELS (12h) return REPLY (16h)",
+        check (s1kCat, "X13-X15", "DELP (12h), DELK (13h), DELS (14h) return REPLY (16h)",
                ok && st.programDeleted && reply.size() >= 6 && reply[3] == akai::sysex::REPLY);
 
         // X16: SETEX
         f = akai::sysex::buildFrame (0, akai::sysex::SETEX, akai::sysex::ModelS1000, { 7 });
         ok = akai::sysex::handleMessage (f.data(), f.size(), st, reply);
-        check (s1kCat, "X16", "SETEX (13h) changes exclusive channel to 7", ok && st.exclusiveChannel == 7);
+        check (s1kCat, "X16", "SETEX (15h) changes exclusive channel to 7", ok && st.exclusiveChannel == 7);
 
         // Zero-allocation audio-thread fast-path inspector
         auto fFast = akai::sysex::buildS1000KdataOffsetWrite (0, 0, 0, 7, { 22 });

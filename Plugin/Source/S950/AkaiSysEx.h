@@ -36,12 +36,12 @@ namespace akai::sysex
         SDATA  = 0x0B,
         RSMP   = 0x0C,
         ASMP   = 0x0D,
-        RMDATA = 0x0E,
-        MDATA  = 0x0F,
-        DELP   = 0x10,
-        DELK   = 0x11,
-        DELS   = 0x12,
-        SETEX  = 0x13,
+        RMDATA = 0x10,
+        MDATA  = 0x11,
+        DELP   = 0x12,
+        DELK   = 0x13,
+        DELS   = 0x14,
+        SETEX  = 0x15,
         REPLY  = 0x16
     };
 
@@ -177,7 +177,7 @@ namespace akai::sysex
         return buildFrame (exCh, SDATA, ModelS1000, payload);
     }
 
-    /// Build an S1000 MDATA (0Fh) partial offset write SysEx message.
+    /// Build an S1000 MDATA (11h) partial offset write SysEx message.
     inline std::vector<uint8_t> buildS1000MdataOffsetWrite (uint8_t exCh, uint16_t byteOffset,
                                                             const std::vector<uint8_t>& rawBytes)
     {
