@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -204,6 +205,20 @@ namespace s950::headless
     }
 
     /**
+     * A sample path as the program wrote it, resolved against the folder the program file is in.
+     * An absolute path, an empty baseDir (a program passed as text) and a path with nothing at
+     * baseDir are returned unchanged, so those open from the working directory as before.
+     */
+    inline std::string resolveSamplePath (const std::string& ref, const std::string& baseDir)
+    {
+        const bool absolute = ! ref.empty() && (ref[0] == '/' || ref[0] == '\\' || (ref.size() > 1 && ref[1] == ':'));
+        if (absolute || ref.empty() || baseDir.empty())
+            return ref;
+        const std::string joined = baseDir + "/" + ref;
+        return std::ifstream (joined).good() ? joined : ref;
+    }
+
+    /**
      * Unified Akai S-Series IR v1 + IR v2 loader.
      * Shared by both Headless/S950Headless.cpp and Plugin/Source/PluginProcessor.cpp
      * so offline rendering and AU/VST3 playback are guaranteed 100% identical.
@@ -211,7 +226,8 @@ namespace s950::headless
     inline bool loadProgramFromJson (const Json& prog,
                                      const std::unordered_map<std::string, MemorySampleView>& memorySamples,
                                      LoadedProgram& out,
-                                     std::string& error)
+                                     std::string& error,
+                                     const std::string& baseDir = {})
     {
         if (! prog.isObject())
         {
@@ -239,7 +255,7 @@ namespace s950::headless
             if (wit == wavCache.end())
             {
                 WavData wd;
-                if (! readWav (ref, wd, true, error))
+                if (! readWav (resolveSamplePath (ref, baseDir), wd, true, error))
                     return false;
                 wit = wavCache.emplace (ref, std::move (wd)).first;
             }
@@ -611,6 +627,7 @@ namespace s950::headless
                 base.keyToFilter       = k.getInt ("key_to_filter", 0);
                 base.constantPitch     = k.getBool ("constant_pitch", false);
                 base.oneShot           = k.getBool ("one_shot", false);
+                base.endFade           = k.getBool ("end_fade", prog.getBool ("end_fade", false));
                 base.outputPort        = k.getInt ("output_port", 0);
                 base.velocityCrossfade = k.getBool ("velocity_crossfade", false);
                 base.panLfoRate        = progPanRate;
@@ -854,6 +871,7 @@ namespace s950::headless
 
                 kg.constantPitch      = k.getBool ("constant_pitch", false);
                 kg.oneShot            = k.getBool ("one_shot", false);
+                kg.endFade            = k.getBool ("end_fade", prog.getBool ("end_fade", false));
                 kg.chokeGroup         = k.getInt ("choke_group", 0);
 
                 patch->keygroups.push_back (std::move (kg));
@@ -1040,6 +1058,7 @@ namespace s950::headless
             os << "        \"key_to_filter\": " << kg.keyToFilter << ",\n";
             os << "        \"constant_pitch\": " << (kg.constantPitch ? "true" : "false") << ",\n";
             os << "        \"one_shot\": " << (kg.oneShot ? "true" : "false") << ",\n";
+            os << "        \"end_fade\": " << (kg.endFade ? "true" : "false") << ",\n";
             os << "        \"output_port\": " << kg.outputPort << ",\n";
             os << "        \"extensions\": { \"choke_group\": " << kg.chokeGroup << " }\n";
             os << "      }" << (i + 1 < patch.keygroups.size() ? "," : "") << "\n";

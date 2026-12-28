@@ -21,7 +21,7 @@ env:
 jobs:
   build-macos-arm64:
     name: Build & Package macOS arm64
-    runs-on: macos-14
+    runs-on: macos-15
 
     steps:
       - name: Check out Atlantis

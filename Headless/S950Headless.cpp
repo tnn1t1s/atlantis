@@ -137,7 +137,7 @@ namespace s950::headless
         }
 
         LoadedProgram loaded;
-        if (! loadProgramFromJson (prog, memorySamples, loaded, error))
+        if (! loadProgramFromJson (prog, memorySamples, loaded, error, options.programDir))
             return false;
 
         const double sampleRate = options.sampleRate > 0.0

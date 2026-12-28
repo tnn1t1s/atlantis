@@ -1274,6 +1274,42 @@ bool VirtualS950Processor::loadProgramJson (const std::string& jsonText)
     return true;
 }
 
+namespace
+{
+    // Rewrites each relative sample path that names a file beside the program to its full path.
+    // The session state keeps the text of the program without the file, so it must not depend on
+    // where the file was. A "sample" that is an ID, not a file, is left alone.
+    bool makeSamplePathsAbsolute (juce::var& node, const juce::File& dir)
+    {
+        bool changed = false;
+        if (auto* array = node.getArray())
+            for (auto& item : *array)
+                changed |= makeSamplePathsAbsolute (item, dir);
+
+        if (auto* object = node.getDynamicObject())
+        {
+            auto& properties = object->getProperties();
+            for (int i = 0; i < properties.size(); ++i)
+            {
+                const auto name = properties.getName (i);
+                auto value = properties.getValueAt (i);
+                if (value.isString() && (name.toString() == "sample" || name.toString() == "uri" || name.toString() == "uri_right"))
+                {
+                    const auto ref = value.toString();
+                    if (ref.isNotEmpty() && ! juce::File::isAbsolutePath (ref) && dir.getChildFile (ref).existsAsFile())
+                    {
+                        object->setProperty (name, dir.getChildFile (ref).getFullPathName());
+                        changed = true;
+                    }
+                }
+                else if (makeSamplePathsAbsolute (value, dir))
+                    changed = true;
+            }
+        }
+        return changed;
+    }
+}
+
 bool VirtualS950Processor::loadJsonFile (const juce::File& file, juce::String& error)
 {
     if (! file.existsAsFile())
@@ -1281,7 +1317,10 @@ bool VirtualS950Processor::loadJsonFile (const juce::File& file, juce::String& e
         error = "File not found";
         return false;
     }
-    const std::string text = file.loadFileAsString().toStdString();
+    std::string text = file.loadFileAsString().toStdString();
+    juce::var tree = juce::JSON::parse (file);
+    if (makeSamplePathsAbsolute (tree, file.getParentDirectory()))
+        text = juce::JSON::toString (tree).toStdString();
     if (! loadProgramJson (text))
     {
         error = "Invalid Atlantis IR JSON program";
@@ -1383,7 +1422,28 @@ bool VirtualS950Processor::saveJsonFile (const juce::File& file, juce::String& e
         jsonOutputDrive.load (std::memory_order_relaxed),
         bend, 0.0, currentTrims, activeModelName.toStdString());
 
-    if (! file.replaceWithText (jsonOut))
+    // The file names its samples relative to itself, so the two can be moved together.
+    auto fileMetas = metas;
+    const auto samplePrefix = (sampleDir.getFullPathName() + juce::File::getSeparatorString()).toStdString();
+    for (auto& m : fileMetas)
+    {
+        if (m.sourceUri.rfind (samplePrefix, 0) == 0)
+            m.sourceUri = sampleDir.getFileName().toStdString() + "/" + m.sourceUri.substr (samplePrefix.size());
+        // A sample loaded from a file can be named by its whole path; the file keeps only its name.
+        const juce::String name (m.name);
+        if (juce::File::isAbsolutePath (name))
+            m.name = juce::File (name).getFileNameWithoutExtension().toStdString();
+    }
+
+    const std::string fileOut = s950::headless::serializeProgramV2 (
+        *patch, fileMetas, sr, g,
+        jsonDacMode.load (std::memory_order_relaxed),
+        jsonDacOversample.load (std::memory_order_relaxed),
+        jsonFilterSaturation.load (std::memory_order_relaxed),
+        jsonOutputDrive.load (std::memory_order_relaxed),
+        bend, 0.0, currentTrims);
+
+    if (! file.replaceWithText (fileOut))
     {
         error = "Could not write JSON file";
         return false;

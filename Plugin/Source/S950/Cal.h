@@ -616,6 +616,27 @@ namespace s950::cal
      */
     inline constexpr double LoudnessDbPerUnit = 0.401;
 
+    /*
+     * The end-of-sample fade of an S2800 (issue #28), measured with a steady 1 kHz tone
+     * sent over MIDI sample dump and recorded from the main output at 48 kHz.
+     *
+     * The level holds until 61 ms before the sample would end and then falls in a straight
+     * line in decibels: -6 dB at 56 ms before the end, -20 at 43, -40 at 25, -60 at 7.
+     * It is a time, not a count of frames: played an octave down or an octave up, the tone
+     * began to fall 61 ms before its end all the same. It does not depend on the keygroup's
+     * release (0, 30 and 60 gave one curve), nor on whether the key is held or the zone is
+     * set to play to the sample's end.
+     */
+    inline constexpr double EndFadeSeconds     = 0.061;
+    inline constexpr double EndFadeDbPerSecond = 1080.0;
+
+    /// The gain of that fade with `remaining` seconds of the sample left to play.
+    inline double endFadeGain (double remaining) noexcept
+    {
+        if (remaining >= EndFadeSeconds) return 1.0;
+        return std::pow (10.0, -EndFadeDbPerSecond * (EndFadeSeconds - std::max (0.0, remaining)) / 20.0);
+    }
+
     /// Measured, at velToLoudness 99.
     /*
      * MEASURED DIRECTLY IN RUN 19, at a depth of 40 where every velocity stays well clear of

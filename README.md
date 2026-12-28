@@ -53,7 +53,7 @@ The build copies the VST3 and AU into `~/Library/Audio/Plug-Ins/` when it finish
 ## Repository layout
 
 - `Plugin/` holds the JUCE plugin, standalone app (`Atlantis.app`) and native MESA II companion editor (`MESA.app`, under `Plugin/Source/Mesa/`): the sampler engine, the faceplate UI, the full-screen MESA II editor and the disk readers.
-- `Headless/` holds the same engine as a C++17 library and command-line tools with no JUCE or UI. `make -C Headless all test` builds and tests it in a few seconds. `s950_pedalboard.py` drives the plugin from Python through Spotify's [Pedalboard](https://github.com/spotify/pedalboard), and [AGENT_API.md](AGENT_API.md) documents the JSON state it sends.
+- `Headless/` holds the same engine as a C++17 library and command-line tools with no JUCE or UI. `make -C Headless all test` builds and tests it in a few seconds. `s950_pedalboard.py` drives the plugin from Python through Spotify's [Pedalboard](https://github.com/spotify/pedalboard), and [AGENT_API.md](AGENT_API.md) documents the JSON state it sends. Send a program with its `set_program`; setting `raw_state` to bare JSON is silently ignored.
 - `Visualizer/` is a separate Electron app that shows the front and back panels with a waveform and FFT display. It doesn't run inside a DAW.
 - `docs/` has the user guide, the S950 and S1000 manual specifications, the MIDI and SysEx specification, and notes for agents working on the code (`docs/agents/`).
 - `site/` is the project web page, deployed to GitHub Pages.

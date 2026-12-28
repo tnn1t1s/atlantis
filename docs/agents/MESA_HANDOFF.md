@@ -60,26 +60,26 @@ Once the user saves (`Cmd+S`), quits (`Cmd+Q`), and reopens Ableton Live:
 
 ### Fast Incremental Rebuild of `MESA.app` Only (auto-signs & installs `/Applications/MESA.app`)
 ```bash
-cmake --build /Users/palaitis/Development/atlantis/Plugin/build --config Release --target AtlantisMESA -j 8
+cmake --build Plugin/build --config Release --target AtlantisMESA -j 8
 ```
 
 ### Full Rebuild of `Atlantis` (Standalone, AU, VST3) + `MESA.app`
 ```bash
-cmake --build /Users/palaitis/Development/atlantis/Plugin/build --config Release -j 8
+cmake --build Plugin/build --config Release -j 8
 ```
 
 ### Automated Headless, SysEx & AudioUnit Verification
 ```bash
-make -C /Users/palaitis/Development/atlantis/Headless test
+make -C Headless test
 c++ -std=c++17 -O3 -Wall -Wextra \
-  -o /Users/palaitis/Development/atlantis/Headless/s950_midi_sysex_test \
-  /Users/palaitis/Development/atlantis/Headless/test_midi_sysex.cpp \
-  /Users/palaitis/Development/atlantis/Plugin/Source/S950/Engine.cpp \
-  /Users/palaitis/Development/atlantis/Plugin/Source/S950/Voice.cpp \
-  /Users/palaitis/Development/atlantis/Plugin/Source/S950/Disk.cpp \
-  /Users/palaitis/Development/atlantis/Plugin/Source/S950/Hfe.cpp \
-  /Users/palaitis/Development/atlantis/Plugin/Source/S1000/Disk.cpp \
-&& /Users/palaitis/Development/atlantis/Headless/s950_midi_sysex_test
+  -o Headless/s950_midi_sysex_test \
+  Headless/test_midi_sysex.cpp \
+  Plugin/Source/S950/Engine.cpp \
+  Plugin/Source/S950/Voice.cpp \
+  Plugin/Source/S950/Disk.cpp \
+  Plugin/Source/S950/Hfe.cpp \
+  Plugin/Source/S1000/Disk.cpp \
+&& Headless/s950_midi_sysex_test
 /usr/bin/auval -v aumu At95 Tnn1
 ```
 
