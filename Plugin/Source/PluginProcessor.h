@@ -718,6 +718,14 @@ private:
     int                         lastSyncedDiskGen     = -1;
     const s950::Patch*          lastSyncedPatchPtr    = nullptr;
     mesa::scsi::Server          mesaScsiServer;
+    struct MesaPoll : public juce::Timer
+    {
+        explicit MesaPoll (VirtualS950Processor& o) : owner (o) {}
+        ~MesaPoll() override { stopTimer(); }
+        void timerCallback() override { owner.pollMesaServer(); }
+        VirtualS950Processor& owner;
+    } mesaPoll { *this };
+    void pollMesaServer();
 
     void syncResidentBank();
     void handleMesaScsiRequest (mesa::scsi::Opcode op, const uint8_t* data, size_t len, std::vector<uint8_t>& reply);

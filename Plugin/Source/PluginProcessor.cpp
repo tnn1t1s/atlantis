@@ -554,10 +554,10 @@ void VirtualS950Processor::timerCallback()
 
     if (! mesaScsiServer.isRunning())
         mesaScsiServer.start (juce::AudioProcessor::getWrapperTypeDescription (wrapperType), this);
-    mesaScsiServer.poll ([this] (mesa::scsi::Opcode op, const uint8_t* d, size_t n, std::vector<uint8_t>& rep)
-    {
-        handleMesaScsiRequest (op, d, n, rep);
-    });
+    // The editor's requests are served on a faster timer: at this one's 33 ms
+    // every request waited for a tick, and an edit is several requests.
+    if (const int every = mesaScsiServer.hasConnectedClients() ? 4 : 33; mesaPoll.getTimerInterval() != every)
+        mesaPoll.startTimer (every);
 
     if (patchOwed)
         sendPatch();
@@ -3080,6 +3080,14 @@ bool VirtualS950Processor::handleRecordCommand (const std::string& jsonText)
     else
         recordError = armRecording();
     return true;
+}
+
+void VirtualS950Processor::pollMesaServer()
+{
+    mesaScsiServer.poll ([this] (mesa::scsi::Opcode op, const uint8_t* d, size_t n, std::vector<uint8_t>& rep)
+    {
+        handleMesaScsiRequest (op, d, n, rep);
+    });
 }
 
 juce::File VirtualS950Processor::audioInputFlag()

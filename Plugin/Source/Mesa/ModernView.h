@@ -53,9 +53,33 @@ namespace mesa::modern
             held = -1;
         }
 
+        void apply (const juce::String& type, const juce::var& m)
+        {
+            if (type == "param")
+            {
+                const int offset = m["offset"], value = m["value"];
+                client.writeKeygroupParam (static_cast<uint16_t> (offset),
+                                           { static_cast<uint8_t> (static_cast<int8_t> (juce::jlimit (-128, 127, value))) });
+                return;
+            }
+            // A loop edit leaves the audio alone, and the page already shows it: do not fetch it back.
+            const int mode = m["mode"];
+            const bool wasCurrent = client.getSnapshot().editRevision == revision;
+            const juce::ScopedValueSetter<bool> quiet (loopInFlight, wasCurrent);
+            client.setSampleLoop (sampleIndex, m["from"], m["to"], mode > 0, mode == 2);
+            if (wasCurrent) revision = client.getSnapshot().editRevision;
+        }
+
         void handle (const juce::var& m)
         {
             const auto type = m["t"].toString();
+            if (type == "param" || type == "loop")
+            {
+                // The page has one edit in flight and keeps only the newest while it waits.
+                apply (type, m);
+                browser->emitEventIfBrowserIsVisible ("done", type);
+                return;
+            }
             if (type == "ready")
             {
                 ready = true;
@@ -63,17 +87,6 @@ namespace mesa::modern
                 lastPcm.clear();
                 revision = -2;
                 mesaStateChanged();
-            }
-            else if (type == "param")
-            {
-                const int offset = m["offset"], value = m["value"];
-                client.writeKeygroupParam (static_cast<uint16_t> (offset),
-                                           { static_cast<uint8_t> (static_cast<int8_t> (juce::jlimit (-128, 127, value))) });
-            }
-            else if (type == "loop")
-            {
-                const int mode = m["mode"];
-                client.setSampleLoop (sampleIndex, m["from"], m["to"], mode > 0, mode == 2);
             }
             else if (type == "note")
             {
@@ -137,7 +150,7 @@ namespace mesa::modern
                 lastState = text;
                 browser->emitEventIfBrowserIsVisible ("state", v);
             }
-            if (snap.editRevision != revision)
+            if (snap.editRevision != revision && ! loopInFlight)
             {
                 revision = snap.editRevision;
                 sendAudio();
@@ -172,6 +185,6 @@ namespace mesa::modern
         std::unique_ptr<juce::WebBrowserComponent> browser;
         juce::String lastState, lastPcm;
         int sampleIndex = 0, revision = -2, held = -1;
-        bool ready = false;
+        bool ready = false, loopInFlight = false;
     };
 }

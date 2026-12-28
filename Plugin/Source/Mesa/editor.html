@@ -161,12 +161,15 @@ const recent={};
 
 /* ---------- edits: one path, logged and undoable ---------- */
 function log(key,label,undo){const last=LOG[0];if(last&&!last.undone&&last.key===key&&Date.now()-last.t<900){last.label=label;last.t=Date.now()}else LOG.unshift({key,label,undo,t:Date.now()})}
-const timers={};
-function throttle(key,fn){const t=timers[key]||(timers[key]={});t.fn=fn;if(t.id)return;fn();t.fn=null;t.id=setTimeout(()=>{t.id=0;if(t.fn)throttle(key,t.fn)},40)}
-function writeParam(k,v){const f=FD[k];ST.p[k]=v;recent[k]={v,t:Date.now()};throttle(k,()=>send('param',{offset:f[3],value:v}))}
+/* One edit in flight; while it is, only the newest value of each thing waits. Nothing queues up. */
+const waiting=new Map();let inflight=0,guard=0;
+function post(key,t,o){waiting.set(key,[t,o]);pump()}
+function pump(){if(inflight||!waiting.size)return;const[key,[t,o]]=waiting.entries().next().value;waiting.delete(key);inflight=1;guard=setTimeout(done,400);send(t,o)}
+function done(){clearTimeout(guard);inflight=0;pump()}
+function writeParam(k,v){const f=FD[k];ST.p[k]=v;recent[k]={v,t:Date.now()};post(k,'param',{offset:f[3],value:v})}
 function setParam(k,v){v=clamp(Math.round(v),FD[k][1],FD[k][2]);const old=ST.p[k];if(v===old)return;writeParam(k,v);log(k,FD[k][0]+' to '+v,()=>writeParam(k,old));render()}
 let loopSent=0;
-function writeLoop(n){L=n;loopSent=Date.now();throttle('loop',()=>send('loop',{from:L.s,to:L.e,mode:L.mode}))}
+function writeLoop(n){L=n;loopSent=Date.now();post('loop','loop',{from:L.s,to:L.e,mode:L.mode})}
 function setLoop(n){if(!A.length)return;n=Object.assign({},L,n);if(!Number.isFinite(n.s)||!Number.isFinite(n.e))return;if(n.mode&&n.e<=n.s){n.s=0;n.e=A.length}
  n.s=clamp(Math.round(n.s),0,Math.max(0,A.length-32));n.e=clamp(Math.round(n.e),n.s+32,A.length);
  const old=L;if(n.s===old.s&&n.e===old.e&&n.mode===old.mode)return;writeLoop(n);
@@ -277,8 +280,9 @@ function build(){
   const paint=k=>{c.style.cursor=k?'ew-resize':'default';if(c.dataset.hot!==k){c.dataset.hot=k;overview(id)}};
   c.onpointerdown=e=>{const k=hit(e);if(!k)return;drag=k;grab=frameX(L[k])-e.offsetX;c.setPointerCapture(e.pointerId);paint(k)};
   c.onpointermove=e=>{if(!drag){paint(hit(e));return}const f=clamp(Math.round((e.offsetX+grab)/c.clientWidth*A.length),0,A.length);
-   let best=f,bd=1e9;for(const z of ZC){const d=Math.abs(z-f);if(d<bd){bd=d;best=z}}setLoop({[drag]:best})};
-  c.onpointerup=c.onpointercancel=()=>{drag=null};
+   setLoop({[drag]:f})};
+  /* follow the pointer while dragging, land on a zero crossing on release */
+  c.onpointerup=c.onpointercancel=()=>{if(drag){const f=L[drag];let best=f,bd=1e9;for(const z of ZC){const d=Math.abs(z-f);if(d<bd){bd=d;best=z}}setLoop({[drag]:best})}drag=null};
   c.onpointerleave=()=>{if(!drag)paint('')}}
  $('#snapA').onclick=()=>{snap={p:Object.assign({},ST.p),l:Object.assign({},L)};$('#diff').textContent='A kept. Change something, then switch.'};
  $('#swapA').onclick=()=>{if(!snap)return;const now={p:Object.assign({},ST.p),l:Object.assign({},L)};for(const k in FD)if(snap.p[k]!==undefined&&snap.p[k]!==ST.p[k])setParam(k,snap.p[k]);setLoop(snap.l);snap=now;$('#diff').textContent='Switched. A now holds what you just had.'}}
@@ -302,5 +306,5 @@ function onAudio(m){const mine=drag||Date.now()-loopSent<500;
  const same=m.key===onAudio.key&&n===onAudio.n;onAudio.key=m.key;onAudio.n=n;
  if(!mine||!same)L=next;if(!same){loaded=next.mode?next:null;analyse()}render()}
 build();fit();
-if(juce){juce.addEventListener('state',onState);juce.addEventListener('audio',onAudio);juce.addEventListener('tab',go);send('ready')}
+if(juce){juce.addEventListener('state',onState);juce.addEventListener('audio',onAudio);juce.addEventListener('tab',go);juce.addEventListener('done',done);send('ready')}
 </script></body></html>
