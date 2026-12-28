@@ -983,6 +983,26 @@ int main()
     }
 
 
+    // The older program format honours "model" too.
+    {
+        const std::vector<float> audio (64, 0.0f);
+        const std::unordered_map<std::string, s950::headless::MemorySampleView> mem { { "a", { audio.data(), 64, 44100 } } };
+        auto load = [&] (const std::string& model)
+        {
+            s950::headless::Json root;
+            s950::headless::LoadedProgram out;
+            std::string err;
+            const std::string text = "{\"model\":\"" + model + "\",\"keygroups\":[{\"sample\":\"a\"}]}";
+            const bool ok = s950::headless::parseJson (text, root, err) && s950::headless::loadProgramFromJson (root, mem, out, err);
+            return ok ? out.patch : nullptr;
+        };
+        const auto s1000 = load ("s1000"), s950p = load ("s950");
+        check (s1000 != nullptr && s1000->filterTopology == s950::FilterTopology::Digital18dB && s1000->defaultPolyphony == 16,
+               "Older format with model s1000 gets the 18 dB filter and 16 voices");
+        check (s950p != nullptr && s950p->filterTopology == s950::FilterTopology::Analog36dB,
+               "Older format with model s950 keeps the 36 dB filter");
+    }
+
     if (failures > 0)
     {
         std::cerr << failures << " test(s) failed.\n";

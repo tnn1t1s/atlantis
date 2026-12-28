@@ -745,6 +745,13 @@ namespace s950::headless
                 return false;
             }
 
+            // The older format names the machine too: give it the same filter and voices as the newer one.
+            if (out.model == "s1000")
+            {
+                patch->filterTopology   = s950::FilterTopology::Digital18dB;
+                patch->defaultPolyphony = 16;
+            }
+
             InputStageConfig defaultInputStage;
             detail::parseInputStageObj (prog.get ("input_stage"), defaultInputStage);
             TimeStretchConfig defaultStretch;
