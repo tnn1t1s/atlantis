@@ -97,11 +97,6 @@ LOADING ENGINE...</pre></div></div>
 <p>For the drums, we took one bar of the Amen and cut it into seven slices, chosen by ear. We repitched it to fit the tempo and turned it down 3 dB, just for the demo.</p>
 <div class="plate" aria-label="Bass and drums"><div class="row" style="margin-top:0"><button class="go" id="play3" disabled>Play</button><button data-s="bass">Bass</button><button data-s="amen">Drums</button><small>Switch parts on and off while it plays.</small></div><div class="row"><label class="file"><input type="file" id="brk" accept="audio/*">Add your own break</label><small id="brkMsg" role="status">We played this bar with public domain recordings of a real kit. For the Amen itself, trim one bar from your copy of 'Amen, Brother' by The Winstons and add it here. It plays whole, without the slices.</small></div></div></section>
 
-<section><h2>Step 4: Adapt the sub-bass for modern playback</h2>
-<p>'Terrorist' was built for sound system bins that could shake a room at 60 Hz. On a phone or laptop you can barely hear those frequencies, and even on good headphones they don't carry a modern track.</p>
-<p>We tried layering in a square wave, but it felt out of place and sounded like a different record altogether. Instead, we added a copy of the Reese an octave up, filtered between 90 Hz and 1.6 kHz and mixed 5 dB below the original, which keeps the feeling of the sample intact.</p>
-<div class="plate" aria-label="Octave layer"><div class="row" style="margin-top:0"><button class="go" id="play4" disabled>Play</button><button data-s="oct">Octave layer</button><button data-s="amen">Drums</button><button data-s="phone">Small speaker</button><small>"Small speaker" cuts everything below about 300 Hz. Turn it on, then switch the octave layer off and on.</small></div></div></section>
-
 <section><h2>Take it further with an agent</h2>
 <p>Swap in your own sample and let an agent do the repetitive part. This prompt works with one that can run code:</p>
 <style>#prompt{background:var(--dark);color:#e6e8e1;padding:18px;font:15px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px;max-width:none}footer{border-top:2px solid var(--line);margin-top:48px;padding-top:18px}</style>
@@ -119,7 +114,7 @@ Find 40 forward loops that start and end on rising zero crossings. Render each o
 <script>
 {
 const $=i=>document.getElementById(i),SR=44100,BPM=164.84,Q=60/BPM,FULL=21088,FROM0=9504,LEN=Math.round(16*Q*SR);
-const S={to:30592,bass:true,amen:true,oct:true,phone:false,own:false,rec:false};
+const S={to:30592,bass:true,amen:true,own:false,rec:false};
 let M,ctx,note,FROM=FROM0,gen=0,barLen=76853,RAY=24707;const cache=new Map();
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const LINE=[[65,0,2],[55,2,3],[60,5,3]],NAMES={65:'F',55:'G',60:'C'};
@@ -140,19 +135,19 @@ const line=()=>[0,8].flatMap(o=>LINE.map(([k,b,l])=>[k,(b+o)*Q,l*Q-.004]));
 const held=()=>render('held',reese(),[[60,0,8]],8*SR);
 
 /* audio */
-let master,hp=[],buses={},now=null;
-function audio(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:SR});master=ctx.createGain();master.gain.value=.8;hp=[0,1].map(()=>{const f=ctx.createBiquadFilter();f.type='highpass';f.Q.value=.7;f.frequency.value=S.phone?300:10;return f});master.connect(hp[0]).connect(hp[1]).connect(ctx.destination);
-  const g=n=>{const a=ctx.createGain();buses[n]=a;return a};g('bass').connect(master);g('amen').connect(master);const h=ctx.createBiquadFilter(),l=ctx.createBiquadFilter();h.type='highpass';h.frequency.value=90;l.type='lowpass';l.frequency.value=1600;g('oct').connect(h).connect(l).connect(master)}
+let master,buses={},now=null;
+function audio(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:SR});master=ctx.createGain();master.gain.value=.8;master.connect(ctx.destination);
+  const g=n=>{const a=ctx.createGain();buses[n]=a;return a};g('bass').connect(master);g('amen').connect(master)}
   ctx.resume();return ctx}
-const LV={bass:1,oct:10**(-5/20),amen:10**(-3/20)};
-const levels=all=>{for(const n in LV)buses[n].gain.setTargetAtTime(all.includes(n)&&(S[n]||now?.solo)?LV[n]:0,ctx.currentTime,.01);hp.forEach(f=>f.frequency.setTargetAtTime(S.phone&&now?.id==='play4'?300:10,ctx.currentTime,.01))};
+const LV={bass:1,amen:10**(-3/20)};
+const levels=all=>{for(const n in LV)buses[n].gain.setTargetAtTime(all.includes(n)&&(S[n]||now?.solo)?LV[n]:0,ctx.currentTime,.01)};
 const buf=x=>{const b=ctx.createBuffer(1,x.length,SR);b.copyToChannel(x,0);return b};
 function src(x,out,loop,off=0,t=ctx.currentTime+.02){const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf(x);s.loop=loop;s.connect(g).connect(out);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.004);s.start(t,off);return{t:t-off,stop(){const n=ctx.currentTime;g.gain.cancelScheduledValues(n);g.gain.setTargetAtTime(0,n,.008);s.stop(n+.08)},s}}
 function stop(){if(!now)return;now.parts.forEach(p=>p.stop());const b=$(now.id);b.textContent=now.label;b.setAttribute('aria-pressed','false');now=null;lit();draw()}
-const PARTS={play0:['bass','oct','amen'],play2:['bass'],play3:['bass','amen'],play4:['bass','oct','amen']};
+const PARTS={play0:['bass','amen'],play2:['bass'],play3:['bass','amen']};
 function play(id,keep){
   const same=now?.id===id,at=keep&&now?(ctx.currentTime-now.t)%(LEN/SR):0;stop();if(same&&!keep)return;audio();
-  const use=PARTS[id],t=ctx.currentTime+.03,parts=use.map(n=>src(n==='amen'?render('amen',drum(),[0,1,2,3].map(b=>[36,b*4*Q,4*Q-.004]),LEN):render(n,reese(n==='oct'?48:60),line(),LEN),buses[n],true,at,t));
+  const use=PARTS[id],t=ctx.currentTime+.03,parts=use.map(n=>src(n==='amen'?render('amen',drum(),[0,1,2,3].map(b=>[36,b*4*Q,4*Q-.004]),LEN):render(n,reese(),line(),LEN),buses[n],true,at,t));
   now={id,parts,use,t:t-at,label:$(id).textContent,kind:'line',solo:id==='play0'||id==='play2'};$(id).textContent='Stop';$(id).setAttribute('aria-pressed','true');levels(use);loop()}
 function hold(keep){const same=now?.id==='hold';if(same&&!keep)return stop();stop();audio();const off=keep?.25:0,p=src(held(),master,false,off);now={id:'hold',parts:[p],t:p.t,label:'Hold the note',kind:'hold',use:[]};$('hold').textContent='Stop';$('hold').setAttribute('aria-pressed','true');levels([]);p.s.onended=()=>{if(now?.parts[0]===p)stop()};loop()}
 
@@ -237,7 +232,7 @@ $('brk').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=a
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt').textContent);$('copy').textContent='Copied'}catch(_){getSelection().selectAllChildren($('prompt'));$('copy').textContent='Selected. Press copy.'}setTimeout(()=>$('copy').textContent='Copy prompt',2500)};
 
 /* boot */
-async function boot(d){try{M=await Atlantis();const[a,b]=await Promise.all(['reese','drums'].map(async n=>{const r=await fetch('../sounds/'+n+'.wav');if(!r.ok)throw Error('its sounds did not load.');return new Uint8Array(await r.arrayBuffer())}));note=read(a);RAY=nearUp(note,24707);M.FS.writeFile('reese.wav',wav(note));M.FS.writeFile('amen.wav',b);for(const k of['bass','amen','oct','phone'])if(typeof d?.[k]==='boolean')S[k]=d[k];ui();lit();draw();for(const i of['hold',...Object.keys(PARTS)])$(i).disabled=false;bOn(true);bSet('A');new ResizeObserver(draw).observe($('wave'));document.fonts?.ready.then(draw);window.__atl={get note(){return note},B,pair,render,reese,line,S,LEN,held}}catch(e){$('err').style.display='block';$('err').textContent="The sampler didn't start: "+e.message+' The article still reads fine without it.';$('lcd0').textContent='>PLAY\nENGINE NOT LOADED'}}
+async function boot(d){try{M=await Atlantis();const[a,b]=await Promise.all(['reese','drums'].map(async n=>{const r=await fetch('../sounds/'+n+'.wav');if(!r.ok)throw Error('its sounds did not load.');return new Uint8Array(await r.arrayBuffer())}));note=read(a);RAY=nearUp(note,24707);M.FS.writeFile('reese.wav',wav(note));M.FS.writeFile('amen.wav',b);for(const k of['bass','amen'])if(typeof d?.[k]==='boolean')S[k]=d[k];ui();lit();draw();for(const i of['hold',...Object.keys(PARTS)])$(i).disabled=false;bOn(true);bSet('A');new ResizeObserver(draw).observe($('wave'));document.fonts?.ready.then(draw);window.__atl={get note(){return note},B,pair,render,reese,line,S,LEN,held}}catch(e){$('err').style.display='block';$('err').textContent="The sampler didn't start: "+e.message+' The article still reads fine without it.';$('lcd0').textContent='>PLAY\nENGINE NOT LOADED'}}
 boot({});
 }
 </script></body></html>

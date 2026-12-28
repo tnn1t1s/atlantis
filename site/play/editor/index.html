@@ -58,7 +58,7 @@ canvas{display:block;width:100%}#err{display:none;margin:14px;padding:12px;borde
 </section>
 
 <style>#dock{display:grid;gap:12px}#lcd{background:var(--lcd);color:#1d2a24;border-radius:6px;padding:10px 14px;margin:0;font:14px/1.45 "JetBrains Mono",monospace;overflow:hidden}#keys{position:relative;height:130px;user-select:none;-webkit-user-select:none;touch-action:none}#keys button{position:absolute;top:0;min-height:0;padding:0 0 6px;border:1px solid #14181a;border-radius:0 0 4px 4px;align-items:flex-end;font-size:13px}#keys .w{height:100%;background:#fdfdfa;color:#14181a}#keys .b{height:60%;background:#14181a;color:#fff;z-index:1}#keys .on{background:#bd451c;color:#fff}</style>
-<section class="card" id="dock"><pre id="lcd"></pre><div id="keys"></div><div class="row"><button class="go" id="line" disabled>Play the line</button><button data-l="amen">Drums</button><button data-l="oct">Octave layer</button><small>Computer keys A to K play from C3.</small></div></section>
+<section class="card" id="dock"><pre id="lcd"></pre><div id="keys"></div><div class="row"><button class="go" id="line" disabled>Play the line</button><button data-l="amen">Drums</button><small>Computer keys A to K play from C3.</small></div></section>
 </div>
 <footer style="padding:0 max(16px,2vw) 24px"><small>The opening Reese was made for this page with Casio CZ-style synthesis, and the drums with the public domain <a style="color:inherit" href="https://github.com/sfzinstruments/virtuosity_drums">Virtuosity Drums</a>. Sound comes from the open-source <a style="color:inherit" href="https://github.com/tnn1t1s/atlantis">Atlantis</a> engine (AGPLv3). The Mac download includes the full Atlantis Editor.</small></footer>
 <script src="../engine.js"></script>
@@ -68,8 +68,8 @@ canvas{display:block;width:100%}#err{display:none;margin:14px;padding:12px;borde
 const $=i=>document.getElementById(i),$$=q=>document.querySelectorAll(q),SR=44100,Q=60/164.84,LEN=Math.round(16*Q*SR),fmt=n=>Math.round(n).toLocaleString('en-US'),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 /* every control: action name, label, low, high, starting value */
 const P={cut:['filter.cutoff','Cutoff',0,99,99],velF:['filter.velocity','Velocity',-50,50,0],keyF:['filter.keys','Keys',-50,50,0],a:['amp.attack','Attack',0,99,0],d:['amp.decay','Decay',0,99,0],s:['amp.sustain','Sustain',0,99,99],r:['amp.release','Release',0,99,0],fa:['filter.env.attack','Attack',0,99,0],fd:['filter.env.decay','Decay',0,99,0],fs:['filter.env.sustain','Sustain',0,99,99],fr:['filter.env.release','Release',0,99,0],famt:['filter.env.amount','Amount',-50,50,0],level:['level','Level',-24,12,-3],tune:['tune','Tune',-24,24,0],vib:['vibrato','Vibrato',0,99,0],warp:['warp','Warp',-50,50,0]};
-const NAME={deep:'filter.past_floor',from:'loop.start',to:'loop.end',model:'machine',amen:'layer.drums',oct:'layer.octave'};for(const k in P)NAME[k]=P[k][0];
-const S={from:9504,to:30592,model:'s950',deep:true,amen:false,oct:false};for(const k in P)S[k]=P[k][4];
+const NAME={deep:'filter.past_floor',from:'loop.start',to:'loop.end',model:'machine',amen:'layer.drums'};for(const k in P)NAME[k]=P[k][0];
+const S={from:9504,to:30592,model:'s950',deep:true,amen:false};for(const k in P)S[k]=P[k][4];
 let M,ctx,note,amen,own=false,gen=0,now=null,A=null,mode='ask',tab='sound',step=0,hist=[],fut=[],timer=0;const cache=new Map();
 const val=(k,v)=>typeof v==='boolean'?(v?'on':'off'):k==='model'?v.toUpperCase():fmt(v);
 
@@ -84,7 +84,7 @@ const held=(s=S)=>render(program(s),[[60,0,3]],2.3*SR|0),LINE=[[65,0,2],[55,2,3]
 /* playback: the engine streams on the audio thread, so a control moves the note that is already sounding */
 let master,bus=[],host=null,WM;
 const PL=['cut','velF','keyF','a','d','s','r','fa','fd','fs','fr','famt','level','tune','vib','warp','from','to'],pack=s=>({p:[...PL.map(k=>s[k]),s.model==='s1000'?1:0],deep:s.deep});
-function mix(s){bus.forEach((g,i)=>g.gain.setTargetAtTime([1,s.oct?10**(-5/20):0,s.amen?10**(-3/20):0][i],ctx.currentTime,.01))}
+function mix(s){bus.forEach((g,i)=>g.gain.setTargetAtTime([1,0,s.amen?10**(-3/20):0][i],ctx.currentTime,.01))}
 const post=(m,s)=>{if(s){Object.assign(m,pack(s));mix(s)}host?.(m)};
 function setup(){ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:SR,latencyHint:'interactive'});const c=ctx.createDynamicsCompressor();c.threshold.value=-3;c.ratio.value=12;c.attack.value=.002;master=ctx.createGain();master.gain.value=.75;master.connect(c).connect(ctx.destination);bus=[0,1,2].map(()=>ctx.createGain());const h=ctx.createBiquadFilter(),l=ctx.createBiquadFilter();h.type='highpass';h.frequency.value=90;l.type='lowpass';l.frequency.value=1600;bus[0].connect(master);bus[1].connect(h).connect(l).connect(master);bus[2].connect(master);
  return(async()=>{try{await ctx.audioWorklet.addModule('live.js');const n=new AudioWorkletNode(ctx,'atlantis',{numberOfInputs:0,numberOfOutputs:3,outputChannelCount:[1,1,1],processorOptions:{module:WM,note,amen}});n.port.onmessage=e=>{if(now&&now.mark===e.data.mark)now.t=e.data.t};bus.forEach((g,i)=>n.connect(g,i));host=m=>n.port.postMessage(m);window.__thread='audio'}
@@ -100,7 +100,7 @@ const toggle=id=>now?.id===id?stop():start(id);const el=()=>now?ctx.currentTime-
 /* one door for every change, whoever makes it */
 function apply(set){for(const k in set)S[k]=set[k];if(S.to<=S.from+200)S.to=Math.min(note.length-1,S.from+200);ui();send('model'in set)}
 let sq=0,sAgain=false;function send(again){sAgain=sAgain||again;if(!sq)sq=requestAnimationFrame(()=>{sq=0;if(now?.id==='bPlay'||!host)return;if(now)now.s=S;post(sAgain?{again:1}:{},S);sAgain=false})}
-function clean(set){const o={};for(const k in set){let v=set[k];if(P[k]){v=Math.round(+v);if(isNaN(v))continue;v=Math.max(P[k][2],Math.min(P[k][3],v))}else if(k==='from'||k==='to'){v=Math.round(+v);if(isNaN(v))continue;v=Math.max(0,Math.min((note?.length??31700)-1,v))}else if(k==='model'){if(!['s950','s1000'].includes(v))continue}else if(k==='amen'||k==='oct'||k==='deep')v=!!v;else continue;if(v!==S[k])o[k]=v}return o}
+function clean(set){const o={};for(const k in set){let v=set[k];if(P[k]){v=Math.round(+v);if(isNaN(v))continue;v=Math.max(P[k][2],Math.min(P[k][3],v))}else if(k==='from'||k==='to'){v=Math.round(+v);if(isNaN(v))continue;v=Math.max(0,Math.min((note?.length??31700)-1,v))}else if(k==='model'){if(!['s950','s1000'].includes(v))continue}else if(k==='amen'||k==='deep')v=!!v;else continue;if(v!==S[k])o[k]=v}return o}
 function act(set,who='you',before){const o=before?set:clean(set);if(!Object.keys(o).length)return;const old={};for(const k in o)old[k]=before?before[k]:S[k];hist.push({who,set:{...o},old});fut=[];apply(o);log()}
 const rev=(f,t,key)=>{const h=f.pop();if(!h)return;t.push(h);apply(h[key]);log()};
 const say=(set,from=S)=>Object.keys(set).map(k=>`${NAME[k]} ${val(k,from[k])} to ${val(k,set[k])}`);
@@ -157,12 +157,11 @@ e.addEventListener('keydown',v=>{const k=+v.target.dataset.k;if(k&&(v.key==='Ent
 const map='awsedftgyhujk',typing=v=>/TEXTAREA/.test(v.target.tagName)||v.target.inputMode==='numeric';addEventListener('keydown',v=>{if((v.metaKey||v.ctrlKey)&&v.key.toLowerCase()==='z'&&!typing(v)){v.preventDefault();return(v.shiftKey?$('redo'):$('undo')).click()}if(v.repeat||v.metaKey||v.ctrlKey||v.altKey||typing(v))return;const i=map.indexOf(v.key.toLowerCase());if(i>=0&&v.key.length===1)on(60+i)});addEventListener('keyup',v=>{const i=map.indexOf(v.key.toLowerCase());if(i>=0&&v.key.length===1)off(60+i)});addEventListener('blur',()=>[...down.keys()].forEach(off))}
 
 /* the article, as a plan the computer can carry out */
-const STEPS=[["Start with a loop that's too short",'The loop catches only a fifth of the cycle, so the movement disappears and you get a buzz.',{from:9504,to:13536,amen:false,oct:false},'hold'],
+const STEPS=[["Start with a loop that's too short",'The loop catches only a fifth of the cycle, so the movement disappears and you get a buzz.',{from:9504,to:13536,amen:false},'hold'],
 ['Find the one that lines up','The Reese is two tones slightly out of tune with each other, and at 21,088 samples one goes round 27 times and the other 28, so they come back together right as it loops.',{to:30592},'hold'],
 ["Try it closer to Ray's","Ray Keith's loop on Terrorist is off from that. His restarts about seven tenths of the way through, but he still gets the swell, and the wobble is probably a bit heavier for it.",{to:24705},'hold'],
 ["Go back to the full cycle and play the line",'The full cycle locks in, and it leaves room for more on top in a modern d&b mix.',{to:30592},'line'],
-['Layer the drums','One bar of drums, repitched to fit the tempo and turned down 3 dB. We played these with public domain recordings of a real kit.',{amen:true},'line'],
-['Adapt it for modern playback','We added a copy of the Reese an octave up, filtered between 90 Hz and 1.6 kHz and mixed 5 dB below the original, which keeps the feeling of the sample intact.',{oct:true},'line']];
+['Layer the drums','One bar of drums, repitched to fit the tempo and turned down 3 dB. We played these with public domain recordings of a real kit.',{amen:true},'line']];
 function plan(){const p=$('plan');clearTimeout(timer);if(mode==='off'){p.innerHTML='<h2>The guide is off</h2><p style="margin:.5em 0 0">The sampler is all yours. Switch to Steps to build the Terrorist bass one move at a time, or Run to watch it happen.</p>';return}
  if(own){p.innerHTML='<h2>Your own sample</h2><p style="margin:.5em 0 0">The steps are set up for the note this page opens with. Reload the page to follow them.</p>';return}
  if(step>=STEPS.length){p.innerHTML="<h2>That's the whole bass</h2><p style=\"margin:.5em 0\">Change anything you like, or open a sample of your own.</p><button id=\"again\">Start over</button>";$('again').onclick=()=>{step=0;plan()};return}
